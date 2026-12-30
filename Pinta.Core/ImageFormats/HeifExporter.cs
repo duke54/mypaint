@@ -14,6 +14,8 @@ public sealed class HeifExporter : ConfigurableExporter
 	internal const string QUALITY = "quality";
 	internal const string SPEED = "speed";
 	internal const string CHROMA_SUBSAMPLING = "chroma-subsampling";
+	internal const string LOSSLESS_ALPHA = "lossless-alpha";
+	internal const string PREMULTIPLIED_ALPHA = "premultiplied-alpha";
 
 	// The order of the choices
 	private static readonly ImmutableArray<string> chroma_subsamplings = ["420", "422", "444"];
@@ -26,6 +28,7 @@ public sealed class HeifExporter : ConfigurableExporter
 	{
 		Id = id;
 		this.compression = compression;
+		Options = compression == HeifLibrary.Compression.Av1 ? [.. common_options, .. avif_options] : common_options;
 	}
 
 	public static bool IsAvailable
@@ -39,7 +42,9 @@ public sealed class HeifExporter : ConfigurableExporter
 
 	public override string Id { get; }
 
-	public override ImmutableArray<SaveOption> Options { get; } = [
+	public override ImmutableArray<SaveOption> Options { get; }
+
+	private static readonly ImmutableArray<SaveOption> common_options = [
 		new () {
 			Id = LOSSLESS,
 			Kind = SaveOptionKind.Switch,
@@ -84,15 +89,35 @@ public sealed class HeifExporter : ConfigurableExporter
 		},
 	];
 
+	private static readonly ImmutableArray<SaveOption> avif_options = [
+		new () {
+			Id = LOSSLESS_ALPHA,
+			Kind = SaveOptionKind.Switch,
+			Label = Translations.GetString ("Lossless Alpha Compression"),
+			Description = Translations.GetString ("The transparency is saved exactly."),
+			Default = 0,
+			IsRelevant = options => !options.IsOn (LOSSLESS),
+		},
+		new () {
+			Id = PREMULTIPLIED_ALPHA,
+			Kind = SaveOptionKind.Switch,
+			Label = Translations.GetString ("Premultiplied Alpha"),
+			Description = Translations.GetString ("Translucent images can become smaller. Some programs show such files with wrong colors."),
+			Default = 0,
+		},
+	];
+
 	public override EncodedImage Encode (ImageSurface image, SaveOptions options, CancellationToken cancellation = default)
 	{
 		bool hasAlpha = !PixelConversion.IsOpaque (image);
 		bool isLossless = options.IsOn (LOSSLESS);
+		bool isPremultiplied = hasAlpha && compression == HeifLibrary.Compression.Av1 && options.IsOn (PREMULTIPLIED_ALPHA);
 
 		byte[] data = HeifLibrary.Encode (
-			hasAlpha ? PixelConversion.ToRgba (image) : PixelConversion.ToRgb (image),
+			hasAlpha ? PixelConversion.ToRgba (image, isPremultiplied) : PixelConversion.ToRgb (image),
 			image.GetSize (),
 			hasAlpha,
+			isPremultiplied,
 			compression,
 			isLossless ? null : options[QUALITY],
 			GetParameters (options, isLossless));
@@ -110,6 +135,7 @@ public sealed class HeifExporter : ConfigurableExporter
 			yield return new ("speed", av1_speeds[options[SPEED]]);
 			yield return new ("threads", System.Environment.ProcessorCount.ToString ());
 			yield return new ("alpha-quality", options[QUALITY].ToString ());
+			yield return new ("lossless-alpha", isLossless || options.IsOn (LOSSLESS_ALPHA) ? "true" : "false");
 		} else {
 			yield return new ("preset", hevc_presets[options[SPEED]]);
 

@@ -47,9 +47,10 @@ internal static partial class HeifLibrary
 		=> NativeImportResolver.IsAvailable (LIBRARY_NAME);
 
 	/// <param name="pixels">The bytes of the pixels, with 3 or 4 channels</param>
+	/// <param name="isPremultiplied">Whether the colors are multiplied by alpha</param>
 	/// <param name="quality">0 to 100, or null for a lossless image</param>
 	/// <param name="parameters">Additional parameters of the encoder. They are ignored if the encoder doesn't have them.</param>
-	public static unsafe byte[] Encode (byte[] pixels, Size size, bool hasAlpha, Compression compression, int? quality, IEnumerable<KeyValuePair<string, string>> parameters)
+	public static unsafe byte[] Encode (byte[] pixels, Size size, bool hasAlpha, bool isPremultiplied, Compression compression, int? quality, IEnumerable<KeyValuePair<string, string>> parameters)
 	{
 		// The encoders are loaded with the first call.
 		heif_init (IntPtr.Zero);
@@ -64,9 +65,6 @@ internal static partial class HeifLibrary
 			if (heif_context_get_encoder_for_format (context, (int) compression, out encoder).Code != 0)
 				throw new InvalidOperationException (Translations.GetString ("The program library for creating files with this format is not installed."));
 
-			foreach (var (name, setting) in parameters)
-				heif_encoder_set_parameter (encoder, name, setting);
-
 			int channels = hasAlpha ? 4 : 3;
 			Check (heif_image_create (size.Width, size.Height, COLOR_SPACE_RGB, hasAlpha ? CHROMA_INTERLEAVED_RGBA : CHROMA_INTERLEAVED_RGB, out image));
 			Check (heif_image_add_plane (image, CHANNEL_INTERLEAVED, size.Width, size.Height, 8));
@@ -74,6 +72,9 @@ internal static partial class HeifLibrary
 
 			for (int y = 0; y < size.Height; y++)
 				pixels.AsSpan (y * size.Width * channels, size.Width * channels).CopyTo (new Span<byte> (plane + (nint) y * stride, stride));
+
+			if (isPremultiplied)
+				heif_image_set_premultiplied_alpha (image, 1);
 
 			options = heif_encoding_options_alloc ();
 
@@ -89,6 +90,9 @@ internal static partial class HeifLibrary
 					Marshal.WriteIntPtr (options, OUTPUT_PROFILE_OFFSET, profile);
 				}
 			}
+
+			foreach (var (name, setting) in parameters)
+				heif_encoder_set_parameter (encoder, name, setting);
 
 			Check (heif_context_encode_image (context, image, encoder, options, out IntPtr handle));
 			heif_image_handle_release (handle);
@@ -184,6 +188,9 @@ internal static partial class HeifLibrary
 
 	[LibraryImport (LIBRARY_NAME)]
 	private static unsafe partial byte* heif_image_get_plane (IntPtr image, int channel, out int stride);
+
+	[LibraryImport (LIBRARY_NAME)]
+	private static partial void heif_image_set_premultiplied_alpha (IntPtr image, int isPremultiplied);
 
 	[LibraryImport (LIBRARY_NAME)]
 	private static partial IntPtr heif_encoding_options_alloc ();

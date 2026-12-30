@@ -130,10 +130,16 @@ internal static class BlockEncoder
 				select (near, far)).First ())];
 	}
 
+	/// <summary>
+	/// The square roots of the parts of red, green, and blue in the brightness of a color (Rec. 709)
+	/// </summary>
+	private static readonly Vector4 perceptual_weights = Vector4.SquareRoot (new Vector4 (0.2126f, 0.7152f, 0.0722f, 1));
+
 	/// <param name="colors">16 colors. Only red, green, and blue are saved.</param>
 	/// <param name="opaque">Whether each pixel is opaque. This is ignored if the block always has four colors.</param>
-	public static void EncodeColors (ReadOnlySpan<ColorBgra> colors, ReadOnlySpan<bool> opaque, bool hasFourColors, Span<byte> block)
+	public static void EncodeColors (ReadOnlySpan<ColorBgra> colors, ReadOnlySpan<bool> opaque, bool hasFourColors, DdsEncodingOptions options, Span<byte> block)
 	{
+		Vector4 weights = options.IsPerceptual ? perceptual_weights : Vector4.One;
 		Span<Vector4> vectors = stackalloc Vector4[PIXELS_PER_BLOCK];
 		int count = 0;
 		bool isSingleColor = true;
@@ -154,7 +160,7 @@ internal static class BlockEncoder
 		vectors = vectors[..count];
 
 		if (count < PIXELS_PER_BLOCK) {
-			EncodeTransparentColors (colors, opaque, vectors, block);
+			EncodeTransparentColors (colors, opaque, vectors, weights, block);
 			return;
 		}
 
@@ -171,14 +177,20 @@ internal static class BlockEncoder
 		}
 
 		ReadOnlySpan<float> positions = [0, 1, 1 / 3f, 2 / 3f];
-		var (first, second, indices) = FindColorLine (vectors, positions, hasFourColors: true);
+
+		if (options.HasDithering) {
+			EncodeDitheredColors (vectors, positions, weights, block);
+			return;
+		}
+
+		var (first, second, indices) = FindColorLine (vectors, positions, weights, hasFourColors: true);
 		WriteColorBlock (block, first, second, indices);
 	}
 
-	private static void EncodeTransparentColors (ReadOnlySpan<ColorBgra> colors, ReadOnlySpan<bool> opaque, ReadOnlySpan<Vector4> opaqueColors, Span<byte> block)
+	private static void EncodeTransparentColors (ReadOnlySpan<ColorBgra> colors, ReadOnlySpan<bool> opaque, ReadOnlySpan<Vector4> opaqueColors, Vector4 weights, Span<byte> block)
 	{
 		ReadOnlySpan<float> positions = [0, 1, 0.5f];
-		var (first, second, opaqueIndices) = FindColorLine (opaqueColors, positions, hasFourColors: false);
+		var (first, second, opaqueIndices) = FindColorLine (opaqueColors, positions, weights, hasFourColors: false);
 
 		uint indices = 0;
 		int next = 0;
@@ -199,16 +211,94 @@ internal static class BlockEncoder
 		BinaryPrimitives.WriteUInt32LittleEndian (block[4..], indices);
 	}
 
-	/// <param name="positions">The position on the line for each color of the palette</param>
-	private static (ushort First, ushort Second, uint Indices) FindColorLine (ReadOnlySpan<Vector4> colors, ReadOnlySpan<float> positions, bool hasFourColors)
+	/// <summary>
+	/// Compensates the error of each pixel with the other pixels of the block, which avoids visible steps in gradients.
+	/// </summary>
+	private static void EncodeDitheredColors (Span<Vector4> colors, ReadOnlySpan<float> positions, Vector4 weights, Span<byte> block)
 	{
+		// The colors differ less than the steps between two endpoints in slow gradients.
+		// With dithered colors, the line is long enough to contain colors on both sides.
+		Span<Vector4> ditheredColors = stackalloc Vector4[PIXELS_PER_BLOCK];
+		Span<Vector4> errors = stackalloc Vector4[PIXELS_PER_BLOCK];
+		Vector4 maximum = new (31, 63, 31, 1);
+
+		for (int i = 0; i < PIXELS_PER_BLOCK; i++) {
+			Vector4 color = colors[i] + errors[i];
+			ditheredColors[i] = Vector4.Clamp (Vector4.Round (color * maximum / 255), Vector4.Zero, maximum) * 255 / maximum;
+			DistributeError (errors, i, color - ditheredColors[i]);
+		}
+
+		var (first, second, _) = FindColorLine (ditheredColors, positions, weights, hasFourColors: true);
+
+		Span<ColorBgra> palette = stackalloc ColorBgra[4];
+		BlockDecoder.CreateColorPalette (first, second, palette, hasFourColors: true);
+
+		errors.Clear ();
+		uint indices = 0;
+
+		for (int i = 0; i < PIXELS_PER_BLOCK; i++) {
+			Vector4 color = colors[i] + errors[i];
+			var (index, _) = FindNearestColor (color, palette, weights);
+			DistributeError (errors, i, color - (ToVector (palette[index]) with { W = 0 }));
+			indices |= (uint) index << 2 * i;
+		}
+
+		WriteColorBlock (block, first, second, indices);
+	}
+
+	/// <summary>
+	/// Distributes the error of a pixel to the next pixels in a block of 4x4 pixels (Floyd-Steinberg).
+	/// </summary>
+	private static void DistributeError (Span<Vector4> errors, int index, Vector4 error)
+	{
+		int x = index % 4;
+
+		if (x < 3)
+			errors[index + 1] += error * (7 / 16f);
+
+		if (index >= 12)
+			return;
+
+		if (x > 0)
+			errors[index + 3] += error * (3 / 16f);
+		errors[index + 4] += error * (5 / 16f);
+		if (x < 3)
+			errors[index + 5] += error * (1 / 16f);
+	}
+
+	private static (int Index, float Distance) FindNearestColor (Vector4 color, ReadOnlySpan<ColorBgra> palette, Vector4 weights)
+	{
+		float smallest = float.PositiveInfinity;
+		int index = 0;
+
+		for (int i = 0; i < palette.Length; i++) {
+			float distance = ((color - (ToVector (palette[i]) with { W = 0 })) * weights).LengthSquared ();
+			if (distance < smallest) {
+				smallest = distance;
+				index = i;
+			}
+		}
+
+		return (index, smallest);
+	}
+
+	/// <param name="positions">The position on the line for each color of the palette</param>
+	/// <param name="weights">The importance of the channels</param>
+	private static (ushort First, ushort Second, uint Indices) FindColorLine (ReadOnlySpan<Vector4> colors, ReadOnlySpan<float> positions, Vector4 weights, bool hasFourColors)
+	{
+		Span<Vector4> weightedColors = stackalloc Vector4[colors.Length];
+		for (int i = 0; i < colors.Length; i++)
+			weightedColors[i] = colors[i] * weights;
+
 		Span<ColorBgra> palette = stackalloc ColorBgra[4];
 		Span<float> colorPositions = stackalloc float[colors.Length];
 
 		(ushort, ushort, uint) best = default;
 		float bestError = float.PositiveInfinity;
 
-		var (start, end) = FitLine (colors);
+		var (start, end) = FitLine (weightedColors);
+		start /= weights;
+		end /= weights;
 
 		for (int step = 0; step < REFINEMENT_STEPS; step++) {
 
@@ -221,18 +311,9 @@ internal static class BlockEncoder
 
 			for (int i = 0; i < colors.Length; i++) {
 
-				float smallest = float.PositiveInfinity;
-				int index = 0;
+				var (index, distance) = FindNearestColor (colors[i], palette[..positions.Length], weights);
 
-				for (int j = 0; j < positions.Length; j++) {
-					float distance = Vector4.DistanceSquared (colors[i], ToVector (palette[j]) with { W = 0 });
-					if (distance < smallest) {
-						smallest = distance;
-						index = j;
-					}
-				}
-
-				error += smallest;
+				error += distance;
 				indices |= (uint) index << 2 * i;
 				colorPositions[i] = positions[index];
 			}

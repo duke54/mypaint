@@ -199,4 +199,36 @@ internal sealed class NativeFormatsTest
 		if (!isTranslucent)
 			Assert.That (GetDifference (result.Preview, image).Average, Is.LessThan (8));
 	}
+
+	/// <summary>
+	/// Alpha is exact, and the colors have the same quality.
+	/// </summary>
+	[Test]
+	public void Avif_LosslessAlpha ([Values] bool isPremultiplied)
+	{
+		ConfigurableExporter exporter = CreateExporter ("avif");
+		using ImageSurface image = CreateSmoothImage (isTranslucent: true);
+		SaveOptions options = exporter.CreateDefaultOptions ().With (HeifExporter.PREMULTIPLIED_ALPHA, isPremultiplied ? 1 : 0);
+
+		ColorBgra[] lossy = exporter.Encode (image, options.With (HeifExporter.QUALITY, 30)).Preview;
+		ColorBgra[] exact = exporter.Encode (image, options.With (HeifExporter.QUALITY, 30).With (HeifExporter.LOSSLESS_ALPHA, 1)).Preview;
+
+		byte[] expected = [.. image.GetReadOnlyPixelData ().ToArray ().Select (pixel => pixel.A)];
+		Assert.That (lossy.Select (pixel => pixel.A), Is.Not.EqualTo (expected));
+		Assert.That (exact.Select (pixel => pixel.A), Is.EqualTo (expected));
+	}
+
+	[Test]
+	public void Avif_PremultipliedAlpha ([Values] bool isLossless)
+	{
+		ConfigurableExporter exporter = CreateExporter ("avif");
+		using ImageSurface image = CreateSmoothImage (isTranslucent: true);
+		SaveOptions options = exporter.CreateDefaultOptions ()
+			.With (HeifExporter.PREMULTIPLIED_ALPHA, 1)
+			.With (HeifExporter.LOSSLESS, isLossless ? 1 : 0);
+
+		var (average, maximum) = GetDifference (exporter.Encode (image, options).Preview, image);
+		Assert.That (average, Is.LessThan (isLossless ? 0.6 : 2));
+		Assert.That (maximum, Is.LessThan (isLossless ? 3 : 16));
+	}
 }

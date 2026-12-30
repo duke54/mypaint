@@ -432,7 +432,7 @@ public static class Utility
 	/// </summary>
 	private static bool IsConstantRow (ImageSurface surface, ColorBgra color, RectangleI rectangle, int y)
 	{
-		for (int x = rectangle.Left; x < rectangle.Right; ++x)
+		for (int x = rectangle.Left; x <= rectangle.Right; ++x)
 			if (surface.GetColorBgra (new (x, y)) != color)
 				return false;
 
@@ -444,13 +444,17 @@ public static class Utility
 	/// </summary>
 	private static bool IsConstantColumn (ImageSurface surface, ColorBgra color, RectangleI rectangle, int x)
 	{
-		for (int y = rectangle.Top; y < rectangle.Bottom; ++y)
+		for (int y = rectangle.Top; y <= rectangle.Bottom; ++y)
 			if (surface.GetColorBgra (new (x, y)) != color)
 				return false;
 
 		return true;
 	}
 
+	/// <summary>
+	/// Finds the smallest rectangle that contains all pixels which differ from the top left pixel.
+	/// The result contains at least one pixel, also if all pixels are equal.
+	/// </summary>
 	public static RectangleI GetObjectBounds (ImageSurface image, RectangleI? searchArea = null)
 	{
 		// Use the entire image bounds by default, or restrict to the provided search area.
@@ -468,7 +472,7 @@ public static class Utility
 		}
 
 		// Bottom up.
-		for (int y = result.Bottom - 1; y >= result.Top; --y) {
+		for (int y = result.Bottom; y > result.Top; --y) {
 			if (!IsConstantRow (image, borderColor, result, y))
 				break;
 
@@ -484,7 +488,7 @@ public static class Utility
 		}
 
 		// Right side.
-		for (int x = result.Right - 1; x >= result.Left; --x) {
+		for (int x = result.Right; x > result.Left; --x) {
 			if (!IsConstantColumn (image, borderColor, result, x))
 				break;
 

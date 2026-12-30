@@ -261,6 +261,10 @@ internal sealed class SaveOptionsDialog : Gtk.Dialog
 
 		} catch (OperationCanceledException) {
 			// There are newer options, or the dialog was closed.
+		} catch (UnsuitableImageException e) {
+			preview_header.SetText (e.Message);
+			preview_header.TooltipText = null;
+			preview.Show (image.GetReadOnlyPixelData ());
 		} catch (Exception e) {
 			ShowFileSize (Translations.GetString ("(error)"));
 			preview_header.TooltipText = e.Message;

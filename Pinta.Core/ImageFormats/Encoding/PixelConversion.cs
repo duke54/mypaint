@@ -105,12 +105,13 @@ internal static class PixelConversion
 		return result;
 	}
 
-	/// <returns>The bytes of the pixels with straight alpha, in the order red, green, blue, alpha</returns>
-	public static byte[] ToRgba (ImageSurface image)
+	/// <param name="isPremultiplied">Whether the colors stay multiplied by alpha</param>
+	/// <returns>The bytes of the pixels in the order red, green, blue, alpha</returns>
+	public static byte[] ToRgba (ImageSurface image, bool isPremultiplied = false)
 	{
 		byte[] result = new byte[image.Width * image.Height * 4];
 
-		ColorBgra[] pixels = ToStraightAlpha (image);
+		ReadOnlySpan<ColorBgra> pixels = isPremultiplied ? image.GetReadOnlyPixelData () : ToStraightAlpha (image);
 		for (int i = 0; i < pixels.Length; i++) {
 			result[4 * i] = pixels[i].R;
 			result[4 * i + 1] = pixels[i].G;

@@ -5,6 +5,12 @@ namespace Pinta.Core.Tests;
 [TestFixture]
 internal sealed class UtilityTest
 {
+	[OneTimeSetUp]
+	public void Init ()
+	{
+		Cairo.Module.Initialize ();
+	}
+
 	[Test]
 	public void ClampToByte_Single_TransparentWithinRange ()
 	{
@@ -91,5 +97,38 @@ internal sealed class UtilityTest
 	{
 		byte clamped = Utility.ClampToByte (n);
 		Assert.That (clamped, Is.EqualTo (byte.MaxValue));
+	}
+
+	[TestCase (0, 0, 20, 10)]
+	[TestCase (3, 2, 1, 1)]
+	[TestCase (3, 2, 5, 4)]
+	[TestCase (19, 9, 1, 1)]
+	[TestCase (1, 9, 19, 1)]
+	[TestCase (19, 1, 1, 9)]
+	[TestCase (10, 5, 10, 5)]
+	public void GetObjectBounds (int x, int y, int width, int height)
+	{
+		RectangleI expected = new (x, y, width, height);
+		using Cairo.ImageSurface image = CairoExtensions.CreateImageSurface (Cairo.Format.Argb32, 20, 10);
+
+		// Only the corners differ from the background.
+		System.Span<ColorBgra> pixels = image.GetPixelData ();
+		pixels[expected.Top * 20 + expected.Right] = ColorBgra.Red;
+		pixels[expected.Bottom * 20 + expected.Left] = ColorBgra.Red;
+		if (expected.Location != PointI.Zero) {
+			pixels[expected.Top * 20 + expected.Left] = ColorBgra.Red;
+			pixels[expected.Bottom * 20 + expected.Right] = ColorBgra.Red;
+		}
+		image.MarkDirty ();
+
+		Assert.That (Utility.GetObjectBounds (image), Is.EqualTo (expected));
+	}
+
+	[Test]
+	public void GetObjectBounds_EmptyImage ()
+	{
+		using Cairo.ImageSurface image = CairoExtensions.CreateImageSurface (Cairo.Format.Argb32, 20, 10);
+		RectangleI bounds = Utility.GetObjectBounds (image);
+		Assert.That ((bounds.Width, bounds.Height), Is.EqualTo ((1, 1)));
 	}
 }

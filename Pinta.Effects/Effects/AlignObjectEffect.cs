@@ -64,36 +64,27 @@ public sealed class AlignObjectEffect : BaseEffect
 		AlignPosition align,
 		RectangleI selectionBounds)
 	{
-		return align switch {
-			AlignPosition.TopLeft => new (
-				selectionBounds.X,
-				selectionBounds.Y),
-			AlignPosition.TopCenter => new (
-				selectionBounds.X + selectionBounds.Width / 2 - objectBounds.Width / 2,
-				selectionBounds.Y),
-			AlignPosition.TopRight => new (
-				selectionBounds.Right - objectBounds.Width,
-				selectionBounds.Y),
-			AlignPosition.CenterLeft => new (
-				selectionBounds.X,
-				selectionBounds.Y + selectionBounds.Height / 2 - objectBounds.Height / 2),
-			AlignPosition.Center => new (
-				selectionBounds.X + selectionBounds.Width / 2 - objectBounds.Width / 2,
-				selectionBounds.Y + selectionBounds.Height / 2 - objectBounds.Height / 2),
-			AlignPosition.CenterRight => new (
-				selectionBounds.Right - objectBounds.Width,
-				selectionBounds.Y + selectionBounds.Height / 2 - objectBounds.Height / 2),
-			AlignPosition.BottomLeft => new (
-				selectionBounds.X,
-				selectionBounds.Bottom - objectBounds.Height),
-			AlignPosition.BottomCenter => new (
-				selectionBounds.X + selectionBounds.Width / 2 - objectBounds.Width / 2,
-				selectionBounds.Bottom - objectBounds.Height),
-			AlignPosition.BottomRight => new (
-				selectionBounds.Right - objectBounds.Width,
-				selectionBounds.Bottom - objectBounds.Height),
-			_ => PointI.Zero,
+		int x = align switch {
+			AlignPosition.TopLeft or AlignPosition.CenterLeft or AlignPosition.BottomLeft or AlignPosition.Left
+				=> selectionBounds.X,
+			AlignPosition.TopCenter or AlignPosition.Center or AlignPosition.BottomCenter or AlignPosition.HorizontalCenter
+				=> selectionBounds.X + selectionBounds.Width / 2 - objectBounds.Width / 2,
+			AlignPosition.TopRight or AlignPosition.CenterRight or AlignPosition.BottomRight or AlignPosition.Right
+				=> selectionBounds.X + selectionBounds.Width - objectBounds.Width,
+			_ => objectBounds.X, // The object only moves vertically.
 		};
+
+		int y = align switch {
+			AlignPosition.TopLeft or AlignPosition.TopCenter or AlignPosition.TopRight or AlignPosition.Top
+				=> selectionBounds.Y,
+			AlignPosition.CenterLeft or AlignPosition.Center or AlignPosition.CenterRight or AlignPosition.VerticalCenter
+				=> selectionBounds.Y + selectionBounds.Height / 2 - objectBounds.Height / 2,
+			AlignPosition.BottomLeft or AlignPosition.BottomCenter or AlignPosition.BottomRight or AlignPosition.Bottom
+				=> selectionBounds.Y + selectionBounds.Height - objectBounds.Height,
+			_ => objectBounds.Y, // The object only moves horizontally.
+		};
+
+		return new (x, y);
 	}
 
 	private static void MoveObject (
@@ -152,4 +143,14 @@ public enum AlignPosition
 	BottomLeft,
 	BottomCenter,
 	BottomRight,
+
+	// The object keeps its vertical position.
+	Left,
+	HorizontalCenter,
+	Right,
+
+	// The object keeps its horizontal position.
+	Top,
+	VerticalCenter,
+	Bottom,
 }

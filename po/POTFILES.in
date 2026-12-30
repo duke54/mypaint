@@ -186,6 +186,8 @@ Pinta.Core/ImageFormats/BmpExporter.cs
 Pinta.Core/ImageFormats/ConfigurableExporter.cs
 Pinta.Core/ImageFormats/Dds/BlockDecoder.cs
 Pinta.Core/ImageFormats/Dds/BlockEncoder.cs
+Pinta.Core/ImageFormats/Dds/CubeMap.cs
+Pinta.Core/ImageFormats/Dds/DdsEncodingOptions.cs
 Pinta.Core/ImageFormats/Dds/DdsFormat.cs
 Pinta.Core/ImageFormats/Dds/DdsPixelFormat.cs
 Pinta.Core/ImageFormats/Dds/DdsReader.cs
@@ -220,6 +222,7 @@ Pinta.Core/ImageFormats/PaintDotNet/PdnWriter.cs
 Pinta.Core/ImageFormats/PngExporter.cs
 Pinta.Core/ImageFormats/SaveOption.cs
 Pinta.Core/ImageFormats/TgaExporter.cs
+Pinta.Core/ImageFormats/UnsuitableImageException.cs
 Pinta.Core/ImageFormats/WebPExporter.cs
 Pinta.Core/Managers/ActionManager.cs
 Pinta.Core/Managers/CanvasGridManager.cs

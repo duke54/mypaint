@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Numerics;
 
 namespace Pinta.Core;
 
@@ -70,10 +71,11 @@ internal sealed record DdsPixelFormat (string Label, DdsCompression Compression,
 	private static readonly DdsMasks bgra_5551 = new (16, 0x7C00, 0x3E0, 0x1F, 0x8000);
 	private static readonly DdsMasks bgra_4444 = new (16, 0xF00, 0xF0, 0xF, 0xF000);
 	private static readonly DdsMasks gray = new (8, 0xFF, 0xFF, 0xFF, 0) { IsGray = true };
+	private static readonly DdsMasks gray_with_alpha = new (16, 0xFF, 0xFF, 0xFF, 0xFF00) { IsGray = true };
 	private static readonly DdsMasks rg = new (16, 0xFF, 0xFF00, 0, 0);
 
 	/// <summary>
-	/// The formats for new files
+	/// The formats for new files. Their positions are stored in the settings.
 	/// </summary>
 	public static ImmutableArray<DdsPixelFormat> All { get; } = [
 		new ("BC1 (Linear, DXT1)", DdsCompression.Bc1, "DXT1", 0),
@@ -102,6 +104,9 @@ internal sealed record DdsPixelFormat (string Label, DdsCompression Compression,
 		new ("B4G4R4A4 (Linear, A4R4G4B4)", DdsCompression.None, null, 0, bgra_4444),
 		new ("B5G6R5 (Linear, R5G6B5)", DdsCompression.None, null, 0, bgr_565),
 		new ("R8 (Linear, Unsigned, L8)", DdsCompression.None, null, 0, gray),
+		new ("R8A8 (Linear, Unsigned, A8L8)", DdsCompression.None, null, 0, gray_with_alpha),
+		new ("R8G8 (Linear, Unsigned, DX 10+)", DdsCompression.None, null, 49, rg),
+		new ("R8G8 (Linear, Signed, V8U8)", DdsCompression.None, null, 0, rg with { IsSigned = true }),
 	];
 
 	/// <returns>The format with the number, or null if it is not supported</returns>
@@ -139,6 +144,71 @@ internal sealed record DdsPixelFormat (string Label, DdsCompression Compression,
 
 	public static DdsPixelFormat FromMasks (DdsMasks masks)
 		=> Create (DdsCompression.None, masks);
+
+	/// <summary>
+	/// Whether it makes a difference if colors are compared as they are visible.
+	/// </summary>
+	public bool SupportsPerceptualColors
+		=> Compression is DdsCompression.Bc1 or DdsCompression.Bc2 or DdsCompression.Bc3;
+
+	/// <summary>
+	/// Whether the errors of pixels can be compensated by their neighbors.
+	/// </summary>
+	public bool SupportsDithering
+		=> SupportsPerceptualColors || HasSmallChannels;
+
+	private bool HasSmallChannels
+		=> Compression == DdsCompression.None && !Masks.IsGray && GetMaximum (Masks.Green) < 255 && Masks.Green != 0;
+
+	private static uint GetMaximum (uint mask)
+		=> mask == 0 ? 0 : mask >> BitOperations.TrailingZeroCount (mask);
+
+	/// <summary>
+	/// Replaces the colors by those that an uncompressed format can contain. The errors are distributed
+	/// to the next pixels (Floyd-Steinberg). This has no effect on other formats.
+	/// </summary>
+	/// <param name="pixels">All pixels of the image with straight alpha</param>
+	public void DitherPixels (Span<ColorBgra> pixels, Size size)
+	{
+		if (!HasSmallChannels)
+			return;
+
+		Vector3 maximum = new (GetMaximum (Masks.Blue), GetMaximum (Masks.Green), GetMaximum (Masks.Red));
+
+		// The errors have a margin of one pixel at both sides.
+		var errors = new Vector3[size.Width + 2];
+		var nextErrors = new Vector3[size.Width + 2];
+
+		for (int y = 0; y < size.Height; y++) {
+
+			Span<ColorBgra> row = pixels.Slice (y * size.Width, size.Width);
+
+			for (int x = 0; x < row.Length; x++) {
+
+				ColorBgra pixel = row[x];
+				if (pixel.A == 0)
+					continue; // The color is invisible.
+
+				Vector3 color = new Vector3 (pixel.B, pixel.G, pixel.R) + errors[x + 1];
+				Vector3 number = Vector3.Clamp (
+					Vector3.Round (color * maximum / 255),
+					Vector3.Zero,
+					maximum);
+				Vector3 result = Vector3.Round (number * 255 / maximum);
+				Vector3 error = color - result;
+
+				row[x] = ColorBgra.FromBgra ((byte) result.X, (byte) result.Y, (byte) result.Z, pixel.A);
+
+				errors[x + 2] += error * (7 / 16f);
+				nextErrors[x] += error * (3 / 16f);
+				nextErrors[x + 1] += error * (5 / 16f);
+				nextErrors[x + 2] += error * (1 / 16f);
+			}
+
+			(errors, nextErrors) = (nextErrors, errors);
+			Array.Clear (nextErrors);
+		}
+	}
 
 	private static DdsPixelFormat Create (DdsCompression compression, DdsMasks masks = default)
 		=> new (string.Empty, compression, null, 0, masks);
@@ -248,7 +318,7 @@ internal sealed record DdsPixelFormat (string Label, DdsCompression Compression,
 			if (mask == 0)
 				return GetMissingChannel (Masks.IsSigned);
 
-			int shift = System.Numerics.BitOperations.TrailingZeroCount (mask);
+			int shift = BitOperations.TrailingZeroCount (mask);
 			uint maximum = mask >> shift;
 			uint channel = (value & mask) >> shift;
 
@@ -263,8 +333,7 @@ internal sealed record DdsPixelFormat (string Label, DdsCompression Compression,
 	/// Writes a row of pixels, or a row of blocks with four rows of pixels.
 	/// </summary>
 	/// <param name="pixels">All pixels of the image with straight alpha</param>
-	/// <param name="bc7Partitions">How many divisions of the blocks are tried for BC7</param>
-	public void EncodeRow (ReadOnlySpan<ColorBgra> pixels, Size size, int row, int bc7Partitions, Span<byte> data)
+	public void EncodeRow (ReadOnlySpan<ColorBgra> pixels, Size size, int row, DdsEncodingOptions options, Span<byte> data)
 	{
 		if (Compression == DdsCompression.None) {
 			EncodeUncompressed (pixels.Slice (row * size.Width, size.Width), data);
@@ -279,11 +348,11 @@ internal sealed record DdsPixelFormat (string Label, DdsCompression Compression,
 			for (int i = 0; i < block.Length; i++)
 				block[i] = pixels[Math.Min (4 * row + i / 4, size.Height - 1) * size.Width + Math.Min (x + i % 4, size.Width - 1)];
 
-			EncodeBlock (block, bc7Partitions, data.Slice (x / 4 * BlockLength, BlockLength));
+			EncodeBlock (block, options, data.Slice (x / 4 * BlockLength, BlockLength));
 		}
 	}
 
-	private void EncodeBlock (scoped ReadOnlySpan<ColorBgra> pixels, int bc7Partitions, Span<byte> data)
+	private void EncodeBlock (scoped ReadOnlySpan<ColorBgra> pixels, DdsEncodingOptions options, Span<byte> data)
 	{
 		Span<byte> first = stackalloc byte[BlockDecoder.PIXELS_PER_BLOCK];
 		Span<byte> second = stackalloc byte[BlockDecoder.PIXELS_PER_BLOCK];
@@ -294,7 +363,7 @@ internal sealed record DdsPixelFormat (string Label, DdsCompression Compression,
 			case DdsCompression.Bc1:
 				for (int i = 0; i < pixels.Length; i++)
 					opaque[i] = pixels[i].A >= 128;
-				BlockEncoder.EncodeColors (pixels, opaque, hasFourColors: false, data);
+				BlockEncoder.EncodeColors (pixels, opaque, hasFourColors: false, options, data);
 				break;
 
 			case DdsCompression.Bc2:
@@ -306,7 +375,7 @@ internal sealed record DdsPixelFormat (string Label, DdsCompression Compression,
 					BlockEncoder.EncodeSmallAlpha (first, data);
 				else
 					BlockEncoder.EncodeChannel (first, data, isSigned: false);
-				BlockEncoder.EncodeColors (pixels, opaque, hasFourColors: true, data[8..]);
+				BlockEncoder.EncodeColors (pixels, opaque, hasFourColors: true, options, data[8..]);
 				break;
 
 			case DdsCompression.Bc3Rxgb:
@@ -315,7 +384,7 @@ internal sealed record DdsPixelFormat (string Label, DdsCompression Compression,
 					buffer[i] = ColorBgra.FromBgr (pixels[i].B, pixels[i].G, 0);
 				}
 				BlockEncoder.EncodeChannel (first, data, isSigned: false);
-				BlockEncoder.EncodeColors (buffer, opaque, hasFourColors: true, data[8..]);
+				BlockEncoder.EncodeColors (buffer, opaque, hasFourColors: true, default, data[8..]); // These aren't colors.
 				break;
 
 			case DdsCompression.Bc4:
@@ -336,7 +405,7 @@ internal sealed record DdsPixelFormat (string Label, DdsCompression Compression,
 
 			case DdsCompression.Bc7:
 				pixels = ReplaceInvisibleColors (pixels, buffer);
-				BlockEncoder.EncodeBc7 (pixels, bc7Partitions, data);
+				BlockEncoder.EncodeBc7 (pixels, options.Bc7Partitions, data);
 				break;
 
 			default:
@@ -380,19 +449,23 @@ internal sealed record DdsPixelFormat (string Label, DdsCompression Compression,
 			ColorBgra pixel = pixels[x];
 
 			uint value = Masks.IsGray
-				? pixel.GetIntensityByte ()
+				? ToChannel (pixel.GetIntensityByte (), Masks.Red) | ToChannel (pixel.A, Masks.Alpha)
 				: ToChannel (pixel.R, Masks.Red) | ToChannel (pixel.G, Masks.Green) | ToChannel (pixel.B, Masks.Blue) | ToChannel (pixel.A, Masks.Alpha);
 
 			for (int i = 0; i < length; i++)
 				data[x * length + i] = (byte) (value >> 8 * i);
 		}
 
-		static uint ToChannel (byte value, uint mask)
+		uint ToChannel (byte value, uint mask)
 		{
 			if (mask == 0)
 				return 0;
 
-			int shift = System.Numerics.BitOperations.TrailingZeroCount (mask);
+			int shift = BitOperations.TrailingZeroCount (mask);
+
+			if (Masks.IsSigned)
+				return (uint) (byte) (sbyte) ((value * 254 + 127) / 255 - 127) << shift;
+
 			uint maximum = mask >> shift;
 			return (value * maximum + 127) / 255 << shift;
 		}

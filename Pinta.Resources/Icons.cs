@@ -227,6 +227,13 @@ public static class Icons
 
 	public const string Pinta = "io.github.duke54.PetersPaint";
 
+	public const string AlignHorizontalCenter = "align-horizontal-center-symbolic";
+	public const string AlignHorizontalLeft = "align-horizontal-left-symbolic";
+	public const string AlignHorizontalRight = "align-horizontal-right-symbolic";
+	public const string AlignVerticalBottom = "align-vertical-bottom-symbolic";
+	public const string AlignVerticalCenter = "align-vertical-center-symbolic";
+	public const string AlignVerticalTop = "align-vertical-top-symbolic";
+
 	public const string ResizeCanvasBase = "image-resize-canvas-base-symbolic";
 	public const string ResizeCanvasDown = "image-resize-canvas-down-symbolic";
 	public const string ResizeCanvasLeft = "image-resize-canvas-left-symbolic";

@@ -1,19 +1,14 @@
 using System;
+using System.Collections.Generic;
 using Pinta.Core;
 
 namespace Pinta.Effects;
 
 public sealed class AlignmentDialog : Gtk.Dialog
 {
-	private readonly Gtk.ToggleButton top_left;
-	private readonly Gtk.ToggleButton top_center;
-	private readonly Gtk.ToggleButton top_right;
-	private readonly Gtk.ToggleButton center_left;
-	private readonly Gtk.ToggleButton center;
-	private readonly Gtk.ToggleButton center_right;
-	private readonly Gtk.ToggleButton bottom_left;
-	private readonly Gtk.ToggleButton bottom_center;
-	private readonly Gtk.ToggleButton bottom_right;
+	private const int SPACING = 6;
+
+	private readonly Dictionary<AlignPosition, Gtk.ToggleButton> buttons = [];
 
 	public AlignPosition SelectedPosition { get; private set; }
 
@@ -21,51 +16,37 @@ public sealed class AlignmentDialog : Gtk.Dialog
 
 	public AlignmentDialog (IChromeService chrome)
 	{
-		const int spacing = 6;
-
 		// --- Control creation
 
-		Gtk.ToggleButton topLeftToggle = CreateIconButton (Translations.GetString ("Top Left"), Resources.Icons.ResizeCanvasNW, AlignPosition.TopLeft);
-		Gtk.ToggleButton topCenterToggle = CreateIconButton (Translations.GetString ("Top Center"), Resources.Icons.ResizeCanvasUp, AlignPosition.TopCenter);
-		Gtk.ToggleButton topRightToggle = CreateIconButton (Translations.GetString ("Top Right"), Resources.Icons.ResizeCanvasNE, AlignPosition.TopRight);
-		Gtk.ToggleButton centerLeftToggle = CreateIconButton (Translations.GetString ("Center Left"), Resources.Icons.ResizeCanvasLeft, AlignPosition.CenterLeft);
-		Gtk.ToggleButton centerToggle = CreateIconButton (Translations.GetString ("Center"), Resources.Icons.ResizeCanvasBase, AlignPosition.Center);
-		Gtk.ToggleButton centerRightToggle = CreateIconButton (Translations.GetString ("Center Right"), Resources.Icons.ResizeCanvasRight, AlignPosition.CenterRight);
-		Gtk.ToggleButton bottomLeftToggle = CreateIconButton (Translations.GetString ("Bottom Left"), Resources.Icons.ResizeCanvasSW, AlignPosition.BottomLeft);
-		Gtk.ToggleButton bottomCenterToggle = CreateIconButton (Translations.GetString ("Bottom Center"), Resources.Icons.ResizeCanvasDown, AlignPosition.BottomCenter);
-		Gtk.ToggleButton bottomRightToggle = CreateIconButton (Translations.GetString ("Bottom Right"), Resources.Icons.ResizeCanvasSE, AlignPosition.BottomRight);
+		Gtk.Widget both = CreateGroup (
+			Translations.GetString ("Horizontal and Vertical"),
+			[
+				CreateIconButton (Translations.GetString ("Top Left"), Resources.Icons.ResizeCanvasNW, AlignPosition.TopLeft),
+				CreateIconButton (Translations.GetString ("Top Center"), Resources.Icons.ResizeCanvasUp, AlignPosition.TopCenter),
+				CreateIconButton (Translations.GetString ("Top Right"), Resources.Icons.ResizeCanvasNE, AlignPosition.TopRight),
+				CreateIconButton (Translations.GetString ("Center Left"), Resources.Icons.ResizeCanvasLeft, AlignPosition.CenterLeft),
+				CreateIconButton (Translations.GetString ("Center"), Resources.Icons.ResizeCanvasBase, AlignPosition.Center),
+				CreateIconButton (Translations.GetString ("Center Right"), Resources.Icons.ResizeCanvasRight, AlignPosition.CenterRight),
+				CreateIconButton (Translations.GetString ("Bottom Left"), Resources.Icons.ResizeCanvasSW, AlignPosition.BottomLeft),
+				CreateIconButton (Translations.GetString ("Bottom Center"), Resources.Icons.ResizeCanvasDown, AlignPosition.BottomCenter),
+				CreateIconButton (Translations.GetString ("Bottom Right"), Resources.Icons.ResizeCanvasSE, AlignPosition.BottomRight),
+			]);
 
-		Gtk.Grid grid = new () {
-			RowSpacing = spacing,
-			ColumnSpacing = spacing,
-			RowHomogeneous = true,
-			ColumnHomogeneous = true,
-			MarginStart = 12,
-			MarginEnd = 12,
-			MarginTop = 12,
-			MarginBottom = 12,
-		};
-		grid.Attach (topLeftToggle, 0, 0, 1, 1);
-		grid.Attach (topCenterToggle, 1, 0, 1, 1);
-		grid.Attach (topRightToggle, 2, 0, 1, 1);
-		grid.Attach (centerLeftToggle, 0, 1, 1, 1);
-		grid.Attach (centerToggle, 1, 1, 1, 1);
-		grid.Attach (centerRightToggle, 2, 1, 1, 1);
-		grid.Attach (bottomLeftToggle, 0, 2, 1, 1);
-		grid.Attach (bottomCenterToggle, 1, 2, 1, 1);
-		grid.Attach (bottomRightToggle, 2, 2, 1, 1);
+		Gtk.Widget horizontal = CreateGroup (
+			Translations.GetString ("Only Horizontal"),
+			[
+				CreateIconButton (Translations.GetString ("Left"), Resources.Icons.AlignHorizontalLeft, AlignPosition.Left),
+				CreateIconButton (Translations.GetString ("Center"), Resources.Icons.AlignHorizontalCenter, AlignPosition.HorizontalCenter),
+				CreateIconButton (Translations.GetString ("Right"), Resources.Icons.AlignHorizontalRight, AlignPosition.Right),
+			]);
 
-		// --- References to keep
-
-		top_left = topLeftToggle;
-		top_center = topCenterToggle;
-		top_right = topRightToggle;
-		center_left = centerLeftToggle;
-		center = centerToggle;
-		center_right = centerRightToggle;
-		bottom_left = bottomLeftToggle;
-		bottom_center = bottomCenterToggle;
-		bottom_right = bottomRightToggle;
+		Gtk.Widget vertical = CreateGroup (
+			Translations.GetString ("Only Vertical"),
+			[
+				CreateIconButton (Translations.GetString ("Top"), Resources.Icons.AlignVerticalTop, AlignPosition.Top),
+				CreateIconButton (Translations.GetString ("Center"), Resources.Icons.AlignVerticalCenter, AlignPosition.VerticalCenter),
+				CreateIconButton (Translations.GetString ("Bottom"), Resources.Icons.AlignVerticalBottom, AlignPosition.Bottom),
+			]);
 
 		// --- Initialization (Gtk.Window)
 
@@ -77,7 +58,11 @@ public sealed class AlignmentDialog : Gtk.Dialog
 		// --- Initialization (Gtk.Dialog)
 
 		Gtk.Box content_area = this.GetContentAreaBox ();
-		content_area.Append (grid);
+		content_area.SetAllMargins (12);
+		content_area.Spacing = 3 * SPACING;
+		content_area.Append (both);
+		content_area.Append (horizontal);
+		content_area.Append (vertical);
 
 		this.AddCancelOkButtons ();
 		this.SetDefaultResponse (Gtk.ResponseType.Ok);
@@ -89,6 +74,35 @@ public sealed class AlignmentDialog : Gtk.Dialog
 		// --- Initial behavior execution
 
 		Show ();
+
+		// Otherwise the Enter key chooses the first position instead of closing the dialog.
+		GetWidgetForResponse ((int) Gtk.ResponseType.Ok)!.GrabFocus ();
+	}
+
+	/// <summary>
+	/// Arranges the buttons in rows of three below a header.
+	/// </summary>
+	private static Gtk.Widget CreateGroup (string header, IReadOnlyList<Gtk.ToggleButton> groupButtons)
+	{
+		const int COLUMNS = 3;
+
+		Gtk.Label label = Gtk.Label.New (header);
+		label.AddCssClass (AdwaitaStyles.Heading);
+		label.Halign = Gtk.Align.Start;
+
+		Gtk.Grid grid = new () {
+			RowSpacing = SPACING,
+			ColumnSpacing = SPACING,
+			RowHomogeneous = true,
+			ColumnHomogeneous = true,
+		};
+		for (int i = 0; i < groupButtons.Count; i++)
+			grid.Attach (groupButtons[i], i % COLUMNS, i / COLUMNS, 1, 1);
+
+		Gtk.Box result = Gtk.Box.New (Gtk.Orientation.Vertical, SPACING);
+		result.Append (label);
+		result.Append (grid);
+		return result;
 	}
 
 	private Gtk.ToggleButton CreateIconButton (
@@ -96,16 +110,19 @@ public sealed class AlignmentDialog : Gtk.Dialog
 		string iconName,
 		AlignPosition position)
 	{
-		Gtk.ToggleButton button = new ();
+		Gtk.ToggleButton button = new () {
+			TooltipText = tooltip,
+			Hexpand = true,
+		};
 
 		button.SetIconName (iconName);
-
-		button.TooltipText = tooltip;
 
 		button.OnClicked += (_, _) => {
 			SetSelectedPosition (position);
 			PositionChanged?.Invoke (this, EventArgs.Empty);
 		};
+
+		buttons.Add (position, button);
 
 		return button;
 	}
@@ -114,14 +131,7 @@ public sealed class AlignmentDialog : Gtk.Dialog
 	{
 		SelectedPosition = position;
 
-		top_left.SetActive (position == AlignPosition.TopLeft);
-		top_center.SetActive (position == AlignPosition.TopCenter);
-		top_right.SetActive (position == AlignPosition.TopRight);
-		center_left.SetActive (position == AlignPosition.CenterLeft);
-		center.SetActive (position == AlignPosition.Center);
-		center_right.SetActive (position == AlignPosition.CenterRight);
-		bottom_left.SetActive (position == AlignPosition.BottomLeft);
-		bottom_center.SetActive (position == AlignPosition.BottomCenter);
-		bottom_right.SetActive (position == AlignPosition.BottomRight);
+		foreach (var (buttonPosition, button) in buttons)
+			button.SetActive (buttonPosition == position);
 	}
 }
