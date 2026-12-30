@@ -35,6 +35,8 @@ public sealed class EditActions
 {
 	public Command Undo { get; }
 	public Command Redo { get; }
+	public Command UndoAll { get; }
+	public Command RedoAll { get; }
 	public Command Cut { get; }
 	public Command Copy { get; }
 	public Command CopyMerged { get; }
@@ -76,96 +78,108 @@ public sealed class EditActions
 			"undo",
 			Translations.GetString ("Undo"),
 			null,
-			Resources.StandardIcons.EditUndo,
+			Resources.Icons.EditUndo,
 			shortcuts: ["<Primary>Z"]);
 
 		Redo = new Command (
 			"redo",
 			Translations.GetString ("Redo"),
 			null,
-			Resources.StandardIcons.EditRedo,
+			Resources.Icons.EditRedo,
 			shortcuts: ["<Primary><Shift>Z", "<Ctrl>Y"]);
+
+		UndoAll = new Command (
+			"undoall",
+			Translations.GetString ("Undo All (Rewind)"),
+			null,
+			Resources.Icons.HistoryRewind);
+
+		RedoAll = new Command (
+			"redoall",
+			Translations.GetString ("Redo All (Fast Forward)"),
+			null,
+			Resources.Icons.HistoryFastForward);
 
 		Cut = new Command (
 			"cut",
 			Translations.GetString ("Cut"),
 			null,
-			Resources.StandardIcons.EditCut,
+			Resources.Icons.EditCut,
 			shortcuts: ["<Primary>X"]);
 
 		Copy = new Command (
 			"copy",
 			Translations.GetString ("Copy"),
 			null,
-			Resources.StandardIcons.EditCopy,
+			Resources.Icons.EditCopy,
 			shortcuts: ["<Primary>C"]);
 
 		CopyMerged = new Command (
 			"copymerged",
-			Translations.GetString ("Copy Merged"),
+			Translations.GetString ("Copy Flattened"),
 			null,
-			Resources.StandardIcons.EditCopy,
+			Resources.Icons.EditCopy,
 			shortcuts: ["<Primary><Shift>C"]);
 
 		Paste = new Command (
 			"paste",
 			Translations.GetString ("Paste"),
 			null,
-			Resources.StandardIcons.EditPaste,
+			Resources.Icons.EditPaste,
 			shortcuts: ["<Primary>V"]);
 
 		PasteIntoNewLayer = new Command (
 			"pasteintonewlayer",
-			Translations.GetString ("Paste Into New Layer"),
+			Translations.GetString ("Paste into New Layer"),
 			null,
-			Resources.StandardIcons.EditPaste,
+			Resources.Icons.EditPaste,
 			shortcuts: ["<Primary><Shift>V"]);
 
 		// Note: <Ctrl><Alt>V shortcut doesn't seem to work on Windows & macOS (bug 2047921).
 		PasteIntoNewImage = new Command (
 			"pasteintonewimage",
-			Translations.GetString ("Paste Into New Image"),
+			Translations.GetString ("Paste into New Image"),
 			null,
-			Resources.StandardIcons.EditPaste,
+			Resources.Icons.EditPaste,
 			shortcuts: ["<Shift>V", "<Primary><Alt>V"]);
 
 		CopySelection = new Command (
 			"copyselection",
 			Translations.GetString ("Copy Selection"),
 			null,
-			Resources.StandardIcons.EditCopy,
+			Resources.Icons.EditCopy,
 			shortcuts: ["<Primary><Alt><Shift>C"]);
 
 		PasteSelection = new Command (
 			"pasteselection",
 			Translations.GetString ("Replace"),
 			null,
-			Resources.StandardIcons.EditPaste,
+			Resources.Icons.EditPaste,
 			shortcuts: ["<Primary><Alt><Shift>V"]);
 
 		PasteSelectionUnion = new Command (
 			"pasteselectionunion",
 			Translations.GetString ("Add (Union)"),
 			null,
-			Resources.StandardIcons.EditPaste);
+			Resources.Icons.EditPaste);
 
 		PasteSelectionExclude = new Command (
 			"pasteselectionexclude",
 			Translations.GetString ("Exclude"),
 			null,
-			Resources.StandardIcons.EditPaste);
+			Resources.Icons.EditPaste);
 
 		PasteSelectionIntersect = new Command (
 			"pasteselectionintersect",
 			Translations.GetString ("Intersect"),
 			null,
-			Resources.StandardIcons.EditPaste);
+			Resources.Icons.EditPaste);
 
 		PasteSelectionXor = new Command (
 			"pasteselectionxor",
 			Translations.GetString ("Invert (Xor)"),
 			null,
-			Resources.StandardIcons.EditPaste);
+			Resources.Icons.EditPaste);
 
 		EraseSelection = new Command (
 			"eraseselection",
@@ -190,7 +204,7 @@ public sealed class EditActions
 
 		OffsetSelection = new Command (
 			"offsetselection",
-			Translations.GetString ("Offset Selection"),
+			Translations.GetString ("Offset Selection..."),
 			null,
 			Resources.Icons.EditSelectionOffset,
 			shortcuts: ["<Primary><Shift>O"]);
@@ -204,43 +218,67 @@ public sealed class EditActions
 
 		Deselect = new Command (
 			"deselect",
-			Translations.GetString ("Deselect All"),
+			Translations.GetString ("Deselect"),
 			null,
 			Resources.Icons.EditSelectionNone,
 			shortcuts: ["<Primary><Shift>A", "<Ctrl>D"]);
 
 		LoadPalette = new Command (
 			"loadpalette",
-			Translations.GetString ("Open..."),
+			Translations.GetString ("Open Palette..."),
 			null,
-			Resources.StandardIcons.DocumentOpen);
+			Resources.Icons.FileOpen);
 
 		SavePalette = new Command (
 			"savepalette",
-			Translations.GetString ("Save As..."),
+			Translations.GetString ("Save Current Palette As..."),
 			null,
-			Resources.StandardIcons.DocumentSave);
+			Resources.Icons.FileSave);
 
 		ResetPalette = new Command (
 			"resetpalette",
-			Translations.GetString ("Reset to Default"),
+			Translations.GetString ("Reset to Default Palette"),
 			null,
 			Resources.StandardIcons.DocumentRevert);
 
 		ResizePalette = new Command (
 			"resizepalette",
-			Translations.GetString ("Set Number of Colors"),
+			Translations.GetString ("Set Number of Colors..."),
 			null,
 			Resources.Icons.ImageResize);
 
 		Undo.Sensitive = false;
 		Redo.Sensitive = false;
 
+		// These commands are always available together with the commands for a single step.
+		const string ENABLED = "enabled";
+		Undo.Action.BindProperty (ENABLED, UndoAll.Action, ENABLED, GObject.BindingFlags.SyncCreate);
+		Redo.Action.BindProperty (ENABLED, RedoAll.Action, ENABLED, GObject.BindingFlags.SyncCreate);
+
 		this.chrome = chrome;
 		palette_formats = paletteFormats;
 		this.palette = palette;
 		this.tools = tools;
 		this.workspace = workspace;
+	}
+
+	/// <summary>
+	/// Creates the menu for the palette, which is shown in the Colors window.
+	/// </summary>
+	public Gio.Menu CreatePaletteMenu ()
+	{
+		Gio.Menu file_section = Gio.Menu.New ();
+		file_section.AppendItem (LoadPalette.CreateMenuItem ());
+		file_section.AppendItem (SavePalette.CreateMenuItem ());
+
+		Gio.Menu edit_section = Gio.Menu.New ();
+		edit_section.AppendItem (ResizePalette.CreateMenuItem ());
+		edit_section.AppendItem (ResetPalette.CreateMenuItem ());
+
+		Gio.Menu menu = Gio.Menu.New ();
+		menu.AppendSection (null, file_section);
+		menu.AppendSection (null, edit_section);
+		return menu;
 	}
 
 	public void RegisterActions (Gtk.Application app, Gio.Menu menu)
@@ -264,37 +302,26 @@ public sealed class EditActions
 		copy_selection_section.AppendItem (CopySelection.CreateMenuItem ());
 		copy_selection_section.AppendSubmenu (Translations.GetString ("Paste Selection"), paste_selection_menu);
 
-		Gio.Menu sel_section = Gio.Menu.New ();
-		sel_section.AppendItem (SelectAll.CreateMenuItem ());
-		sel_section.AppendItem (Deselect.CreateMenuItem ());
-
-		Gio.Menu edit_sel_section = Gio.Menu.New ();
-		edit_sel_section.AppendItem (EraseSelection.CreateMenuItem ());
-		edit_sel_section.AppendItem (FillSelection.CreateMenuItem ());
-		edit_sel_section.AppendItem (InvertSelection.CreateMenuItem ());
-		edit_sel_section.AppendItem (OffsetSelection.CreateMenuItem ());
-
-		Gio.Menu palette_section = Gio.Menu.New ();
-
-		Gio.Menu palette_menu = Gio.Menu.New ();
-		palette_menu.AppendItem (LoadPalette.CreateMenuItem ());
-		palette_menu.AppendItem (SavePalette.CreateMenuItem ());
-		palette_menu.AppendItem (ResetPalette.CreateMenuItem ());
-		palette_menu.AppendItem (ResizePalette.CreateMenuItem ());
+		Gio.Menu selection_section = Gio.Menu.New ();
+		selection_section.AppendItem (EraseSelection.CreateMenuItem ());
+		selection_section.AppendItem (FillSelection.CreateMenuItem ());
+		selection_section.AppendItem (InvertSelection.CreateMenuItem ());
+		selection_section.AppendItem (OffsetSelection.CreateMenuItem ());
+		selection_section.AppendItem (SelectAll.CreateMenuItem ());
+		selection_section.AppendItem (Deselect.CreateMenuItem ());
 
 		menu.AppendItem (Undo.CreateMenuItem ());
 		menu.AppendItem (Redo.CreateMenuItem ());
 		menu.AppendSection (null, paste_section);
 		menu.AppendSection (null, copy_selection_section);
-		menu.AppendSection (null, sel_section);
-		menu.AppendSection (null, edit_sel_section);
-		menu.AppendSection (null, palette_section);
-		menu.AppendSubmenu (Translations.GetString ("Palette"), palette_menu);
+		menu.AppendSection (null, selection_section);
 
 		app.AddCommands ([
 
 			Undo,
 			Redo,
+			UndoAll,
+			RedoAll,
 
 			Cut,
 			Copy,
@@ -339,6 +366,8 @@ public sealed class EditActions
 		CopyMerged.Activated += HandlerPintaCoreActionsEditCopyMergedActivated;
 		Undo.Activated += HandlerPintaCoreActionsEditUndoActivated;
 		Redo.Activated += HandlerPintaCoreActionsEditRedoActivated;
+		UndoAll.Activated += (_, _) => RepeatHistoryCommand (Undo, () => workspace.ActiveDocument.History.CanUndo);
+		RedoAll.Activated += (_, _) => RepeatHistoryCommand (Redo, () => workspace.ActiveDocument.History.CanRedo);
 		Cut.Activated += HandlerPintaCoreActionsEditCutActivated;
 		LoadPalette.Activated += HandlerPintaCoreActionsEditLoadPaletteActivated;
 		SavePalette.Activated += HandlerPintaCoreActionsEditSavePaletteActivated;
@@ -427,7 +456,7 @@ public sealed class EditActions
 
 		doc.History.PushNewItem (
 			sender switch {
-				string and "Cut" => new SimpleHistoryItem (Resources.StandardIcons.EditCut, Translations.GetString ("Cut"), old, doc.Layers.CurrentUserLayerIndex),
+				string and "Cut" => new SimpleHistoryItem (Resources.Icons.EditCut, Translations.GetString ("Cut"), old, doc.Layers.CurrentUserLayerIndex),
 				_ => new SimpleHistoryItem (Resources.Icons.EditSelectionErase, Translations.GetString ("Erase Selection"), old, doc.Layers.CurrentUserLayerIndex),
 			}
 		);
@@ -674,6 +703,21 @@ public sealed class EditActions
 
 		doc.History.PushNewItem (historyItem);
 		doc.Workspace.Invalidate ();
+	}
+
+	/// <summary>
+	/// Activates the command until there are no more steps, or until a step can't be executed.
+	/// </summary>
+	private void RepeatHistoryCommand (Command command, Func<bool> hasNextStep)
+	{
+		while (hasNextStep ()) {
+
+			int previous = workspace.ActiveDocument.History.Pointer;
+			command.Activate ();
+
+			if (workspace.ActiveDocument.History.Pointer == previous)
+				return;
+		}
 	}
 
 	private void WorkspaceActiveDocumentChanged (object? sender, EventArgs e)

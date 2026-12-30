@@ -37,6 +37,7 @@ public sealed class LayerActions
 	public Command ImportFromFile { get; }
 	public Command FlipHorizontal { get; }
 	public Command FlipVertical { get; }
+	public Command Rotate180 { get; }
 	public Command RotateZoom { get; }
 	public Command MoveLayerUp { get; }
 	public Command MoveLayerDown { get; }
@@ -111,9 +112,15 @@ public sealed class LayerActions
 			null,
 			Resources.Icons.LayerFlipVertical);
 
+		Rotate180 = new Command (
+			"rotatelayer180",
+			Translations.GetString ("Rotate 180°"),
+			null,
+			Resources.Icons.ImageRotate180);
+
 		RotateZoom = new Command (
 			"RotateZoom",
-			Translations.GetString ("Rotate / Zoom Layer..."),
+			Translations.GetString ("Rotate / Zoom..."),
 			null,
 			Resources.Icons.LayerRotateZoom);
 
@@ -211,6 +218,7 @@ public sealed class LayerActions
 		Gio.Menu flip_section = Gio.Menu.New ();
 		flip_section.AppendItem (FlipHorizontal.CreateMenuItem ());
 		flip_section.AppendItem (FlipVertical.CreateMenuItem ());
+		flip_section.AppendItem (Rotate180.CreateMenuItem ());
 		flip_section.AppendItem (RotateZoom.CreateMenuItem ());
 
 		Gio.Menu go_to_section = Gio.Menu.New ();
@@ -244,6 +252,7 @@ public sealed class LayerActions
 
 			FlipHorizontal,
 			FlipVertical,
+			Rotate180,
 			RotateZoom,
 
 			Properties,
@@ -289,6 +298,7 @@ public sealed class LayerActions
 		ToggleVisibility.Activated += HandleToggleVisibilityActivated;
 		FlipHorizontal.Activated += HandlePintaCoreActionsLayersFlipHorizontalActivated;
 		FlipVertical.Activated += HandlePintaCoreActionsLayersFlipVerticalActivated;
+		Rotate180.Activated += HandlePintaCoreActionsLayersRotate180Activated;
 		ImportFromFile.Activated += HandlePintaCoreActionsLayersImportFromFileActivated;
 
 		workspace.LayerAdded += EnableOrDisableLayerActions;
@@ -440,6 +450,17 @@ public sealed class LayerActions
 		doc.Layers.SetCurrentUserLayer (layer);
 		doc.History.PushNewItem (hist);
 		doc.Workspace.Invalidate ();
+	}
+
+	private void HandlePintaCoreActionsLayersRotate180Activated (object sender, EventArgs e)
+	{
+		Document doc = workspace.ActiveDocument;
+
+		tools.Commit ();
+
+		doc.Layers.CurrentUserLayer.Rotate180 ();
+		doc.Workspace.Invalidate ();
+		doc.History.PushNewItem (new InvertHistoryItem (InvertType.RotateLayer180, doc.Layers.CurrentUserLayerIndex));
 	}
 
 	private void HandlePintaCoreActionsLayersFlipVerticalActivated (object sender, EventArgs e)

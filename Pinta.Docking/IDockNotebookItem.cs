@@ -23,6 +23,7 @@
 // THE SOFTWARE.
 
 using System;
+using Pinta.Core;
 
 namespace Pinta.Docking;
 
@@ -34,7 +35,7 @@ public interface IDockNotebookItem
 	Gtk.Widget Widget { get; }
 
 	/// <summary>
-	/// Label to be displayed in the tab bar (e.g. the document title).
+	/// Label to be displayed in the image list (e.g. the document title).
 	/// </summary>
 	string Label { get; }
 
@@ -42,4 +43,19 @@ public interface IDockNotebookItem
 	/// Notifies the notebook when the document title should be updated.
 	/// </summary>
 	event EventHandler LabelChanged;
+
+	/// <summary>
+	/// Whether the document has changes that haven't been saved.
+	/// </summary>
+	bool IsModified { get; }
+
+	/// <summary>
+	/// Creates a small image of the document that isn't larger than the given size.
+	/// </summary>
+	Cairo.ImageSurface CreateThumbnail (Size maximumSize);
+
+	/// <summary>
+	/// Notifies the image list when a new thumbnail is required.
+	/// </summary>
+	event EventHandler ThumbnailChanged;
 }

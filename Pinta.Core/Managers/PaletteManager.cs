@@ -152,6 +152,10 @@ public sealed class PaletteManager : IPaletteService
 		string paletteFile = System.IO.Path.Combine (settings.GetUserSettingsDirectory (), PALETTE_FILE);
 		if (!System.IO.File.Exists (paletteFile)) return;
 		CurrentPalette.Load (paletteFormats, Gio.FileHelper.NewForPath (paletteFile));
+
+		// Earlier versions also saved the default palette, which was different.
+		if (CurrentPalette.IsFormerDefault ())
+			CurrentPalette.LoadDefault ();
 	}
 
 	private void PopulateRecentlyUsedColors ()

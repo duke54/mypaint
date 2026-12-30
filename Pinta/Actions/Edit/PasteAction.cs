@@ -110,7 +110,7 @@ internal sealed class PasteAction : IActionHandler
 		// Create a compound history item for recording several
 		// operations so that they can all be undone/redone together.
 		var history_text = toNewLayer ? Translations.GetString ("Paste Into New Layer") : Translations.GetString ("Paste");
-		CompoundHistoryItem paste_action = new (Resources.StandardIcons.EditPaste, history_text);
+		CompoundHistoryItem paste_action = new (Resources.Icons.EditPaste, history_text);
 
 		var cb = GdkExtensions.GetDefaultClipboard ();
 

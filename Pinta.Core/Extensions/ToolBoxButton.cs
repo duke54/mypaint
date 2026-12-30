@@ -39,12 +39,14 @@ public sealed class ToolBoxButton : ToggleButton
 	public ToolBoxButton (BaseTool tool)
 	{
 		Tool = tool;
-		IconName = tool.Icon;
+		IconName = tool.WideIcon ?? tool.Icon;
 		Name = tool.Name;
 		CanFocus = false;
 
-
 		SetCssClasses ([Styles.ToolBoxButton, AdwaitaStyles.Flat]);
+
+		if (tool.WideIcon is not null)
+			AddCssClass (Styles.Wide);
 
 		string shortcutText = "";
 		if (tool.ShortcutKey != Gdk.Key.Invalid) {

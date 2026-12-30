@@ -26,6 +26,39 @@
 
 namespace Pinta.Core;
 
+/// <summary>
+/// The commands for one of the floating windows.
+/// </summary>
+public sealed class FloatingWindowCommands
+{
+	/// <summary>
+	/// Shows or hides the window.
+	/// </summary>
+	public ToggleCommand Show { get; }
+
+	/// <summary>
+	/// Shows the window at the original position with the original size.
+	/// </summary>
+	public Command Reset { get; }
+
+	internal FloatingWindowCommands (string name, string label, string icon, string key)
+	{
+		Show = new ToggleCommand (
+			$"{name}window",
+			label,
+			null,
+			icon,
+			shortcuts: [key]);
+
+		Reset = new Command (
+			$"reset{name}window",
+			label,
+			null,
+			icon,
+			shortcuts: [$"<Primary><Shift>{key}"]);
+	}
+}
+
 public sealed class WindowActions
 {
 	private Gio.Menu doc_section = null!; // NRT - Set in RegisterActions
@@ -38,6 +71,12 @@ public sealed class WindowActions
 	public Command NextImage { get; }
 	public Command PreviousImage { get; }
 
+	public FloatingWindowCommands Tools { get; }
+	public FloatingWindowCommands History { get; }
+	public FloatingWindowCommands Layers { get; }
+	public FloatingWindowCommands Colors { get; }
+	public Command ResetWindowLocations { get; }
+
 	private readonly WorkspaceManager workspace;
 	public WindowActions (WorkspaceManager workspace)
 	{
@@ -45,8 +84,8 @@ public sealed class WindowActions
 			"SaveAll",
 			Translations.GetString ("Save All"),
 			null,
-			Resources.StandardIcons.DocumentSave,
-			shortcuts: ["<Ctrl><Alt>A"]);
+			Resources.Icons.FileSave,
+			shortcuts: ["<Primary><Alt>S", "<Ctrl><Alt>A"]);
 
 		CloseAll = new Command (
 			"CloseAll",
@@ -69,6 +108,17 @@ public sealed class WindowActions
 			null,
 			shortcuts: ["<Ctrl><Shift>Tab", "<Ctrl>Page_Up"]);
 
+		Tools = new FloatingWindowCommands ("tools", Translations.GetString ("Tools"), Resources.Icons.WindowTools, "F5");
+		History = new FloatingWindowCommands ("history", Translations.GetString ("History"), Resources.Icons.WindowHistory, "F6");
+		Layers = new FloatingWindowCommands ("layers", Translations.GetString ("Layers"), Resources.Icons.WindowLayers, "F7");
+		Colors = new FloatingWindowCommands ("colors", Translations.GetString ("Colors"), Resources.Icons.WindowColors, "F8");
+
+		ResetWindowLocations = new Command (
+			"resetwindowlocations",
+			Translations.GetString ("Reset Window Locations"),
+			null,
+			null);
+
 		// TODO: Make `Command`
 		active_doc_action = Gio.SimpleAction.NewStateful (
 			doc_action_id,
@@ -89,30 +139,46 @@ public sealed class WindowActions
 
 		workspace.ActiveDocumentChanged += OnActiveDocumentChanged;
 		workspace.DocumentClosed += (_, _) => RebuildDocumentMenu ();
+		workspace.DocumentsReordered += (_, args) => {
+			RebuildDocumentMenu ();
+			OnActiveDocumentChanged (this, args);
+		};
 
 		this.workspace = workspace;
 	}
 
+	/// <param name="menu">The menu at the end of the image list, which contains the open images.</param>
 	public void RegisterActions (
 		Gtk.Application app,
 		Gio.Menu menu)
 	{
-		menu.AppendItem (SaveAll.CreateMenuItem ());
-		menu.AppendItem (CloseAll.CreateMenuItem ());
+		doc_section = Gio.Menu.New ();
+		menu.AppendSection (null, doc_section);
 
 		Gio.Menu switch_section = Gio.Menu.New ();
 		switch_section.AppendItem (NextImage.CreateMenuItem ());
 		switch_section.AppendItem (PreviousImage.CreateMenuItem ());
 		menu.AppendSection (null, switch_section);
 
-		doc_section = Gio.Menu.New ();
-		menu.AppendSection (null, doc_section);
+		Gio.Menu close_section = Gio.Menu.New ();
+		close_section.AppendItem (CloseAll.CreateMenuItem ());
+		menu.AppendSection (null, close_section);
 
 		app.AddCommands ([
 			SaveAll,
 			CloseAll,
 			NextImage,
-			PreviousImage]);
+			PreviousImage,
+
+			Tools.Show,
+			Tools.Reset,
+			History.Show,
+			History.Reset,
+			Layers.Show,
+			Layers.Reset,
+			Colors.Show,
+			Colors.Reset,
+			ResetWindowLocations]);
 
 		app.AddAction (active_doc_action);
 

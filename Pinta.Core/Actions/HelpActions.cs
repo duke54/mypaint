@@ -43,7 +43,7 @@ public sealed class HelpActions
 	{
 		Contents = new Command (
 			"contents",
-			Translations.GetString ("Contents"),
+			Translations.GetString ("Documentation"),
 			null,
 			Resources.StandardIcons.HelpBrowser,
 			shortcuts: ["F1"]);

@@ -22,6 +22,18 @@
     <binary>peters-paint</binary>
   </provides>
   <releases>
+    <release version="0.3.0" date="2026-12-30">
+      <description>
+        <p>New user interface that is similar to Paint.NET</p>
+        <ul>
+          <li>Floating windows for the tools, the colors, the layers, and the history</li>
+          <li>Menu bar and toolbar with the same order as in Paint.NET</li>
+          <li>Image list with small pictures of the open images</li>
+          <li>Status bar with the image size, the units, and a zoom slider</li>
+          <li>Colored icons</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-30">
       <description>
         <p>Functions of the plugins for paint.net</p>

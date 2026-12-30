@@ -17,6 +17,7 @@ internal static class SettingNames
 	internal const string CANVAS_AXONOMETRIC_WIDTH = "canvas-axonometric-grid-width";
 
 	internal const string ENABLE_ANIMATIONS = "ui-animations";
+	internal const string TRANSLUCENT_WINDOWS = "ui-translucent-windows";
 	internal const string OVERSCROLL = "ui-overscroll";
 	internal const string AUTO_SCROLL = "ui-auto-scroll";
 	internal const string AUTO_SELECT_VISIBLE_LAYER = "ui-auto-select-visible-layer";

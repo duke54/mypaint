@@ -56,7 +56,7 @@ internal sealed class SettingsDialog
 		sidebar.AddCssClass ("navigation-sidebar");
 
 		ImmutableArray<(string Name, string Title, string Icon, Gtk.Widget Page)> pageList = [
-			("ui", Translations.GetString ("User Interface"), Resources.StandardIcons.EmblemSystem, CreateUserInterfacePage ()),
+			("ui", Translations.GetString ("User Interface"), Resources.Icons.Settings, CreateUserInterfacePage ()),
 			("canvas", Translations.GetString ("Canvas"), Resources.StandardIcons.ImageGeneric, CreateCanvasPage ()),
 			("tools", Translations.GetString ("Tools"), Resources.Icons.ToolPaintBrush, CreateToolsPage ()),
 		];
@@ -136,6 +136,11 @@ internal sealed class SettingsDialog
 			Translations.GetString ("Animations"),
 			preferences.EnableAnimations,
 			value => preferences.EnableAnimations = value));
+
+		behavior.Add (CreateSwitchRow (
+			Translations.GetString ("Translucent windows"),
+			preferences.TranslucentWindows,
+			value => preferences.TranslucentWindows = value));
 
 		behavior.Add (CreateSwitchRow (
 			Translations.GetString ("Scrolling past the edge of the image (overscroll)"),
@@ -510,7 +515,7 @@ internal sealed class SettingsDialog
 
 	private static Gtk.Button CreateResetButton (Action onClicked)
 	{
-		Gtk.Button button = Gtk.Button.NewFromIconName (Resources.StandardIcons.EditUndo);
+		Gtk.Button button = Gtk.Button.NewFromIconName (Resources.Icons.EditUndo);
 		button.TooltipText = Translations.GetString ("Reset to default");
 		button.Valign = Gtk.Align.Center;
 		button.AddCssClass (AdwaitaStyles.Flat);

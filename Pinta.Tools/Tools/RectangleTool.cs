@@ -43,7 +43,10 @@ public sealed class RectangleTool : ShapeTool
 	public override string Name => Translations.GetString ("Rectangle");
 	public override string Icon => Pinta.Resources.Icons.ToolRectangle;
 	public override Gdk.Cursor DefaultCursor { get; }
-	public override int Priority => 39;
+	public override int Priority => 43;
+
+	// The Tools window only contains the tools of Paint.NET, where the Shapes tool draws this shape.
+	public override bool IsShownInToolBox => false;
 
 	public override BaseEditEngine.ShapeTypes ShapeType
 		=> BaseEditEngine.ShapeTypes.ClosedLineCurveSeries;

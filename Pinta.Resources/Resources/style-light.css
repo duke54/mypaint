@@ -1,0 +1,34 @@
+/* The colors for the light color scheme. */
+
+:root {
+    --accent-bg-color: #0078d7;
+    --accent-fg-color: #ffffff;
+    --accent-color: #0067b8;
+
+    --window-bg-color: #f3f3f3;
+    --window-fg-color: #1a1a1a;
+    --view-bg-color: #ffffff;
+    --view-fg-color: #1a1a1a;
+    --headerbar-bg-color: #ffffff;
+    --headerbar-backdrop-color: #f3f3f3;
+    --sidebar-bg-color: #e8e8e8;
+    --dialog-bg-color: #f3f3f3;
+    --popover-bg-color: #ffffff;
+
+    --workspace-color: #cfcfcf;
+    --image-border-color: #8c8c8c;
+    --bar-color: #f3f3f3;
+    --title-color: #ffffff;
+    --separator-color: #c0c0c0;
+    --floating-border-color: #a0a0a0;
+    --selected-tool-color: #b5d9f5;
+    --selected-row-color: #cce4f7;
+    --selected-row-text-color: #1a1a1a;
+    --selection-border-color: #0078d7;
+    --field-color: #ffffff;
+    --field-border-color: #8a8a8a;
+    --field-button-color: #e1e1e1;
+    --field-button-text-color: #202020;
+    --button-color: #fdfdfd;
+    --button-border-color: #a0a0a0;
+}

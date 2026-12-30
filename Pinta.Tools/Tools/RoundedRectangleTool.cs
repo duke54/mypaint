@@ -49,7 +49,10 @@ public sealed class RoundedRectangleTool : ShapeTool
 	public override Gdk.Cursor DefaultCursor { get; }
 
 	public override int Priority
-		=> 41;
+		=> 45;
+
+	// The Tools window only contains the tools of Paint.NET, where the Shapes tool draws this shape.
+	public override bool IsShownInToolBox => false;
 
 	public override BaseEditEngine.ShapeTypes ShapeType
 		=> BaseEditEngine.ShapeTypes.RoundedLineSeries;

@@ -1,33 +1,54 @@
+using System.Collections.Immutable;
 using System.Linq;
 using Pinta.Core;
 
 namespace Pinta.Gui.Widgets;
 
-public sealed class ToolBoxWidget : Gtk.FlowBox
+/// <summary>
+/// The buttons for the tools, which are arranged in two columns.
+/// </summary>
+public sealed class ToolBoxWidget : Gtk.Box
 {
+	private const int COLUMNS = 2;
+
 	private readonly ToolManager tools;
+
+	private Gtk.Grid grid = Gtk.Grid.New ();
 
 	public ToolBoxWidget (ToolManager tools)
 	{
-		// --- Initialization (Gtk.FlowBox)
-
-		SetOrientation (Gtk.Orientation.Vertical);
-		MinChildrenPerLine = 8; // Pinta 3 has 22 default tools, meaning a max of 3 columns regardless of size, smaller values don't lead to better use of visual space.
-		MaxChildrenPerLine = 1024; // Allow for single column if there's sufficient space to do so.
-
-		// --- References to keep
-
 		this.tools = tools;
+
+		tools.ToolAdded += (_, _) => Update ();
+		tools.ToolRemoved += (_, _) => Update ();
+
+		Halign = Gtk.Align.Center;
+		Append (grid);
+		Update ();
 	}
 
-	public void AddItem (BaseTool tool)
+	private void Update ()
 	{
-		var index = tools.ToList ().IndexOf (tool);
-		Insert (tool.ToolItem, index);
-	}
+		foreach (BaseTool tool in tools)
+			if (tool.ToolItem.Parent is Gtk.Grid parent)
+				parent.Remove (tool.ToolItem);
 
-	public void RemoveItem (BaseTool tool)
-	{
-		Remove (tool.ToolItem);
+		Remove (grid);
+
+		grid = Gtk.Grid.New ();
+		Append (grid);
+
+		ImmutableArray<BaseTool> visibleTools = [.. tools.Where (tool => tool.IsShownInToolBox)];
+
+		for (int i = 0; i < visibleTools.Length; i++) {
+
+			ToolBoxButton button = visibleTools[i].ToolItem;
+
+			// A single tool in the last row is centered.
+			bool isCentered = i == visibleTools.Length - 1 && i % COLUMNS == 0;
+			button.Halign = isCentered ? Gtk.Align.Center : Gtk.Align.Fill;
+
+			grid.Attach (button, i % COLUMNS, i / COLUMNS, isCentered ? COLUMNS : 1, 1);
+		}
 	}
 }

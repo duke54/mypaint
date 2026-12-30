@@ -39,14 +39,17 @@ public sealed class ViewActions
 	public Command ActualSize { get; }
 	public ToggleCommand ToolBar { get; }
 	public ToggleCommand ImageTabs { get; }
-	public ToggleCommand ToolWindows { get; }
+	public ToggleCommand PixelGrid { get; }
 	public Command EditCanvasGrid { get; }
-	public ToggleCommand MenuBar { get; }
 	public ToggleCommand StatusBar { get; }
-	public ToggleCommand ToolBox { get; }
 	public ToggleCommand Rulers { get; }
+
+	/// <summary>
+	/// The unit of the rulers and of the numbers in the status bar.
+	/// </summary>
 	public Gio.SimpleAction RulerMetric { get; }
-	public Gio.SimpleAction ColorScheme { get; }
+	public event EventHandler? RulerMetricChanged;
+
 	public Command Fullscreen { get; }
 
 	public ToolBarComboBox ZoomComboBox { get; }
@@ -65,40 +68,42 @@ public sealed class ViewActions
 
 	private readonly ChromeManager chrome;
 	private readonly WorkspaceManager workspace;
-	public ViewActions (ChromeManager chrome, WorkspaceManager workspace)
+	private readonly WindowActions window;
+	public ViewActions (ChromeManager chrome, WorkspaceManager workspace, WindowActions window)
 	{
 		ZoomIn = new Command (
 			"ZoomIn",
 			Translations.GetString ("Zoom In"),
 			null,
-			Resources.StandardIcons.ValueIncrease,
+			Resources.Icons.ViewZoomIn,
 			shortcuts: ["<Primary>plus", "<Primary>equal", "equal", "<Primary>KP_Add", "KP_Add"]);
 
 		ZoomOut = new Command (
 			"ZoomOut",
 			Translations.GetString ("Zoom Out"),
 			null,
-			Resources.StandardIcons.ValueDecrease,
+			Resources.Icons.ViewZoomOut,
 			shortcuts: ["<Primary>minus", "<Primary>underscore", "minus", "<Primary>KP_Subtract", "KP_Subtract"]);
 
 		ZoomToWindow = new Command (
 			"ZoomToWindow",
-			Translations.GetString ("Best Fit"),
+			Translations.GetString ("Zoom to Window"),
 			null,
-			Resources.StandardIcons.ZoomFitBest,
+			Resources.Icons.ViewZoomWindow,
 			shortcuts: ["<Primary>B"]);
 
 		ZoomToSelection = new Command (
 			"ZoomToSelection",
 			Translations.GetString ("Zoom to Selection"),
 			null,
-			Resources.Icons.ViewZoomSelection);
+			Resources.Icons.ViewZoomSelection,
+			shortcuts: ["<Primary><Shift>B"]);
 
 		ActualSize = new Command (
 			"ActualSize",
-			Translations.GetString ("Normal Size"),
+			Translations.GetString ("Actual Size"),
 			null,
-			Resources.StandardIcons.ZoomOriginal,
+			Resources.Icons.ViewZoom100,
 			shortcuts: ["<Primary>0", "<Primary><Shift>A"]);
 
 		ToolBar = new ToggleCommand (
@@ -109,15 +114,15 @@ public sealed class ViewActions
 
 		ImageTabs = new ToggleCommand (
 			"ImageTabs",
-			Translations.GetString ("Image Tabs"),
+			Translations.GetString ("Image List"),
 			null,
 			null);
 
-		ToolWindows = new ToggleCommand (
-			"ToolWindows",
-			Translations.GetString ("Tool Windows"),
+		PixelGrid = new ToggleCommand (
+			"PixelGrid",
+			Translations.GetString ("Pixel Grid"),
 			null,
-			null);
+			Resources.Icons.ViewGrid);
 
 		EditCanvasGrid = new Command (
 			"EditCanvasGrid",
@@ -125,21 +130,9 @@ public sealed class ViewActions
 			null,
 			Resources.Icons.ViewGrid);
 
-		MenuBar = new ToggleCommand (
-			"MenuBar",
-			Translations.GetString ("Menu Bar"),
-			null,
-			null);
-
 		StatusBar = new ToggleCommand (
 			"Statusbar",
 			Translations.GetString ("Status Bar"),
-			null,
-			null);
-
-		ToolBox = new ToggleCommand (
-			"ToolBox",
-			Translations.GetString ("Tool Box"),
 			null,
 			null);
 
@@ -153,31 +146,31 @@ public sealed class ViewActions
 			"rulermetric",
 			GtkExtensions.IntVariantType,
 			GLib.Variant.NewInt32 (0));
-
-		ColorScheme = Gio.SimpleAction.NewStateful ( // TODO: Make `Command`
-			"colorscheme",
-			GtkExtensions.IntVariantType,
-			GLib.Variant.NewInt32 ((int) UserInterfaceColorScheme.Dark));
+		RulerMetric.OnNotify += (_, args) => {
+			if (args.Pspec.GetName () == "state")
+				RulerMetricChanged?.Invoke (this, EventArgs.Empty);
+		};
 
 		Fullscreen = new Command (
 			"Fullscreen",
 			Translations.GetString ("Fullscreen"),
 			null,
-			Resources.StandardIcons.DocumentNew,
+			Resources.Icons.FileNew,
 			shortcuts: ["F11"]);
 
 		ZoomCollection = default_zoom_levels;
-		ZoomComboBox = new ToolBarComboBox (90, DefaultZoomIndex (), true, ZoomCollection);
+		ZoomComboBox = new ToolBarComboBox (76, DefaultZoomIndex (), true, ZoomCollection);
+		ZoomComboBox.ComboBox.GetEntry ().WidthChars = 6;
+		ZoomComboBox.ComboBox.GetEntry ().MaxWidthChars = 6;
 
 		// The toolbar is shown by default.
 		ToolBar.Value = true;
 		ImageTabs.Value = true;
-		ToolWindows.Value = true;
 		StatusBar.Value = true;
-		ToolBox.Value = true;
 
 		this.chrome = chrome;
 		this.workspace = workspace;
+		this.window = window;
 	}
 
 	private static readonly ImmutableArray<string> default_zoom_levels = [
@@ -211,79 +204,63 @@ public sealed class ViewActions
 
 	public void RegisterActions (Gtk.Application app, Gio.Menu menu)
 	{
-		bool mainToolbarPresent = chrome.MainToolBar is not null;
-
 		Gio.Menu zoom_section = Gio.Menu.New ();
-		zoom_section.AppendItem (ActualSize.CreateMenuItem ());
+		zoom_section.AppendItem (ZoomIn.CreateMenuItem ());
+		zoom_section.AppendItem (ZoomOut.CreateMenuItem ());
 		zoom_section.AppendItem (ZoomToWindow.CreateMenuItem ());
-		zoom_section.AppendItem (Fullscreen.CreateMenuItem ());
+		zoom_section.AppendItem (ZoomToSelection.CreateMenuItem ());
+		zoom_section.AppendItem (ActualSize.CreateMenuItem ());
 
 		Gio.Menu grid_section = Gio.Menu.New ();
-		grid_section.AppendItem (EditCanvasGrid.CreateMenuItem ());
-
-		Gio.Menu metric_menu = Gio.Menu.New ();
-		metric_menu.Append (Translations.GetString ("Pixels"), $"app.{RulerMetric.Name}(0)");
-		metric_menu.Append (Translations.GetString ("Inches"), $"app.{RulerMetric.Name}(1)");
-		metric_menu.Append (Translations.GetString ("Centimeters"), $"app.{RulerMetric.Name}(2)");
-
-		Gio.Menu metric_section = Gio.Menu.New ();
-		metric_section.AppendSubmenu (Translations.GetString ("Ruler Units"), metric_menu);
+		grid_section.AppendItem (PixelGrid.CreateMenuItem ());
+		grid_section.AppendItem (Rulers.CreateMenuItem ());
 
 		Gio.Menu show_hide_menu = Gio.Menu.New ();
-		show_hide_menu.AppendItem (Rulers.CreateMenuItem ());
-		show_hide_menu.AppendItem (MenuBar.CreateMenuItem ());
-		show_hide_menu.AppendItem (StatusBar.CreateMenuItem ());
-		show_hide_menu.AppendItem (ToolBox.CreateMenuItem ());
+		show_hide_menu.AppendItem (ToolBar.CreateMenuItem ());
 		show_hide_menu.AppendItem (ImageTabs.CreateMenuItem ());
-		show_hide_menu.AppendItem (ToolWindows.CreateMenuItem ());
-		if (mainToolbarPresent) show_hide_menu.AppendItem (ToolBar.CreateMenuItem ());
+		show_hide_menu.AppendItem (StatusBar.CreateMenuItem ());
 
-		Gio.Menu show_hide_section = Gio.Menu.New ();
-		show_hide_section.AppendSubmenu (Translations.GetString ("Show/Hide"), show_hide_menu);
-
-		Gio.Menu color_scheme_menu = Gio.Menu.New ();
-		// Translators: This refers to using a light variant of the color scheme.
-		color_scheme_menu.Append (Translations.GetString ("Light"), $"app.{ColorScheme.Name}({(int) UserInterfaceColorScheme.Light})");
-		// Translators: This refers to using a dark variant of the color scheme.
-		color_scheme_menu.Append (Translations.GetString ("Dark"), $"app.{ColorScheme.Name}({(int) UserInterfaceColorScheme.Dark})");
-
-		Gio.Menu color_scheme_section = Gio.Menu.New ();
-		color_scheme_section.AppendSubmenu (Translations.GetString ("Color Scheme"), color_scheme_menu);
+		// These commands don't exist in Paint.NET.
+		Gio.Menu additional_section = Gio.Menu.New ();
+		additional_section.AppendItem (EditCanvasGrid.CreateMenuItem ());
+		additional_section.AppendItem (window.ResetWindowLocations.CreateMenuItem ());
+		additional_section.AppendSubmenu (Translations.GetString ("Show/Hide"), show_hide_menu);
+		additional_section.AppendItem (Fullscreen.CreateMenuItem ());
 
 		menu.AppendSection (null, zoom_section);
 		menu.AppendSection (null, grid_section);
-		menu.AppendSection (null, metric_section);
-		menu.AppendSection (null, show_hide_section);
-		menu.AppendSection (null, color_scheme_section);
+		menu.AppendSection (null, CreateMetricMenu ());
+		menu.AppendSection (null, additional_section);
 
 		app.AddCommands ([
 			ZoomIn,
 			ZoomOut,
 			ActualSize,
 			ZoomToWindow,
+			ZoomToSelection,
 			Fullscreen,
+			PixelGrid,
 			EditCanvasGrid,
 			Rulers,
-			MenuBar,
+			ToolBar,
 			StatusBar,
-			ToolBox,
 			ImageTabs,
-			ToolWindows,
 		]);
 
 		// TODO: Make `Command`s
 		app.AddAction (RulerMetric);
-		app.AddAction (ColorScheme);
-
-		if (mainToolbarPresent)
-			app.AddCommand (ToolBar);
 	}
 
-	public void CreateStatusBar (Gtk.Box statusbar)
+	/// <summary>
+	/// Creates a menu for the choice of the unit of measurement.
+	/// </summary>
+	public Gio.Menu CreateMetricMenu ()
 	{
-		statusbar.Append (ZoomOut.CreateToolBarItem ());
-		statusbar.Append (ZoomComboBox);
-		statusbar.Append (ZoomIn.CreateToolBarItem ());
+		Gio.Menu menu = Gio.Menu.New ();
+		menu.Append (Translations.GetString ("Pixels"), $"app.{RulerMetric.Name}(0)");
+		menu.Append (Translations.GetString ("Inches"), $"app.{RulerMetric.Name}(1)");
+		menu.Append (Translations.GetString ("Centimeters"), $"app.{RulerMetric.Name}(2)");
+		return menu;
 	}
 
 	public void RegisterHandlers ()

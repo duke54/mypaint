@@ -43,7 +43,7 @@ public sealed class PanTool : BaseTool
 	public override Gdk.Cursor DefaultCursor => GdkExtensions.CursorFromName (Pinta.Resources.StandardCursors.Grab);
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_H);
 	public override bool AllowAutoScroll => false;
-	public override int Priority => 11;
+	public override int Priority => 19;
 
 	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)
 	{

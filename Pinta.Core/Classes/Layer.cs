@@ -134,6 +134,23 @@ public class Layer : ObservableObject
 		Surface = dest;
 	}
 
+	public void Rotate180 ()
+	{
+		ImageSurface dest = CairoExtensions.CreateImageSurface (
+			Format.Argb32,
+			Surface.Width,
+			Surface.Height);
+
+		using Context g = new (dest);
+
+		g.SetMatrix (CairoExtensions.CreateMatrix (-1, 0, 0, -1, Surface.Width, Surface.Height));
+		g.SetSourceSurface (Surface, 0, 0);
+
+		g.Paint ();
+
+		Surface = dest;
+	}
+
 	public void Draw (Context ctx)
 	{
 		Draw (ctx, Surface, Opacity);

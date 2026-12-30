@@ -1,5 +1,78 @@
-.tool-box-button {
-    -gtk-icon-size: 2rem;
+/* The variables are defined in style-dark.css and style-light.css. */
+
+/* ---- Bars of the main window ---- */
+
+.main-bars,
+.tool-options {
+    background-color: var(--bar-color);
+    font-size: 10pt;
+}
+
+.main-bars .toolbar {
+    border-spacing: 1px;
+    padding: 0px 4px;
+}
+
+.main-bars menubar {
+    box-shadow: none;
+    padding: 0px 2px;
+}
+
+.main-bars menubar > item {
+    border-radius: 3px;
+    min-height: 24px;
+    padding: 0px 8px;
+}
+
+.main-bars button,
+.tool-options button {
+    border-radius: 3px;
+    min-height: 26px;
+    min-width: 26px;
+    padding: 0px 2px;
+}
+
+.main-bars button:checked,
+.floating-window-toolbar button:checked {
+    background-color: var(--selected-tool-color);
+    box-shadow: inset 0px 0px 0px 1px var(--selection-border-color);
+}
+
+.main-bars separator,
+.tool-options separator,
+.status-bar separator {
+    background-color: var(--separator-color);
+    margin: 5px 5px;
+    min-width: 1px;
+}
+
+.tool-options {
+    border-top: 1px solid var(--floating-border-color);
+    border-bottom: 1px solid var(--floating-border-color);
+    min-height: 32px;
+    padding: 1px 6px;
+}
+
+.tool-options spinbutton,
+.tool-options entry {
+    min-height: 26px;
+}
+
+.tool-options spinbutton > button {
+    border-radius: 0px;
+    min-width: 22px;
+    padding: 0px;
+}
+
+.tool-options spinbutton > text {
+    min-width: 34px;
+    padding-left: 6px;
+    padding-right: 2px;
+}
+
+.tool-options .tool-bar-scale {
+    padding-top: 0px;
+    padding-bottom: 0px;
 }
 
 .tool-bar-scale {
@@ -7,12 +80,282 @@
     margin-bottom: -5px;
 }
 
-#canvas {
-    box-shadow: 0px 0px 2px 2px #7F7F7F;
+/* ---- Image list ---- */
+
+.image-list-item {
+    border: 2px solid transparent;
+    margin: 2px 0px;
+    padding: 1px;
 }
 
-.color-slider entry {
+.image-list-item:hover {
+    background-color: alpha(var(--accent-bg-color), 0.25);
+}
+
+.image-list-item.active {
+    background-color: var(--selected-tool-color);
+    border-color: var(--selection-border-color);
+}
+
+.image-list-item button {
+    -gtk-icon-size: 10px;
+    background: #c75050;
+    border-radius: 0px;
+    color: #ffffff;
+    min-height: 14px;
+    min-width: 14px;
+    padding: 0px;
+}
+
+.image-list-item button:hover {
+    background: #e04343;
+}
+
+.image-list-modified {
+    color: #ff9b2b;
+    font-size: 18pt;
+    font-weight: bold;
+    margin-top: -5px;
+    text-shadow: 0px 0px 2px #000000;
+}
+
+/* ---- Status bar ---- */
+
+.status-bar {
+    background-color: var(--title-color);
+    border-top: 1px solid var(--floating-border-color);
+    font-size: 9pt;
+    min-height: 26px;
+    padding: 0px 6px;
+}
+
+.status-bar image {
+    margin-right: 4px;
+}
+
+.status-bar button,
+.status-bar entry {
+    background: none;
+    border-radius: 3px;
+    box-shadow: none;
+    font-weight: normal;
     min-height: 22px;
-    padding-left: 6px;
-    padding-right: 6px;
+    min-width: 22px;
+    padding: 0px 2px;
+}
+
+.status-bar button image {
+    margin: 0px;
+}
+
+.status-bar button:hover,
+.status-bar entry:focus-within {
+    background-color: var(--button-color);
+}
+
+.status-bar scale {
+    padding-top: 0px;
+    padding-bottom: 0px;
+}
+
+/* ---- Workspace ---- */
+
+.workspace {
+    background-color: var(--workspace-color);
+}
+
+#canvas {
+    box-shadow: 0px 0px 0px 1px var(--image-border-color), 0px 2px 8px 1px rgba(0, 0, 0, 0.35);
+}
+
+/* ---- Floating windows ---- */
+
+.floating-window {
+    background-color: var(--window-bg-color);
+    border: 1px solid var(--floating-border-color);
+    border-radius: 5px;
+    box-shadow: 0px 2px 6px rgba(0, 0, 0, 0.35);
+    font-size: 9pt;
+    transition: opacity 150ms;
+}
+
+.floating-window.translucent {
+    opacity: 0.75;
+}
+
+.floating-window-title {
+    background-color: var(--title-color);
+    min-height: 28px;
+    padding: 0px 2px 0px 8px;
+}
+
+.floating-window-title button {
+    -gtk-icon-size: 11px;
+    background: #c75050;
+    border-radius: 0px;
+    color: #ffffff;
+    min-height: 19px;
+    min-width: 19px;
+    padding: 0px;
+}
+
+.floating-window-title button:hover {
+    background: #e04343;
+}
+
+.floating-window-toolbar {
+    border-spacing: 1px;
+    background-color: var(--title-color);
+    border-top: 1px solid var(--separator-color);
+    padding: 2px 1px;
+}
+
+.floating-window-toolbar button {
+    border-radius: 3px;
+    min-height: 22px;
+    min-width: 22px;
+    padding: 0px;
+}
+
+.floating-window listview {
+    background-color: var(--window-bg-color);
+}
+
+.floating-window listview > row {
+    border-radius: 0px;
+    outline: none;
+    padding: 1px 4px;
+}
+
+.floating-window listview > row:selected {
+    background-color: var(--selected-row-color);
+    box-shadow: inset 0px 0px 0px 1px var(--selection-border-color);
+    color: var(--selected-row-text-color);
+}
+
+.floating-window check {
+    -gtk-icon-size: 12px;
+    border-radius: 2px;
+    min-height: 13px;
+    min-width: 13px;
+    padding: 0px;
+}
+
+/* ---- Tools window ---- */
+
+.tool-box-button {
+    -gtk-icon-size: 16px;
+    border-radius: 0px;
+    min-height: 23px;
+    min-width: 23px;
+    padding: 0px;
+    margin: 1px;
+}
+
+.tool-box-button.wide {
+    -gtk-icon-size: 26px;
+    margin: 0px 1px;
+    padding: 0px 3px;
+}
+
+.tool-box-button:checked,
+.tool-list-item.active {
+    background-color: var(--selected-tool-color);
+    box-shadow: inset 0px 0px 0px 1px var(--selection-border-color);
+}
+
+.tool-list-item {
+    border-radius: 3px;
+    font-weight: normal;
+    min-height: 26px;
+    padding: 0px 8px;
+}
+
+/* ---- Colors window ---- */
+
+.colors-panel {
+    padding: 8px 9px;
+}
+
+.colors-panel button.text-button {
+    background: var(--button-color);
+    border: 1px solid var(--button-border-color);
+    border-radius: 3px;
+    font-weight: normal;
+    min-height: 18px;
+    padding: 0px 12px;
+}
+
+.colors-panel button.text-button:hover {
+    border-color: var(--selection-border-color);
+}
+
+.palette-button,
+.palette-button > button {
+    background: none;
+    border-radius: 3px;
+    min-height: 20px;
+    min-width: 20px;
+    padding: 0px 1px;
+}
+
+.palette-button arrow {
+    -gtk-icon-size: 10px;
+    min-width: 10px;
+}
+
+.palette-button:hover,
+.palette-button > button:hover {
+    background-color: var(--button-color);
+}
+
+.palette-button:checked {
+    background-color: var(--selected-tool-color);
+    box-shadow: inset 0px 0px 0px 1px var(--selection-border-color);
+}
+
+.colors-panel entry {
+    background-color: var(--field-color);
+    border-radius: 0px;
+    min-height: 18px;
+    outline: none;
+    padding: 0px 3px;
+}
+
+.colors-panel .number-field {
+    border: 1px solid var(--field-border-color);
+    border-radius: 2px;
+}
+
+.colors-panel .number-field:focus-within {
+    border-color: var(--selection-border-color);
+}
+
+.colors-panel .number-field button {
+    -gtk-icon-size: 8px;
+    background: var(--field-button-color);
+    border-radius: 0px;
+    color: var(--field-button-text-color);
+    min-height: 9px;
+    min-width: 14px;
+    padding: 0px;
+}
+
+.colors-panel .number-field button:hover {
+    background: #ffffff;
+}
+
+.colors-panel separator {
+    background-color: var(--separator-color);
+}
+
+/* ---- Menus ---- */
+
+popover.menu > contents {
+    border-radius: 5px;
+}
+
+popover.menu modelbutton {
+    border-radius: 3px;
+    min-height: 26px;
 }

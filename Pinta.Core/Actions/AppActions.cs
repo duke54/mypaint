@@ -45,7 +45,7 @@ public sealed class AppActions
 			Resources.StandardIcons.HelpAbout);
 		Exit = new Command (
 			"quit",
-			Translations.GetString ("Quit"),
+			Translations.GetString ("Exit"),
 			null,
 			Resources.StandardIcons.ApplicationExit,
 			shortcuts: ["<Primary>Q"]);
@@ -53,7 +53,7 @@ public sealed class AppActions
 			"settings",
 			Translations.GetString ("Settings..."),
 			Translations.GetString ("Settings"),
-			Resources.StandardIcons.EmblemSystem,
+			Resources.Icons.Settings,
 			shortcuts: ["<Alt>X"]);
 	}
 
@@ -64,12 +64,11 @@ public sealed class AppActions
 			Exit]);
 	}
 
-	public void RegisterSettingsAction (Gtk.Application app, Gio.Menu menu)
+	/// <summary>
+	/// The Settings window is opened with a button in the upper right corner, and not with a menu.
+	/// </summary>
+	public void RegisterSettingsAction (Gtk.Application app)
 	{
-		Gio.Menu settings_section = Gio.Menu.New ();
-		settings_section.AppendItem (Settings.CreateMenuItem ());
-		menu.AppendSection (null, settings_section);
-
 		app.AddCommand (Settings);
 	}
 

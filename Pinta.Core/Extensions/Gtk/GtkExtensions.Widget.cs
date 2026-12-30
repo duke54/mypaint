@@ -123,10 +123,10 @@ partial class GtkExtensions
 			_ => $"{baseTooltip}\n{shortcuts_label}:\n" + string.Join ('\n', action.Shortcuts.Select (s => $"- {ReadableAcceleratorLabel (s)}")),
 		};
 
-		Gtk.Button button = new () {
-			ActionName = action.FullName,
-			TooltipText = fullTooltip,
-		};
+		// The button for a setting is pressed as long as the setting is active.
+		Gtk.Button button = action is ToggleCommand ? new Gtk.ToggleButton () : new Gtk.Button ();
+		button.ActionName = action.FullName;
+		button.TooltipText = fullTooltip;
 
 		if (action.IsImportant && !force_icon_only) {
 			button.Child = new Adw.ButtonContent () {

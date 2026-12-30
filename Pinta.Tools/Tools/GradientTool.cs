@@ -97,7 +97,7 @@ public sealed class GradientTool : BaseTool, IDrawingEditor<GradientDrawing>
 		"\nDrag a handle to change the gradient, or right-click a handle to swap the colors. Press Enter to finish.");
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_G);
 	public override Gdk.Cursor DefaultCursor => Gdk.Cursor.NewFromTexture (Resources.GetIcon ("Cursor.Gradient.png"), 9, 18, null);
-	public override int Priority => 31;
+	public override int Priority => 23;
 	protected override bool ShowAlphaBlendingButton => true;
 	public override IEnumerable<IToolHandle> Handles => [handle];
 

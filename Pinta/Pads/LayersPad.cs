@@ -24,41 +24,34 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
+using System;
 using Pinta.Core;
 using Pinta.Docking;
 using Pinta.Gui.Widgets;
 
 namespace Pinta;
 
-internal sealed class LayersPad : IDockPad
+internal static class LayersPad
 {
-	private readonly LayerActions layer_actions;
-	internal LayersPad (LayerActions layerActions)
+	public static FloatingWindow Create (LayerActions layers, Func<Size, WindowPlacement> defaultPlacement)
 	{
-		layer_actions = layerActions;
-	}
+		FloatingWindow window = new (
+			"layers",
+			Translations.GetString ("Layers"),
+			new LayersListView (),
+			isResizable: true,
+			defaultPlacement);
 
-	public void Initialize (Dock workspace)
-	{
-		LayersListView layers = new ();
-		DockItem layers_item = new (
-			child: layers,
-			uniqueName: "Layers",
-			iconName: Resources.Icons.LayerDuplicate
-		) {
-			Label = Translations.GetString ("Layers"),
-		};
-
-		Gtk.Box layers_tb = layers_item.AddToolBar ();
-		layers_tb.AppendMultiple ([
-			layer_actions.AddNewLayer.CreateDockToolBarItem (),
-			layer_actions.DeleteLayer.CreateDockToolBarItem (),
-			layer_actions.DuplicateLayer.CreateDockToolBarItem (),
-			layer_actions.MergeLayerDown.CreateDockToolBarItem (),
-			layer_actions.MoveLayerUp.CreateDockToolBarItem (),
-			layer_actions.MoveLayerDown.CreateDockToolBarItem (),
+		window.AddToolBar ().AppendMultiple ([
+			layers.AddNewLayer.CreateDockToolBarItem (),
+			layers.DeleteLayer.CreateDockToolBarItem (),
+			layers.DuplicateLayer.CreateDockToolBarItem (),
+			layers.MergeLayerDown.CreateDockToolBarItem (),
+			layers.MoveLayerUp.CreateDockToolBarItem (),
+			layers.MoveLayerDown.CreateDockToolBarItem (),
+			layers.Properties.CreateDockToolBarItem (),
 		]);
 
-		workspace.AddItem (layers_item, DockPlacement.Right);
+		return window;
 	}
 }

@@ -141,7 +141,7 @@ public static class WorkspaceServiceExtensions
 			g.Paint ();
 		}
 
-		doc.Workspace.History.PushNewItem (new BaseHistoryItem (Resources.StandardIcons.DocumentNew, Translations.GetString ("New Image")));
+		doc.Workspace.History.PushNewItem (new BaseHistoryItem (Resources.Icons.FileNew, Translations.GetString ("New Image")));
 		doc.Workspace.History.SetClean ();
 
 		return doc;
@@ -220,6 +220,22 @@ public sealed class WorkspaceManager : IWorkspaceService
 		OnDocumentActivated (new DocumentEventArgs (document));
 
 		SetActiveDocument (open_documents.Count - 1);
+	}
+
+	/// <summary>
+	/// Changes the position of an image in the list of open images. The active image stays the same.
+	/// </summary>
+	public void MoveDocument (Document document, int index)
+	{
+		Document activeDocument = ActiveDocument;
+
+		if (!open_documents.Remove (document))
+			throw new ArgumentException ("The document is not open.", nameof (document));
+
+		open_documents.Insert (index, document);
+		active_document_index = open_documents.IndexOf (activeDocument);
+
+		DocumentsReordered?.Invoke (this, EventArgs.Empty);
 	}
 
 	private void Document_LayerPropertyChanged (object? sender, PropertyChangedEventArgs e)
@@ -339,7 +355,7 @@ public sealed class WorkspaceManager : IWorkspaceService
 				}
 			}
 
-			ActiveWorkspace.History.PushNewItem (new BaseHistoryItem (Resources.StandardIcons.DocumentOpen, Translations.GetString ("Open Image")));
+			ActiveWorkspace.History.PushNewItem (new BaseHistoryItem (Resources.Icons.FileOpen, Translations.GetString ("Open Image")));
 			ActiveDocument.History.SetClean ();
 
 			return true;
@@ -463,6 +479,11 @@ public sealed class WorkspaceManager : IWorkspaceService
 
 	public event EventHandler<DocumentEventArgs>? DocumentActivated;
 	public event EventHandler<DocumentEventArgs>? DocumentClosed;
+
+	/// <summary>
+	/// Emitted after an image was moved to another position in the list of open images.
+	/// </summary>
+	public event EventHandler? DocumentsReordered;
 
 	/// <summary>
 	/// Emitted before the active document has changed.

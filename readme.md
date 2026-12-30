@@ -42,7 +42,7 @@ The Flatpak package also works on other Linux distributions with Flatpak and an 
 
 - Copy `peters-paint-<version>.flatpak` to the Downloads folder.
 - In desktop mode, open Konsole and run:
-  - `flatpak install --user -y ~/Downloads/peters-paint-0.2.1.flatpak`
+  - `flatpak install --user -y ~/Downloads/peters-paint-0.3.0.flatpak`
 - The first installation also downloads the GNOME runtime (about 420 MB) from Flathub.
 - Peters Paint is then in the application menu, in the category Graphics. It can also be started with
   `flatpak run io.github.duke54.PetersPaint`.

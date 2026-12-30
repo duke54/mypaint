@@ -36,7 +36,7 @@ public sealed class PasteHistoryItem : BaseHistoryItem
 	public PasteHistoryItem (Cairo.ImageSurface pasteImage, DocumentSelection oldSelection)
 	{
 		Text = Translations.GetString ("Paste");
-		Icon = Resources.StandardIcons.EditPaste;
+		Icon = Resources.Icons.EditPaste;
 
 		paste_image = pasteImage;
 		old_selection = oldSelection;

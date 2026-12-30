@@ -61,7 +61,7 @@ public class GdkPixbufFormat : IImageImporter, IImageExporter
 			Resolution = resolution ?? ImageResolution.Default,
 		};
 
-		Layer layer = newDocument.Layers.AddNewLayer (file.GetDisplayName ());
+		Layer layer = newDocument.Layers.AddNewLayer (Translations.GetString ("Background"));
 
 		using Context g = new (layer.Surface);
 

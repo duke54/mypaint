@@ -58,7 +58,7 @@ public class RecolorTool : BaseBrushTool
 	public override Gdk.Cursor DefaultCursor => Gdk.Cursor.NewFromTexture (Resources.GetIcon ("Cursor.Recolor.png"), 9, 18, null);
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_R);
 	protected float Tolerance => (float) (ToleranceSlider.GetValue () / 100);
-	public override int Priority => 49;
+	public override int Priority => 35;
 	protected override bool ShowTipOptions => true;
 
 	protected override void OnBuildToolBar (Box tb)

@@ -62,6 +62,11 @@ public sealed class CanvasWindow : Gtk.Grid
 
 	public PintaCanvas Canvas { get; }
 
+	/// <summary>
+	/// Raised after the zoom, the scroll position or the size of the window has changed.
+	/// </summary>
+	public event EventHandler? VisibleAreaChanged;
+
 	public CanvasWindow (
 		ChromeManager chrome,
 		ToolManager tools,
@@ -401,6 +406,36 @@ public sealed class CanvasWindow : Gtk.Grid
 
 		horizontal_ruler.RulerRange = new (lower.X, upper.X);
 		vertical_ruler.RulerRange = new (lower.Y, upper.Y);
+
+		VisibleAreaChanged?.Invoke (this, EventArgs.Empty);
+	}
+
+	/// <summary>
+	/// Computes the visible part of the image in the coordinates of another widget.
+	/// </summary>
+	public RectangleI GetVisibleImageArea (Gtk.Widget relativeTo)
+	{
+		Gtk.Widget viewport = scrolled_window.Child!;
+		DocumentWorkspace workspace = document.Workspace;
+
+		var (left, width) = GetVisibleRange (scrolled_window.Hadjustment!, viewport.GetWidth (), workspace.ViewSize.Width, workspace.ScrollMargin.X);
+		var (top, height) = GetVisibleRange (scrolled_window.Vadjustment!, viewport.GetHeight (), workspace.ViewSize.Height, workspace.ScrollMargin.Y);
+
+		viewport.TranslateCoordinates (relativeTo, new PointD (left, top), out PointD position);
+
+		return new RectangleI (position.ToInt (), new Size (width, height));
+	}
+
+	private static (int Start, int Length) GetVisibleRange (Gtk.Adjustment adjustment, int windowLength, int viewLength, int margin)
+	{
+		int start = viewLength < windowLength
+			? (windowLength - viewLength) / 2
+			: margin - (int) adjustment.Value;
+
+		int visibleStart = Math.Clamp (start, 0, windowLength);
+		int visibleEnd = Math.Clamp (start + viewLength, 0, windowLength);
+
+		return (visibleStart, visibleEnd - visibleStart);
 	}
 
 	private bool HandleScrollEvent (

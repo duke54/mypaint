@@ -50,7 +50,10 @@ public sealed class FreeformShapeTool : BaseBrushTool
 	public override string StatusBarText => Translations.GetString ("Left click to draw with primary color, right click to draw with secondary color.");
 	public override Gdk.Cursor DefaultCursor => Gdk.Cursor.NewFromTexture (Resources.GetIcon ("Cursor.FreeformShape.png"), 9, 18, null);
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_O);
-	public override int Priority => 45;
+	public override int Priority => 49;
+
+	// The Tools window only contains the tools of Paint.NET.
+	public override bool IsShownInToolBox => false;
 	protected override bool ShowAlphaBlendingButton => true;
 	protected override bool ShowFillPatternButton => true;
 

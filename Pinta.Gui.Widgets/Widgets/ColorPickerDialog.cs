@@ -20,6 +20,9 @@ public sealed class ColorPickerDialog : Gtk.Dialog
 	const ColorSurfaceType DEFAULT_PICKER_SURFACE_TYPE = ColorSurfaceType.HueAndSat;
 
 	const int DEFAULT_MARGINS = BIG_MARGINS;
+	private static readonly SwatchGrid recent_grid = new (Columns: 5, SwatchSize: 19);
+	private static readonly SwatchGrid palette_grid = new (SwatchGrid.PALETTE_COLUMNS, SwatchSize: 19);
+
 	const int DEFAULT_PALETTE_DISPLAY_SIZE = BIG_PALETTE_DISPLAY_SIZE;
 	const int DEFAULT_PICKER_SURFACE_RADIUS = BIG_PICKER_SURFACE_RADIUS;
 	const int DEFAULT_SLIDER_WIDTH = BIG_SLIDER_WIDTH;
@@ -544,18 +547,15 @@ public sealed class ColorPickerDialog : Gtk.Dialog
 		slidersBox.Append (new Gtk.Separator ());
 		slidersBox.Append (alphaSlider);
 
-		// 90% taken from SatusBarColorPaletteWidget
-		// todo: merge both
-
 		Gtk.DrawingArea swatchRecent = new () {
 			WidthRequest = 500,
-			HeightRequest = PaletteWidget.SWATCH_SIZE * PaletteWidget.PALETTE_ROWS,
+			HeightRequest = recent_grid.SwatchSize * recent_grid.GetRowCount (palette.MaxRecentlyUsedColor),
 		};
 		swatchRecent.SetDrawFunc (SwatchRecentDraw);
 
 		Gtk.DrawingArea swatchPalette = new () {
 			WidthRequest = 500,
-			HeightRequest = PaletteWidget.SWATCH_SIZE * PaletteWidget.PALETTE_ROWS,
+			HeightRequest = palette_grid.SwatchSize * palette_grid.GetRowCount (palette.CurrentPalette.Colors.Count),
 		};
 		swatchPalette.SetDrawFunc (SwatchPaletteDraw);
 
@@ -690,30 +690,17 @@ public sealed class ColorPickerDialog : Gtk.Dialog
 	void SwatchRecentDraw (Gtk.DrawingArea area, Context g, int width, int height)
 	{
 		var recent = palette.RecentlyUsedColors;
-		int recent_cols = palette.MaxRecentlyUsedColor / PaletteWidget.PALETTE_ROWS;
-
-		RectangleD recent_palette_rect = new (
-			0,
-			0,
-			PaletteWidget.SWATCH_SIZE * recent_cols,
-			PaletteWidget.SWATCH_SIZE * PaletteWidget.PALETTE_ROWS);
 
 		for (int i = 0; i < recent.Count; i++)
-			g.FillRectangle (PaletteWidget.GetSwatchBounds (palette, i, recent_palette_rect, true), recent.ElementAt (i));
+			ColorDrawing.DrawSwatch (g, recent_grid.GetBounds (i), recent[i]);
 	}
 
 	void SwatchPaletteDraw (Gtk.DrawingArea area, Context g, int width, int height)
 	{
-		RectangleD paletteRect = new (
-			0,
-			0,
-			width - PaletteWidget.PALETTE_MARGIN,
-			PaletteWidget.SWATCH_SIZE * PaletteWidget.PALETTE_ROWS);
-
 		Palette currentPalette = palette.CurrentPalette;
 
 		for (int i = 0; i < currentPalette.Colors.Count; i++)
-			g.FillRectangle (PaletteWidget.GetSwatchBounds (palette, i, paletteRect), currentPalette.Colors[i]);
+			ColorDrawing.DrawSwatch (g, palette_grid.GetBounds (i), currentPalette.Colors[i]);
 	}
 
 	void ColorPickerDialog_OnResponse (Gtk.Dialog _, ResponseSignalArgs args)
@@ -791,7 +778,7 @@ public sealed class ColorPickerDialog : Gtk.Dialog
 		}
 
 		if (swatch_box.Visible && swatch_recent.IsMouseInDrawingArea (this, absPos, out PointD rel2)) {
-			int recent_index = PaletteWidget.GetSwatchAtLocation (palette, rel2, new RectangleD (), true);
+			int recent_index = recent_grid.GetIndexAt (rel2, palette.RecentlyUsedColors.Count);
 
 			if (recent_index < 0)
 				return;
@@ -802,7 +789,7 @@ public sealed class ColorPickerDialog : Gtk.Dialog
 		}
 
 		if (swatch_box.Visible && swatch_palette.IsMouseInDrawingArea (this, absPos, out PointD rel3)) {
-			int index = PaletteWidget.GetSwatchAtLocation (palette, rel3, new RectangleD ());
+			int index = palette_grid.GetIndexAt (rel3, palette.CurrentPalette.Colors.Count);
 
 			if (index < 0)
 				return;

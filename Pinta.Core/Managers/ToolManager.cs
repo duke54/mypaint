@@ -206,10 +206,10 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 		tool.ToolItem.Active = true;
 		tool.DoActivated (workspace_manager.ActiveDocumentOrDefault);
 
-		ToolImage.SetFromIconName (tool.Icon);
+		ToolSelector.ShowTool (tool);
 
 		chrome_manager.ToolToolBar.Append (ToolLabel);
-		chrome_manager.ToolToolBar.Append (ToolImage);
+		chrome_manager.ToolToolBar.Append (ToolSelector);
 		chrome_manager.ToolToolBar.Append (ToolSeparator);
 
 		chrome_manager.ToolToolBar.Append (ToolWidgetsScroll);
@@ -375,13 +375,13 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 	}
 
 	private Gtk.Label? tool_label;
-	private Gtk.Image? tool_image;
+	private ToolSelectorButton? tool_selector;
 	private Gtk.Separator? tool_sep;
 	private Gtk.Box? tool_widgets_box;
 	private Gtk.ScrolledWindow? tool_widgets_scroll;
 
-	private Gtk.Label ToolLabel => tool_label ??= Gtk.Label.New (string.Format (" {0}:  ", Translations.GetString ("Tool")));
-	private Gtk.Image ToolImage => tool_image ??= new Gtk.Image ();
+	private Gtk.Label ToolLabel => tool_label ??= CreateToolLabel ();
+	private ToolSelectorButton ToolSelector => tool_selector ??= new ToolSelectorButton (this);
 	private Gtk.Separator ToolSeparator => tool_sep ??= GtkExtensions.CreateToolBarSeparator ();
 	private Gtk.Box ToolWidgetsBox => tool_widgets_box ??= Gtk.Box.New (Gtk.Orientation.Horizontal, 0);
 	// Scroll the toolbar contents if they are very long (e.g. the line/curve tool).
@@ -396,4 +396,13 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 			Hexpand = true,
 			Halign = Gtk.Align.Fill,
 		};
+
+	private Gtk.Label CreateToolLabel ()
+	{
+		// Translators: The letter after the underscore opens the list of the tools together with the Alt key.
+		Gtk.Label result = Gtk.Label.NewWithMnemonic (Translations.GetString ("_Tool:"));
+		result.MnemonicWidget = ToolSelector;
+		result.MarginStart = result.MarginEnd = 6;
+		return result;
+	}
 }

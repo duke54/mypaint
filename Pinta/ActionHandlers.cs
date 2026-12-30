@@ -84,13 +84,10 @@ public sealed class ActionHandlers
 			new RotateZoomLayerAction (chrome, actions.Layers, workspace, tools),
 
 			// View
-			new MenuBarToggledAction (actions.View, chrome),
 			new ToolBarToggledAction (actions.View, chrome),
 			new ImageTabsToggledAction (actions.View, chrome),
-			new ToolWindowsToggledAction (actions.View, chrome),
 			new StatusBarToggledAction (actions.View, chrome),
-			new ToolBoxToggledAction (actions.View, chrome),
-			new ColorSchemeChangedAction (actions.View, preferences),
+			new PixelGridToggledAction (actions.View, canvasGrid),
 			new EditCanvasGridAction (actions.View, chrome, canvasGrid),
 
 			// Window
@@ -170,6 +167,7 @@ public sealed class ActionHandlers
 		PintaCore.Actions.Layers.ImportFromFile.Sensitive = enable;
 		PintaCore.Actions.Layers.FlipHorizontal.Sensitive = enable;
 		PintaCore.Actions.Layers.FlipVertical.Sensitive = enable;
+		PintaCore.Actions.Layers.Rotate180.Sensitive = enable;
 		PintaCore.Actions.Layers.RotateZoom.Sensitive = enable;
 		PintaCore.Actions.Layers.Properties.Sensitive = enable;
 

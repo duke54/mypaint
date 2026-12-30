@@ -52,16 +52,15 @@ public sealed class ChromeManager : IChromeService
 	// but it would be nice to rewrite it to provably non-null.
 	public Gtk.Application Application { get; private set; } = null!;
 	public Gtk.Window MainWindow { get; private set; } = null!;
-	public Gtk.Widget Dock { get; private set; } = null!;
+	public Gtk.Widget ImageList { get; private set; } = null!;
 	public Gtk.Widget ImageTabsNotebook { get; private set; } = null!;
 	private IProgressDialog progress_dialog = null!;
 	private ErrorDialogHandler error_dialog_handler = null!;
 	private MessageDialogHandler message_dialog_handler = null!;
 	private SimpleEffectDialogHandler simple_effect_dialog_handler = null!;
 
-	public Gtk.Box? MainToolBar { get; private set; }
+	public Gtk.Box MainToolBar { get; private set; } = null!;
 	public Gtk.Box ToolToolBar { get; private set; } = null!;
-	public Gtk.Widget ToolBox { get; private set; } = null!;
 	public Gtk.Box StatusBar { get; private set; } = null!;
 
 	public IProgressDialog ProgressDialog => progress_dialog;
@@ -115,14 +114,9 @@ public sealed class ChromeManager : IChromeService
 		StatusBar = statusbar;
 	}
 
-	public void InitializeToolBox (Gtk.Widget toolbox)
+	public void InitializeImageList (Gtk.Widget imageList)
 	{
-		ToolBox = toolbox;
-	}
-
-	public void InitializeDock (Gtk.Widget dock)
-	{
-		Dock = dock;
+		ImageList = imageList;
 	}
 
 	public void InitializeImageTabsNotebook (Gtk.Widget notebook)

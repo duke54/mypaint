@@ -65,6 +65,8 @@ public static class StandardIcons
 	public const string ImageMissing = "image-missing-symbolic";
 
 	public const string OpenMenu = "open-menu-symbolic";
+	public const string PanDown = "pan-down-symbolic";
+	public const string PanUp = "pan-up-symbolic";
 
 	public const string ApplicationAddon = "application-x-addon-symbolic";
 	public const string EmblemSystem = "emblem-system-symbolic";
@@ -114,20 +116,24 @@ public static class Icons
 	public const string BlendingNormal = "tool-blending-normal-symbolic";
 	public const string BlendingOverwrite = "tool-blending-overwrite-symbolic";
 
-	public const string ColorPanel = "ui-color-panel-symbolic";
 
 	public const string ColorModeColor = "tool-gradient-colormode-color-symbolic";
 	public const string ColorModeTransparency = "tool-gradient-colormode-transparency-symbolic";
 
-	public const string CursorPosition = "ui-cursor-location-symbolic";
+	public const string CursorPosition = "ui-cursor-location";
 
+	public const string EditCopy = "ui-copy";
+	public const string EditCut = "ui-cut";
+	public const string EditPaste = "ui-paste";
+	public const string EditRedo = "ui-redo";
+	public const string EditUndo = "ui-undo";
 	public const string EditSelectionErase = "edit-selection-erase";
 	public const string EditSelectionFill = "edit-selection-fill";
 	public const string EditSelectionInvert = "edit-selection-invert";
 	public const string EditSelectionOffset = "edit-selection-offset";
-	public const string EditSelectionNone = "ui-deselect-symbolic";
+	public const string EditSelectionNone = "ui-deselect";
 
-	public const string EffectsAlignObject = "tool-move-symbolic";
+	public const string EffectsAlignObject = "tool-move";
 	public const string EffectsArtisticInkSketch = "effects-artistic-inksketch";
 	public const string EffectsArtisticLinocut = "effects-artistic-linocut";
 	public const string EffectsArtisticMosaic = "effects-artistic-mosaic";
@@ -176,6 +182,11 @@ public static class Icons
 	public const string EffectsStylizeOutline = "effects-stylize-outline";
 	public const string EffectsStylizeRelief = "effects-stylize-relief";
 
+	public const string FileNew = "ui-file-new";
+	public const string FileOpen = "ui-file-open";
+	public const string FileSave = "ui-file-save";
+	public const string FileSaveAs = "ui-file-save-as";
+
 	public const string GradientConical = "tool-gradient-conical-symbolic";
 	public const string GradientDiamond = "tool-gradient-diamond-symbolic";
 	public const string GradientLinear = "tool-gradient-linear-symbolic";
@@ -195,13 +206,16 @@ public static class Icons
 	public const string LassoFreeform = "tool-select-lasso-freeform-symbolic";
 	public const string LassoPolygon = "tool-select-lasso-polygon-symbolic";
 
+	public const string Help = "ui-help";
 	public const string HelpBug = "help-bug";
 	public const string HelpTranslate = "help-translate";
 	public const string HelpWebsite = "help-website-symbolic";
 
-	public const string HistoryList = "ui-historylist-symbolic";
+	public const string HistoryFastForward = "ui-history-fast-forward";
+	public const string HistoryRewind = "ui-history-rewind";
 
-	public const string ImageCrop = "ui-crop-to-selection-symbolic";
+	public const string ImageCrop = "ui-crop-to-selection";
+	public const string ImageSize = "ui-image-size";
 	public const string ImageResize = "image-resize";
 	public const string ImageResizeCanvas = "image-resize-canvas";
 	public const string ImageFlipHorizontal = "image-flip-horizontal-symbolic";
@@ -213,17 +227,20 @@ public static class Icons
 	public const string OrientationPortrait = "image-orientation-portrait-symbolic";
 	public const string OrientationLandscape = "image-orientation-landscape-symbolic";
 
-	public const string LayerDelete = "layers-remove-layer-symbolic";
-	public const string LayerDuplicate = "layers-duplicate-layer-symbolic";
+	public const string LayerDelete = "layers-remove-layer";
+	public const string LayerDuplicate = "layers-duplicate-layer";
 	public const string LayerFlipHorizontal = ImageFlipHorizontal;
 	public const string LayerFlipVertical = ImageFlipVertical;
 	public const string LayerImport = "layer-import";
-	public const string LayerMergeDown = "layers-merge-down-symbolic";
-	public const string LayerMoveDown = "layers-move-layer-down-symbolic";
-	public const string LayerMoveUp = "layers-move-layer-up-symbolic";
-	public const string LayerNew = "layers-add-layer-symbolic";
-	public const string LayerProperties = "document-properties-symbolic";
+	public const string LayerMergeDown = "layers-merge-down";
+	public const string LayerMoveDown = "layers-move-layer-down";
+	public const string LayerMoveUp = "layers-move-layer-up";
+	public const string LayerNew = "layers-add-layer";
+	public const string LayerProperties = "layers-properties";
 	public const string LayerRotateZoom = "layers-rotate-zoom-symbolic";
+
+	public const string Palette = "ui-palette";
+	public const string PaletteAddColor = "ui-palette-add-color";
 
 	public const string Pinta = "io.github.duke54.PetersPaint";
 
@@ -250,43 +267,52 @@ public static class Icons
 	public const string Sampling7 = "tool-colorpicker-sampling-7x7-symbolic";
 	public const string Sampling9 = "tool-colorpicker-sampling-9x9-symbolic";
 
-	public const string ToolCloneStamp = "tool-clonestamp-symbolic";
-	public const string ToolColorPicker = "tool-colorpicker-symbolic";
+	public const string ToolCloneStamp = "tool-clonestamp";
+	public const string ToolColorPicker = "tool-colorpicker";
 	public const string ToolColorPickerPreviousTool = "go-previous-symbolic";
-	public const string ToolEllipse = "tool-ellipse-symbolic";
-	public const string ToolEraser = "tool-eraser-symbolic";
-	public const string ToolFreeformShape = "tool-freeformshape-symbolic";
-	public const string ToolGradient = "tool-gradient-symbolic";
-	public const string ToolLine = "tool-line-symbolic";
-	public const string ToolMove = "tool-move-symbolic";
+	public const string ToolEllipse = "tool-ellipse";
+	public const string ToolEraser = "tool-eraser";
+	public const string ToolFreeformShape = "tool-freeformshape";
+	public const string ToolGradient = "tool-gradient";
+	public const string ToolLine = "tool-line";
+	public const string ToolMove = "tool-move";
 	public const string ToolMoveCursor = "tool-move-cursor-symbolic";
-	public const string ToolMoveSelection = "tool-move-selection-symbolic";
-	public const string ToolPaintBrush = "tool-paintbrush-symbolic";
-	public const string ToolPaintBucket = "tool-paintbucket-symbolic";
-	public const string ToolPan = "tool-pan-symbolic";
-	public const string ToolPencil = "tool-pencil-symbolic";
-	public const string ToolRecolor = "tool-recolor-symbolic";
-	public const string ToolRectangle = "tool-rectangle-symbolic";
-	public const string ToolShapes = "tool-shapes-symbolic";
-	public const string ToolRectangleRounded = "tool-rectangle-rounded-symbolic";
+	public const string ToolMoveSelection = "tool-move-selection";
+	public const string ToolPaintBrush = "tool-paintbrush";
+	public const string ToolPaintBucket = "tool-paintbucket";
+	public const string ToolPan = "tool-pan";
+	public const string ToolPencil = "tool-pencil";
+	public const string ToolRecolor = "tool-recolor";
+	public const string ToolRectangle = "tool-rectangle";
+	public const string ToolShapes = "tool-shapes";
+	public const string ToolShapesWide = "tool-shapes-wide";
+	public const string ToolRectangleRounded = "tool-rectangle-rounded";
 	public const string SelectionAntialiased = "selection-antialiased-symbolic";
 	public const string SelectionPixelated = "selection-pixelated-symbolic";
 	public const string SelectionSizeAny = "selection-size-any-symbolic";
 	public const string SelectionSizeFixed = "selection-size-fixed-symbolic";
 	public const string SelectionSizeRatio = "selection-size-ratio-symbolic";
 	public const string SelectionSwapSize = "selection-swap-size-symbolic";
-	public const string ToolSelectEllipse = "tool-select-ellipse-symbolic";
-	public const string ToolSelectLasso = "tool-select-lasso-symbolic";
-	public const string ToolSelectMagicWand = "tool-select-magicwand-symbolic";
-	public const string ToolSelectRectangle = "tool-select-rectangle-symbolic";
-	public const string ToolText = "tool-text-symbolic";
-	public const string ToolZoom = "tool-zoom-symbolic";
+	public const string ToolSelectEllipse = "tool-select-ellipse";
+	public const string ToolSelectLasso = "tool-select-lasso";
+	public const string ToolSelectMagicWand = "tool-select-magicwand";
+	public const string ToolSelectRectangle = "tool-select-rectangle";
+	public const string ToolText = "tool-text";
+	public const string ToolZoom = "tool-zoom";
 
-	public const string ViewGrid = "view-grid";
-	public const string ViewRulers = "view-rulers";
-	public const string ViewZoom100 = "view-zoom-100";
+	public const string Settings = "ui-settings";
+	public const string WindowColors = "ui-window-colors";
+	public const string WindowHistory = "ui-window-history";
+	public const string WindowLayers = "ui-window-layers";
+	public const string WindowTools = "ui-window-tools";
+
+	public const string ViewGrid = "ui-pixel-grid";
+	public const string ViewRulers = "ui-rulers";
+	public const string ViewZoom100 = "ui-zoom-100";
+	public const string ViewZoomIn = "ui-zoom-in";
+	public const string ViewZoomOut = "ui-zoom-out";
+	public const string ViewZoomWindow = "ui-zoom-window";
 	public const string ViewZoomSelection = "view-zoom-selection";
-	public const string ViewZoomWindow = "view-zoom-window";
 }
 
 /// <summary>

@@ -67,14 +67,14 @@ public sealed class ImageActions
 
 		Resize = new Command (
 			"resize",
-			Translations.GetString ("Resize Image..."),
+			Translations.GetString ("Resize..."),
 			null,
 			Resources.Icons.ImageResize,
 			shortcuts: ["<Primary>R"]);
 
 		CanvasSize = new Command (
 			"canvassize",
-			Translations.GetString ("Resize Canvas..."),
+			Translations.GetString ("Canvas Size..."),
 			null,
 			Resources.Icons.ImageResizeCanvas,
 			shortcuts: ["<Primary><Shift>R"]);

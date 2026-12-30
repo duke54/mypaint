@@ -24,37 +24,30 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
+using System;
 using Pinta.Core;
 using Pinta.Docking;
 using Pinta.Gui.Widgets;
 
 namespace Pinta;
 
-internal sealed class HistoryPad : IDockPad
+internal static class HistoryPad
 {
-	private readonly EditActions edit;
-	internal HistoryPad (EditActions edit)
+	public static FloatingWindow Create (EditActions edit, Func<Size, WindowPlacement> defaultPlacement)
 	{
-		this.edit = edit;
-	}
+		FloatingWindow window = new (
+			"history",
+			Translations.GetString ("History"),
+			new HistoryListView (),
+			isResizable: true,
+			defaultPlacement);
 
-	public void Initialize (Dock workspace)
-	{
-		HistoryListView history = new ();
-
-		DockItem history_item = new (
-			child: history,
-			uniqueName: "History",
-			iconName: Resources.Icons.HistoryList
-		) {
-			Label = Translations.GetString ("History"),
-		};
-
-		Gtk.Box history_tb = history_item.AddToolBar ();
-		history_tb.AppendMultiple ([
+		window.AddToolBar ().AppendMultiple ([
+			edit.UndoAll.CreateDockToolBarItem (),
 			edit.Undo.CreateDockToolBarItem (),
-			edit.Redo.CreateDockToolBarItem ()]);
+			edit.Redo.CreateDockToolBarItem (),
+			edit.RedoAll.CreateDockToolBarItem ()]);
 
-		workspace.AddItem (history_item, DockPlacement.Right);
+		return window;
 	}
 }

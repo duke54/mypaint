@@ -11,7 +11,7 @@ namespace Pinta.Gui.Widgets;
 internal sealed class ColorSlider : Gtk.Box
 {
 	private const int BAR_HEIGHT = 12;
-	private const int MARGIN = 5;
+	private const int MARKER_SIZE = 4;
 	private const int LABEL_WIDTH = 14;
 
 	private readonly int maximum;
@@ -40,8 +40,8 @@ internal sealed class ColorSlider : Gtk.Box
 		labelWidget.Xalign = 0;
 
 		bar = new Gtk.DrawingArea {
-			HeightRequest = BAR_HEIGHT + 2 * MARGIN,
-			WidthRequest = 60,
+			HeightRequest = BAR_HEIGHT + 2 * MARKER_SIZE,
+			WidthRequest = 76,
 			Hexpand = true,
 			Valign = Gtk.Align.Center,
 		};
@@ -65,8 +65,8 @@ internal sealed class ColorSlider : Gtk.Box
 		bar.AddController (scroll);
 
 		number = new Gtk.Entry {
-			WidthChars = 3,
-			MaxWidthChars = 3,
+			WidthChars = 4,
+			MaxWidthChars = 4,
 			MaxLength = 3,
 			InputPurpose = Gtk.InputPurpose.Digits,
 			Valign = Gtk.Align.Center,
@@ -82,17 +82,34 @@ internal sealed class ColorSlider : Gtk.Box
 		};
 		number.AddController (number_focus);
 
-		// This allows a lower text field than usual.
-		AddCssClass ("color-slider");
+		Gtk.Box stepButtons = GtkExtensions.BoxVertical ([
+			CreateStepButton (Resources.StandardIcons.PanUp, 1),
+			CreateStepButton (Resources.StandardIcons.PanDown, -1)]);
+		stepButtons.Homogeneous = true;
+
+		Gtk.Box numberBox = GtkExtensions.BoxHorizontal ([number, stepButtons]);
+		numberBox.AddCssClass (Resources.Styles.NumberField);
+		numberBox.Valign = Gtk.Align.Center;
 
 		TooltipText = tooltip;
-		Spacing = 4;
+		Spacing = 2;
 		SetOrientation (Gtk.Orientation.Horizontal);
 		Append (labelWidget);
 		Append (bar);
-		Append (number);
+		Append (numberBox);
 
 		ShowNumber ();
+	}
+
+	private Gtk.Button CreateStepButton (string icon, int step)
+	{
+		Gtk.Button result = Gtk.Button.NewFromIconName (icon);
+		result.CanFocus = false;
+		result.OnClicked += (_, _) => {
+			ChangeValue ((Math.Round (current_value * maximum) + step) / maximum);
+			EditingFinished?.Invoke (this, EventArgs.Empty);
+		};
+		return result;
 	}
 
 	/// <summary>
@@ -132,8 +149,8 @@ internal sealed class ColorSlider : Gtk.Box
 
 	private void SelectValueAt (double x)
 	{
-		int width = Math.Max (1, bar.GetWidth () - 2 * MARGIN);
-		ChangeValue ((x - MARGIN) / width);
+		int width = Math.Max (1, bar.GetWidth () - 2 * MARKER_SIZE);
+		ChangeValue ((x - MARKER_SIZE) / width);
 	}
 
 	private void ChangeValue (double value)
@@ -150,9 +167,9 @@ internal sealed class ColorSlider : Gtk.Box
 	private void DrawBar (Context g, int width, int height)
 	{
 		RectangleD area = new (
-			MARGIN,
+			MARKER_SIZE,
 			(height - BAR_HEIGHT) / 2,
-			Math.Max (1, width - 2 * MARGIN),
+			Math.Max (1, width - 2 * MARKER_SIZE),
 			BAR_HEIGHT);
 
 		ColorDrawing.FillWithCheckers (g, area);
@@ -166,6 +183,25 @@ internal sealed class ColorSlider : Gtk.Box
 		g.SetSource (gradient);
 		g.Fill ();
 
-		ColorDrawing.DrawMarker (g, new PointD (area.X + current_value * area.Width, height / 2.0), 4);
+		DrawMarker (g, new PointD (area.X + current_value * area.Width, area.Y + BAR_HEIGHT - MARKER_SIZE));
+	}
+
+	/// <summary>
+	/// Draws a triangle at the lower edge of the bar.
+	/// </summary>
+	private static void DrawMarker (Context g, PointD top)
+	{
+		const double HEIGHT = 1.8 * MARKER_SIZE;
+
+		g.MoveTo (top.X, top.Y);
+		g.LineTo (top.X + MARKER_SIZE - 0.5, top.Y + HEIGHT);
+		g.LineTo (top.X - MARKER_SIZE + 0.5, top.Y + HEIGHT);
+		g.ClosePath ();
+		g.LineJoin = LineJoin.Round;
+		g.SetSourceColor (new Color (1, 1, 1));
+		g.LineWidth = 2.5;
+		g.StrokePreserve ();
+		g.SetSourceColor (new Color (0, 0, 0));
+		g.Fill ();
 	}
 }

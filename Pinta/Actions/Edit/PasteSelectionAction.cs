@@ -83,7 +83,7 @@ internal sealed class PasteSelectionAction : IActionHandler
 		if (!workspace.HasOpenDocuments || workspace.ActiveDocument != document)
 			return;
 
-		SelectionHistoryItem historyItem = new (workspace, Resources.StandardIcons.EditPaste, historyText);
+		SelectionHistoryItem historyItem = new (workspace, Resources.Icons.EditPaste, historyText);
 		historyItem.TakeSnapshot ();
 
 		document.CombineSelection (mode, polygons);

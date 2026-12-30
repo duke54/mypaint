@@ -25,16 +25,17 @@
 // THE SOFTWARE.
 
 using Pinta.Core;
+using Pinta.Resources;
 
 namespace Pinta;
 
+/// <summary>
+/// Creates the main window and the areas for its parts.
+/// </summary>
 public sealed class WindowShell
 {
 	private readonly Gtk.ApplicationWindow app_window;
-	private readonly Adw.HeaderBar? header_bar;
 	private readonly Gtk.Box shell_layout;
-	private Gtk.Box? workspace_layout;
-	private Gtk.Box? main_toolbar;
 
 	public WindowShell (
 		Gtk.Application app,
@@ -42,26 +43,14 @@ public sealed class WindowShell
 		string title,
 		int width,
 		int height,
-		bool useMenuBar,
 		bool maximize)
 	{
-		var app_layout = Adw.ToolbarView.New ();
+		shell_layout = Gtk.Box.New (Gtk.Orientation.Vertical, 0);
 
-		if (!useMenuBar) {
-			var adwWindow = Adw.ApplicationWindow.New (app);
-			adwWindow.SetContent (app_layout);
-			app_window = adwWindow;
-
-			header_bar = Adw.HeaderBar.New ();
-			app_layout.AddTopBar (header_bar);
-		} else {
-			// If the header bar isn't being used, we use a regular Gtk.ApplicationWindow
-			// to have a traditional titlebar with the standard close / minimize buttons,
-			// and a menubar in the window unless a global menu is used (e.g. macOS)
-			app_window = Gtk.ApplicationWindow.New (app);
-			app_window.ShowMenubar = true;
-			app_window.SetChild (app_layout);
-		}
+		// The window has the title bar of the desktop. The menu bar is a part of the
+		// window unless there is a global menu (e.g. macOS).
+		app_window = Gtk.ApplicationWindow.New (app);
+		app_window.SetChild (shell_layout);
 
 		app_window.Name = name;
 		app_window.Title = title;
@@ -72,45 +61,61 @@ public sealed class WindowShell
 		if (maximize)
 			app_window.Maximize ();
 
-		shell_layout = Gtk.Box.New (Gtk.Orientation.Vertical, 0);
-		app_layout.SetContent (shell_layout);
-
 		app_window.Present ();
 	}
 
 	public Gtk.ApplicationWindow Window => app_window;
-	public Adw.HeaderBar? HeaderBar => header_bar;
 
-	public Gtk.Box CreateToolBar (string name)
+	/// <summary>
+	/// Creates the area above the options of the tool. The menu bar and the toolbar are on the left side, the buttons for
+	/// the floating windows are on the right side, and the image list uses the remaining space.
+	/// </summary>
+	/// <param name="menuBar">null if the menu is not a part of the window</param>
+	public void CreateMainBars (Gtk.Widget? menuBar, Gtk.Widget toolBar, Gtk.Widget imageList, Gtk.Widget windowButtons)
 	{
-		main_toolbar = GtkExtensions.CreateToolBar ();
-		main_toolbar.Name = name;
+		Gtk.Box commandBox = Gtk.Box.New (Gtk.Orientation.Vertical, 0);
+		commandBox.Valign = Gtk.Align.Center;
 
-		shell_layout.Append (main_toolbar);
-		main_toolbar.Show ();
+		if (menuBar is not null)
+			commandBox.Append (menuBar);
 
-		return main_toolbar;
+		commandBox.Append (toolBar);
+
+		windowButtons.Valign = Gtk.Align.Start;
+
+		Gtk.Box result = GtkExtensions.BoxHorizontal ([commandBox, imageList, windowButtons]);
+
+		// The window buttons stay on the right side if there is no image list.
+		Gtk.Box filler = Gtk.Box.New (Gtk.Orientation.Horizontal, 0);
+		filler.Hexpand = true;
+		imageList.BindProperty (
+			Gtk.Widget.VisiblePropertyDefinition.UnmanagedName,
+			filler,
+			Gtk.Widget.VisiblePropertyDefinition.UnmanagedName,
+			GObject.BindingFlags.SyncCreate | GObject.BindingFlags.InvertBoolean);
+		result.InsertChildAfter (filler, imageList);
+
+		result.AddCssClass (Styles.MainBars);
+		shell_layout.Append (result);
 	}
 
-	public Gtk.Box CreateStatusBar (string name)
+	/// <summary>
+	/// Creates the row for the options of the current tool.
+	/// </summary>
+	public Gtk.Box CreateToolOptionsBar (string name)
 	{
-		var statusbar = GtkExtensions.CreateToolBar ();
-		statusbar.Name = name;
+		Gtk.Box result = GtkExtensions.CreateToolBar ();
+		result.Name = name;
+		result.AddCssClass (Styles.ToolOptions);
 
-		shell_layout.Append (statusbar);
+		shell_layout.Append (result);
 
-		return statusbar;
+		return result;
 	}
 
-	public Gtk.Box CreateWorkspace ()
-	{
-		workspace_layout = Gtk.Box.New (Gtk.Orientation.Horizontal, 0);
-		workspace_layout.Name = "workspace_layout";
-		workspace_layout.Hexpand = true;
-		workspace_layout.Halign = Gtk.Align.Fill;
-
-		shell_layout.Append (workspace_layout);
-
-		return workspace_layout;
-	}
+	/// <summary>
+	/// Adds a widget below all of the previous widgets.
+	/// </summary>
+	public void Append (Gtk.Widget widget)
+		=> shell_layout.Append (widget);
 }

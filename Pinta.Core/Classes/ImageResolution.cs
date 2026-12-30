@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace Pinta.Core;
 
@@ -27,6 +28,15 @@ public readonly record struct ImageResolution (double Value, LengthUnit Unit)
 
 	public ImageResolution ConvertTo (LengthUnit unit)
 		=> new (GetPixelsPer (unit), unit);
+
+	/// <summary>
+	/// Formats a length for the user interface.
+	/// </summary>
+	/// <param name="unit">null for pixels</param>
+	public string FormatLength (double pixels, LengthUnit? unit)
+		=> unit is LengthUnit value
+			? (pixels / GetPixelsPer (value)).ToString ("0.00", CultureInfo.CurrentCulture)
+			: pixels.ToString ("0", CultureInfo.CurrentCulture);
 
 	public double GetPixelsPer (LengthUnit unit)
 		=> (Unit, unit) switch {

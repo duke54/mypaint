@@ -63,13 +63,14 @@ public sealed class FileActions
 
 	private readonly SystemManager system;
 	private readonly AppActions app;
-	public FileActions (SystemManager system, AppActions app)
+	private readonly WindowActions window;
+	public FileActions (SystemManager system, AppActions app, WindowActions window)
 	{
 		New = new Command (
 			"new",
 			Translations.GetString ("New..."),
 			null,
-			Resources.StandardIcons.DocumentNew,
+			Resources.Icons.FileNew,
 			shortcuts: ["<Primary>N"]
 		) { ShortLabel = Translations.GetString ("New") };
 
@@ -83,7 +84,7 @@ public sealed class FileActions
 			"open",
 			Translations.GetString ("Open..."),
 			null,
-			Resources.StandardIcons.DocumentOpen,
+			Resources.Icons.FileOpen,
 			shortcuts: ["<Primary>O"]
 		) { ShortLabel = Translations.GetString ("Open") };
 
@@ -106,14 +107,14 @@ public sealed class FileActions
 			"save",
 			Translations.GetString ("Save"),
 			null,
-			Resources.StandardIcons.DocumentSave,
+			Resources.Icons.FileSave,
 			shortcuts: ["<Primary>S"]);
 
 		SaveAs = new Command (
 			"saveAs",
 			Translations.GetString ("Save As..."),
 			null,
-			Resources.StandardIcons.DocumentSaveAs,
+			Resources.Icons.FileSaveAs,
 			shortcuts: ["<Primary><Shift>S"]);
 
 		CopyPath = new Command (
@@ -136,6 +137,7 @@ public sealed class FileActions
 
 		this.system = system;
 		this.app = app;
+		this.window = window;
 	}
 
 	public void RegisterActions (Gtk.Application application, Gio.Menu menu)
@@ -145,21 +147,21 @@ public sealed class FileActions
 		Gio.Menu save_section = Gio.Menu.New ();
 		save_section.AppendItem (Save.CreateMenuItem ());
 		save_section.AppendItem (SaveAs.CreateMenuItem ());
+		save_section.AppendItem (window.SaveAll.CreateMenuItem ());
 
-		Gio.Menu path_section = Gio.Menu.New ();
-		path_section.AppendItem (CopyPath.CreateMenuItem ());
-		path_section.AppendItem (OpenContainingFolder.CreateMenuItem ());
+		Gio.Menu acquire_menu = Gio.Menu.New ();
+		acquire_menu.AppendItem (NewScreenshot.CreateMenuItem ());
 
 		Gio.Menu close_section = Gio.Menu.New ();
 		close_section.AppendItem (Close.CreateMenuItem ());
 		if (!isMac) close_section.AppendItem (app.Exit.CreateMenuItem ()); // This is part of the application menu on macOS
 
 		menu.AppendItem (New.CreateMenuItem ());
-		menu.AppendItem (NewScreenshot.CreateMenuItem ());
 		menu.AppendItem (Open.CreateMenuItem ());
 		menu.AppendSubmenu (Translations.GetString ("Open Recent"), OpenRecentMenu);
+		// Translators: This menu contains the ways to create an image from other sources than files, e.g. a screenshot.
+		menu.AppendSubmenu (Translations.GetString ("Acquire"), acquire_menu);
 		menu.AppendSection (null, save_section);
-		menu.AppendSection (null, path_section);
 		menu.AppendSection (null, close_section);
 #if false
 		// Printing is disabled for now until it is fully functional.

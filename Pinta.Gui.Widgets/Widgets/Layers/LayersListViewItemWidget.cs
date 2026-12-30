@@ -140,8 +140,8 @@ public sealed class LayersListViewItemWidget : Gtk.Box
 	{
 		Gtk.DrawingArea itemThumbnail = Gtk.DrawingArea.New ();
 		itemThumbnail.SetDrawFunc ((area, context, width, height) => DrawThumbnail (context, width, height));
-		itemThumbnail.WidthRequest = 60;
-		itemThumbnail.HeightRequest = 40;
+		itemThumbnail.WidthRequest = 52;
+		itemThumbnail.HeightRequest = 39;
 
 		Gtk.Label itemLabel = Gtk.Label.New (string.Empty);
 		itemLabel.Halign = Gtk.Align.Start;
@@ -159,7 +159,8 @@ public sealed class LayersListViewItemWidget : Gtk.Box
 
 		// --- Initialization (Gtk.Widget)
 
-		this.SetAllMargins (2);
+		MarginTop = MarginBottom = 8;
+		MarginStart = MarginEnd = 2;
 		this.AddController (menuGesture);
 
 		// --- Initialization (Gtk.Box)
@@ -209,6 +210,7 @@ public sealed class LayersListViewItemWidget : Gtk.Box
 		Gio.Menu flipSection = Gio.Menu.New ();
 		flipSection.AppendItem (actions.FlipHorizontal.CreateMenuItem ());
 		flipSection.AppendItem (actions.FlipVertical.CreateMenuItem ());
+		flipSection.AppendItem (actions.Rotate180.CreateMenuItem ());
 		flipSection.AppendItem (actions.RotateZoom.CreateMenuItem ());
 
 		Gio.Menu propertiesSection = Gio.Menu.New ();

@@ -75,9 +75,9 @@ internal sealed class ColorWheel : Gtk.DrawingArea
 		int width = GetWidth ();
 		int height = GetHeight ();
 
-		// The y axis points down, but the angle increases counterclockwise.
+		// The hue increases clockwise, as in Paint.NET.
 		double x = position.X - width / 2.0;
-		double y = height / 2.0 - position.Y;
+		double y = position.Y - height / 2.0;
 
 		double angle = Math.Atan2 (y, x) * 180 / Math.PI;
 		double distance = Math.Sqrt (x * x + y * y) / GetRadius (width, height);
@@ -115,7 +115,7 @@ internal sealed class ColorWheel : Gtk.DrawingArea
 			g,
 			new PointD (
 				center.X + Math.Cos (angle) * saturation * radius,
-				center.Y - Math.Sin (angle) * saturation * radius),
+				center.Y + Math.Sin (angle) * saturation * radius),
 			MARKER_RADIUS);
 	}
 
@@ -129,7 +129,7 @@ internal sealed class ColorWheel : Gtk.DrawingArea
 			for (int column = 0; column < size; column++) {
 
 				double x = (column + 0.5 - radius) / radius;
-				double y = (radius - row - 0.5) / radius;
+				double y = (row + 0.5 - radius) / radius;
 				double angle = Math.Atan2 (y, x) * 180 / Math.PI;
 
 				HsvColor color = new (

@@ -79,12 +79,13 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 
 	public override string Name => Translations.GetString ("Shapes");
 	public override string Icon => Pinta.Resources.Icons.ToolShapes;
+	public override string WideIcon => Pinta.Resources.Icons.ToolShapesWide;
 	public override string StatusBarText => Translations.GetString (
 		"Click and drag to draw a shape. Hold Shift for regular proportions, and Ctrl or Alt to draw from the center." +
 		"\nDrag the handles to resize or rotate the shape, or drag inside of the shape to move it. Press Enter to finish.");
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_O);
 	public override Gdk.Cursor DefaultCursor => GdkExtensions.CursorFromName (Pinta.Resources.StandardCursors.Crosshair);
-	public override int Priority => 36;
+	public override int Priority => 41;
 	protected override bool ShowAntialiasingButton => true;
 	protected override bool ShowAlphaBlendingButton => true;
 	protected override bool ShowFillPatternButton => true;

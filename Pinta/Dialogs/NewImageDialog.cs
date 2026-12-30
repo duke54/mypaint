@@ -241,7 +241,7 @@ public sealed class NewImageDialog : Gtk.Dialog
 		TransientFor = chrome.MainWindow;
 		Modal = true;
 		Resizable = false;
-		IconName = Resources.StandardIcons.DocumentNew;
+		IconName = Resources.Icons.FileNew;
 
 		// --- Initialization (Gtk.Dialog)
 

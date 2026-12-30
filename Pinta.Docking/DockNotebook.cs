@@ -40,10 +40,18 @@ public sealed class TabEventArgs (IDockNotebookItem? item) : EventArgs
 	public IDockNotebookItem? Item { get; } = item;
 }
 
+public sealed class TabReorderedEventArgs (IDockNotebookItem item, int position) : EventArgs
+{
+	public IDockNotebookItem Item { get; } = item;
+	public int Position { get; } = position;
+}
+
+/// <summary>
+/// Shows one of several images. The images are chosen with the <see cref="ImageListBar"/>.
+/// </summary>
 public sealed class DockNotebook : Gtk.Box
 {
 	private readonly Adw.TabView tab_view;
-	private readonly Adw.TabBar tab_bar;
 	private readonly HashSet<IDockNotebookItem> items = [];
 
 	public DockNotebook ()
@@ -53,26 +61,24 @@ public sealed class DockNotebook : Gtk.Box
 			Valign = Gtk.Align.Fill,
 		};
 		tabView.OnClosePage += TabView_OnClosePage;
+		tabView.OnPageAttached += (_, args) => TabAdded?.Invoke (this, new TabEventArgs (FindItemForPage (args.Page)));
+		tabView.OnPageReordered += (_, args) => {
+			if (FindItemForPage (args.Page) is IDockNotebookItem item)
+				TabReordered?.Invoke (this, new TabReorderedEventArgs (item, args.Position));
+		};
 
-		tabView.OnSetupMenu += TabView_OnSetupMenu;
-
-		Adw.TabBar tabBar = new ();
-		tabBar.SetView (tabView);
-		tabBar.Autohide = true;
-		tabBar.AddCssClass (AdwaitaStyles.Inline);
-		tabBar.ExpandTabs = true;
+		// The images have their own shortcut keys for the change to another image.
+		tabView.Shortcuts = Adw.TabViewShortcuts.None;
 
 		// --- Initialization (Gtk.Box)
 
 		SetOrientation (Gtk.Orientation.Vertical);
 
-		Append (tabBar);
 		Append (tabView);
 
 		// --- References to keep
 
 		tab_view = tabView;
-		tab_bar = tabBar;
 
 		// --- Further initialization
 
@@ -85,13 +91,6 @@ public sealed class DockNotebook : Gtk.Box
 		Adw.TabPage? page = tab_view.SelectedPage;
 		IDockNotebookItem? item = FindItemForPage (page);
 		ActiveTabChanged?.Invoke (this, new TabEventArgs (item));
-	}
-
-	private void TabView_OnSetupMenu (Adw.TabView _, Adw.TabView.SetupMenuSignalArgs args)
-	{
-		// The commands in the menu work with the active tab. There is no page when the menu is closed.
-		if (args.Page is Adw.TabPage page)
-			tab_view.SelectedPage = page;
 	}
 
 	private bool TabView_OnClosePage (Adw.TabView _, Adw.TabView.ClosePageSignalArgs args)
@@ -109,11 +108,26 @@ public sealed class DockNotebook : Gtk.Box
 		tab_view.ClosePageFinish (page, !close_args.Cancel);
 
 		if (!close_args.Cancel)
-			items.Remove (item);
+			RemoveItem (item);
 
 		// Prevent the default close handler from running.
 		return Gdk.Constants.EVENT_STOP;
 	}
+
+	/// <summary>
+	/// Emitted after a tab was added.
+	/// </summary>
+	public event EventHandler<TabEventArgs>? TabAdded;
+
+	/// <summary>
+	/// Emitted after a tab was removed.
+	/// </summary>
+	public event EventHandler<TabEventArgs>? TabRemoved;
+
+	/// <summary>
+	/// Emitted after a tab was moved to another position.
+	/// </summary>
+	public event EventHandler<TabReorderedEventArgs>? TabReordered;
 
 	/// <summary>
 	/// Emitted when a tab is closed by the user.
@@ -131,41 +145,12 @@ public sealed class DockNotebook : Gtk.Box
 	public IEnumerable<IDockNotebookItem> Items => items;
 
 	/// <summary>
-	/// Whether to show the tab bar.
-	/// </summary>
-	public bool EnableTabs {
-		get => tab_bar.IsVisible ();
-		set {
-			if (value)
-				tab_bar.Show ();
-			else
-				tab_bar.Hide ();
-		}
-	}
-
-	/// <summary>
-	/// The menu that is shown for a click with the right mouse button on a tab. The tab becomes active.
-	/// </summary>
-	public Gio.MenuModel? TabMenu {
-		get => tab_view.MenuModel;
-		set => tab_view.MenuModel = value;
-	}
-
-	/// <summary>
 	/// Returns the active notebook item.
 	/// </summary>
 	public IDockNotebookItem? ActiveItem {
 		get => FindItemForPage (tab_view.SelectedPage);
 		set => tab_view.SelectedPage = tab_view.GetPage (value!.Widget);
 	}
-
-	/// <summary>
-	/// Returns the index of the active item.
-	/// </summary>
-	public int ActiveItemIndex => tab_view.SelectedPage switch {
-		null => -1,
-		var page => tab_view.GetPagePosition (page)
-	};
 
 	/// <summary>
 	/// Activates the tab on the right side of the active tab, or the first one if there are no more tabs.
@@ -185,11 +170,12 @@ public sealed class DockNotebook : Gtk.Box
 			tab_view.SelectedPage = tab_view.GetNthPage (tab_view.NPages - 1);
 	}
 
-	public void InsertTab (IDockNotebookItem item, int position)
+	public void AppendTab (IDockNotebookItem item)
 	{
+		// The events for the new page need the item.
 		items.Add (item);
 
-		Adw.TabPage page = tab_view.Insert (item.Widget, position);
+		Adw.TabPage page = tab_view.Append (item.Widget);
 		page.Title = item.Label;
 		// Update the tab's label when the document's title changes.
 		item.LabelChanged += (o, args) => { page.Title = item.Label; };
@@ -199,8 +185,32 @@ public sealed class DockNotebook : Gtk.Box
 	{
 		Adw.TabPage page = tab_view.GetPage (item.Widget);
 		tab_view.ClosePage (page);
-		items.Remove (item);
+		RemoveItem (item);
 	}
+
+	private void RemoveItem (IDockNotebookItem item)
+	{
+		if (items.Remove (item))
+			TabRemoved?.Invoke (this, new TabEventArgs (item));
+	}
+
+	/// <summary>
+	/// Asks to close a tab. The user can still cancel this, for example if there are unsaved changes.
+	/// </summary>
+	public void RequestClose (IDockNotebookItem item)
+		=> tab_view.ClosePage (tab_view.GetPage (item.Widget));
+
+	/// <summary>
+	/// Returns the position of the tab.
+	/// </summary>
+	public int GetPosition (IDockNotebookItem item)
+		=> tab_view.GetPagePosition (tab_view.GetPage (item.Widget));
+
+	/// <summary>
+	/// Moves the tab to another position.
+	/// </summary>
+	public void MoveTab (IDockNotebookItem item, int position)
+		=> tab_view.ReorderPage (tab_view.GetPage (item.Widget), position);
 
 	private IDockNotebookItem? FindItemForPage (Adw.TabPage? page) => items.Where (i => i.Widget == page?.Child).FirstOrDefault ();
 }

@@ -126,7 +126,7 @@ public sealed class DdsFormat : ConfigurableExporter, IImageImporter
 			file,
 			Id);
 
-		Layer layer = document.Layers.AddNewLayer (file.GetDisplayName ());
+		Layer layer = document.Layers.AddNewLayer (Translations.GetString ("Background"));
 
 		Span<ColorBgra> destination = layer.Surface.GetPixelData ();
 		for (int i = 0; i < image.Pixels.Length; i++)

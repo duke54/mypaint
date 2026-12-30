@@ -62,7 +62,7 @@ public sealed class ZoomTool : BaseTool
 	public override Gdk.Cursor DefaultCursor => cursor_zoom;
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_Z);
 	public override bool AllowAutoScroll => false;
-	public override int Priority => 9;
+	public override int Priority => 15;
 
 	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)
 	{

@@ -76,6 +76,11 @@ public abstract class BaseTool
 	public abstract string Icon { get; }
 
 	/// <summary>
+	/// An icon for the last row of the Tools window, which contains only one tool. By default, the normal icon is used.
+	/// </summary>
+	public virtual string? WideIcon => null;
+
+	/// <summary>
 	/// Localized help text shown to the user on how to use the tool.
 	/// </summary>
 	public virtual string StatusBarText
@@ -138,6 +143,13 @@ public abstract class BaseTool
 	/// </summary>
 	public virtual int Priority
 		=> 75;
+
+	/// <summary>
+	/// Specifies if the tool is shown in the Tools window. The list in the toolbar and the shortcut key
+	/// are always available, so this is used for tools that are rarely needed.
+	/// </summary>
+	public virtual bool IsShownInToolBox
+		=> true;
 
 	/// <summary>
 	/// Specifies if the Antialiasing toolbar button should be shown for this tool.

@@ -41,6 +41,14 @@ public sealed class PreferencesManager
 	}
 
 	/// <summary>
+	/// Whether a floating window that covers the image is partially transparent as long as it isn't used.
+	/// </summary>
+	public bool TranslucentWindows {
+		get => settings.GetSetting (SettingNames.TRANSLUCENT_WINDOWS, true);
+		set => Update (SettingNames.TRANSLUCENT_WINDOWS, TranslucentWindows, value);
+	}
+
+	/// <summary>
 	/// Whether an image that is larger than the window can be scrolled past its edges.
 	/// </summary>
 	public bool Overscroll {

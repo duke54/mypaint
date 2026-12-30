@@ -25,14 +25,21 @@
 // THE SOFTWARE.
 
 using System;
+using System.Linq;
 using Pinta.Core;
 using Pinta.Docking;
+using Pinta.Gui.Widgets;
 
 namespace Pinta;
 
 internal sealed class DocumentViewContent : IDockNotebookItem
 {
 	private readonly CanvasWindow canvas_window;
+
+	private readonly CanvasRenderer thumbnail_renderer = new (
+		PintaCore.LivePreview,
+		PintaCore.Workspace,
+		enableLivePreview: false);
 
 	public Document Document { get; }
 
@@ -41,13 +48,44 @@ internal sealed class DocumentViewContent : IDockNotebookItem
 		Document = document;
 		canvas_window = canvasWindow;
 
+		document.History.HistoryItemAdded += HandleContentChanged;
+		document.History.ActionUndone += HandleContentChanged;
+		document.History.ActionRedone += HandleContentChanged;
+		document.Layers.LayerPropertyChanged += HandleContentChanged;
 		document.IsDirtyChanged += (o, e) => LabelChanged?.Invoke (this, EventArgs.Empty);
 		document.Renamed += (o, e) => { LabelChanged?.Invoke (this, EventArgs.Empty); };
 	}
 
+	private void HandleContentChanged (object? sender, EventArgs e)
+		=> ThumbnailChanged?.Invoke (this, EventArgs.Empty);
+
 	public event EventHandler? LabelChanged;
+	public event EventHandler? ThumbnailChanged;
 
 	public string Label => Document.DisplayName + (Document.IsDirty ? "*" : string.Empty);
 
+	public bool IsModified => Document.IsDirty;
+
 	public Gtk.Widget Widget => canvas_window;
+
+	public Cairo.ImageSurface CreateThumbnail (Size maximumSize)
+	{
+		Size imageSize = Document.ImageSize;
+
+		// Small images are shown with their original size.
+		double scale = Math.Min (
+			1,
+			Math.Min (maximumSize.Width / (double) imageSize.Width, maximumSize.Height / (double) imageSize.Height));
+
+		Size size = new (
+			Math.Max (1, (int) (imageSize.Width * scale)),
+			Math.Max (1, (int) (imageSize.Height * scale)));
+
+		Cairo.ImageSurface result = CairoExtensions.CreateImageSurface (Cairo.Format.Argb32, size.Width, size.Height);
+
+		thumbnail_renderer.Initialize (imageSize, size);
+		thumbnail_renderer.Render (Document.Layers.GetLayersToPaint (includeToolLayer: false).ToList (), result, PointI.Zero);
+
+		return result;
+	}
 }

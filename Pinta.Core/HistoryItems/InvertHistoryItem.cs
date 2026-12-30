@@ -80,6 +80,10 @@ public sealed class InvertHistoryItem : BaseHistoryItem
 				Text = Translations.GetString ("Flip Layer Vertical");
 				Icon = Resources.Icons.ImageFlipVertical;
 				break;
+			case InvertType.RotateLayer180:
+				Text = Translations.GetString ("Rotate Layer 180°");
+				Icon = Resources.Icons.ImageRotate180;
+				break;
 		}
 	}
 
@@ -112,6 +116,10 @@ public sealed class InvertHistoryItem : BaseHistoryItem
 				break;
 			case InvertType.FlipLayerVertical:
 				doc.Layers[layer_index].FlipVertical ();
+				PintaCore.Workspace.Invalidate ();
+				break;
+			case InvertType.RotateLayer180:
+				doc.Layers[layer_index].Rotate180 ();
 				PintaCore.Workspace.Invalidate ();
 				break;
 		}
@@ -148,6 +156,10 @@ public sealed class InvertHistoryItem : BaseHistoryItem
 				doc.Layers[layer_index].FlipVertical ();
 				PintaCore.Workspace.Invalidate ();
 				break;
+			case InvertType.RotateLayer180:
+				doc.Layers[layer_index].Rotate180 ();
+				PintaCore.Workspace.Invalidate ();
+				break;
 		}
 	}
 }
@@ -161,5 +173,6 @@ public enum InvertType
 	Rotate90CW,
 	Rotate90CCW,
 	FlipLayerHorizontal,
-	FlipLayerVertical
+	FlipLayerVertical,
+	RotateLayer180,
 }

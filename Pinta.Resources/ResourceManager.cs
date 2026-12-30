@@ -57,17 +57,25 @@ public static class ResourceLoader
 		return CreateMissingImage (size);
 	}
 
-	public static void LoadCssStyles ()
+	/// <summary>
+	/// Loads a style sheet, e.g. "style.css".
+	/// </summary>
+	/// <returns>An object that is used to replace the styles later.</returns>
+	public static CssProvider LoadCssStyles (string name)
 	{
-		if (TryGetBytesFromAssembly (Assembly.GetExecutingAssembly (), "style.css", out Bytes? bytes)) {
-			var cssProvider = CssProvider.New ();
-			cssProvider.LoadFromBytes (bytes);
-			var display = Display.GetDefault ();
-			if (display != null) {
-				StyleContext.AddProviderForDisplay (display, cssProvider, Gtk.Constants.STYLE_PROVIDER_PRIORITY_APPLICATION);
-			}
-		}
+		CssProvider cssProvider = CssProvider.New ();
+		ReplaceCssStyles (cssProvider, name);
 
+		if (Display.GetDefault () is Display display)
+			StyleContext.AddProviderForDisplay (display, cssProvider, Gtk.Constants.STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+		return cssProvider;
+	}
+
+	public static void ReplaceCssStyles (CssProvider cssProvider, string name)
+	{
+		if (TryGetBytesFromAssembly (Assembly.GetExecutingAssembly (), name, out Bytes? bytes))
+			cssProvider.LoadFromBytes (bytes);
 	}
 
 	private static bool TryGetIconFromTheme (string name, int size, [NotNullWhen (true)] out Texture? image)

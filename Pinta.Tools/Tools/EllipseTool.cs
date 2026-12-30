@@ -49,7 +49,10 @@ public sealed class EllipseTool : ShapeTool
 
 	public override Gdk.Cursor DefaultCursor { get; }
 
-	public override int Priority => 43;
+	public override int Priority => 47;
+
+	// The Tools window only contains the tools of Paint.NET, where the Shapes tool draws this shape.
+	public override bool IsShownInToolBox => false;
 
 	public override BaseEditEngine.ShapeTypes ShapeType
 		=> BaseEditEngine.ShapeTypes.Ellipse;

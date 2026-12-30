@@ -40,8 +40,6 @@ public sealed class ActionManager
 	public HelpActions Help { get; }
 	public AddinActions Addins { get; }
 
-	private readonly SystemManager system;
-	private readonly ChromeManager chrome;
 	public ActionManager (
 		ChromeManager chrome,
 		ImageConverterManager imageFormats,
@@ -60,12 +58,12 @@ public sealed class ActionManager
 		AppActions app = new ();
 		EditActions edit = new (chrome, paletteFormats, palette, tools, workspace);
 		EffectsActions effects = new (chrome);
-		ViewActions view = new (chrome, workspace);
 		WindowActions window = new (workspace);
 
 		// --- Action handlers that depend on other handlers
 
-		FileActions file = new (system, app);
+		FileActions file = new (system, app, window);
+		ViewActions view = new (chrome, workspace, window);
 		HelpActions help = new (system, app);
 		ImageActions image = new (tools, workspace, view);
 		LayerActions layers = new (chrome, imageFormats, recentFiles, tools, workspace, image, preferences);
@@ -83,11 +81,11 @@ public sealed class ActionManager
 		Window = window;
 		Help = help;
 		Addins = addins;
-
-		this.system = system;
-		this.chrome = chrome;
 	}
 
+	/// <summary>
+	/// Adds the commands in the same order as in Paint.NET.
+	/// </summary>
 	public void CreateToolBar (Gtk.Box toolbar)
 	{
 		toolbar.Append (File.New.CreateToolBarItem ());
@@ -98,79 +96,21 @@ public sealed class ActionManager
 		toolbar.AppendItem (File.Print.CreateToolBarItem ());
 #endif
 		toolbar.Append (GtkExtensions.CreateToolBarSeparator ());
-
-		// Cut/Copy/Paste comes before Undo/Redo on Windows
-		if (system.OperatingSystem == OS.Windows) {
-			toolbar.Append (Edit.Cut.CreateToolBarItem ());
-			toolbar.Append (Edit.Copy.CreateToolBarItem ());
-			toolbar.Append (Edit.Paste.CreateToolBarItem ());
-			toolbar.Append (GtkExtensions.CreateToolBarSeparator ());
-			toolbar.Append (Edit.Undo.CreateToolBarItem ());
-			toolbar.Append (Edit.Redo.CreateToolBarItem ());
-		} else {
-			toolbar.Append (Edit.Undo.CreateToolBarItem ());
-			toolbar.Append (Edit.Redo.CreateToolBarItem ());
-			toolbar.Append (GtkExtensions.CreateToolBarSeparator ());
-			toolbar.Append (Edit.Cut.CreateToolBarItem ());
-			toolbar.Append (Edit.Copy.CreateToolBarItem ());
-			toolbar.Append (Edit.Paste.CreateToolBarItem ());
-		}
+		toolbar.Append (Edit.Cut.CreateToolBarItem ());
+		toolbar.Append (Edit.Copy.CreateToolBarItem ());
+		toolbar.Append (Edit.Paste.CreateToolBarItem ());
 
 		toolbar.Append (GtkExtensions.CreateToolBarSeparator ());
 		toolbar.Append (Image.CropToSelection.CreateToolBarItem ());
 		toolbar.Append (Edit.Deselect.CreateToolBarItem ());
-	}
 
-	public void CreateHeaderToolBar (Adw.HeaderBar header)
-	{
-		header.PackStart (File.New.CreateToolBarItem ());
-		header.PackStart (File.Open.CreateToolBarItem ());
-		header.PackStart (File.Save.CreateToolBarItem ());
+		toolbar.Append (GtkExtensions.CreateToolBarSeparator ());
+		toolbar.Append (Edit.Undo.CreateToolBarItem ());
+		toolbar.Append (Edit.Redo.CreateToolBarItem ());
 
-		header.PackStart (GtkExtensions.CreateToolBarSeparator ());
-		header.PackStart (Edit.Undo.CreateToolBarItem ());
-		header.PackStart (Edit.Redo.CreateToolBarItem ());
-
-		header.PackStart (GtkExtensions.CreateToolBarSeparator ());
-		header.PackStart (Edit.Cut.CreateToolBarItem ());
-		header.PackStart (Edit.Copy.CreateToolBarItem ());
-		header.PackStart (Edit.Paste.CreateToolBarItem ());
-
-		header.PackStart (GtkExtensions.CreateToolBarSeparator ());
-		header.PackStart (Image.CropToSelection.CreateToolBarItem ());
-		header.PackStart (Edit.Deselect.CreateToolBarItem ());
-	}
-
-	public void CreateStatusBar (Gtk.Box statusbar, WorkspaceManager workspaceManager)
-	{
-		// Cursor position widget - left aligned with enough space to display coordinates up to tens of thousands (e.g. 10000, 10000).
-		statusbar.Append (Gtk.Image.NewFromIconName (Resources.Icons.CursorPosition));
-		var cursor = Gtk.Label.New ("0, 0");
-		cursor.Xalign = 0.0f;
-		cursor.Halign = Gtk.Align.Start;
-		cursor.WidthChars = 11;
-		statusbar.Append (cursor);
-
-		chrome.LastCanvasCursorPointChanged += delegate {
-			var pt = chrome.LastCanvasCursorPoint;
-			cursor.SetText ($"{pt.X}, {pt.Y}");
-		};
-
-		// Selection size widget - left aligned with enough space to display coordinates up to tens of thousands (e.g. 10000, 10000).
-		statusbar.Append (Gtk.Image.NewFromIconName (Resources.Icons.ToolSelectRectangle));
-		var selection_size = Gtk.Label.New ("0, 0");
-		selection_size.Xalign = 0.0f;
-		selection_size.Halign = Gtk.Align.Start;
-		selection_size.WidthChars = 11;
-		statusbar.Append (selection_size);
-
-		workspaceManager.SelectionChanged += delegate {
-			var bounds = workspaceManager.HasOpenDocuments ? workspaceManager.ActiveDocument.Selection.GetPixelBounds () : RectangleI.Zero;
-			selection_size.SetText ($"{bounds.Width}, {bounds.Height}");
-		};
-
-		// Document zoom widget
-		View.CreateStatusBar (statusbar);
+		toolbar.Append (GtkExtensions.CreateToolBarSeparator ());
+		toolbar.Append (View.PixelGrid.CreateToolBarItem ());
+		toolbar.Append (View.Rulers.CreateToolBarItem ());
 	}
 
 	public void RegisterHandlers ()

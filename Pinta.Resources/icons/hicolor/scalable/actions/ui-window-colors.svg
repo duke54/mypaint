@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+	<path d="M8 8L8.00 1.20A6.8 6.8 0 0 1 13.89 4.60Z" fill="#e8463c"/>
+	<path d="M8 8L13.89 4.60A6.8 6.8 0 0 1 13.89 11.40Z" fill="#f0a63a"/>
+	<path d="M8 8L13.89 11.40A6.8 6.8 0 0 1 8.00 14.80Z" fill="#e6e04a"/>
+	<path d="M8 8L8.00 14.80A6.8 6.8 0 0 1 2.11 11.40Z" fill="#5fc25a"/>
+	<path d="M8 8L2.11 11.40A6.8 6.8 0 0 1 2.11 4.60Z" fill="#4a90d9"/>
+	<path d="M8 8L2.11 4.60A6.8 6.8 0 0 1 8.00 1.20Z" fill="#a35fc8"/>
+	<circle cx="8" cy="8" r="2.2" fill="#ffffff"/>
+</svg>
