@@ -288,6 +288,22 @@ public static class ToolDefaults
 				Maximum = BaseBrushTool.MAXIMUM_SPACING,
 			},
 
+			new () {
+				Id = "fill-pattern",
+				Section = ToolOptionSection.BrushAndFill,
+				Kind = ToolOptionKind.Choice,
+				Label = Translations.GetString ("Fill"),
+				FactoryDefault = 0,
+				SettingKeys = [
+					SettingNames.FillPattern (Prefix<PaintBrushTool> ()),
+					SettingNames.FillPattern (Prefix<PaintBucketTool> ()),
+					SettingNames.FillPattern (Prefix<TextTool> ()),
+					SettingNames.FillPattern (Prefix<FreeformShapeTool> ()),
+					.. shape_tools.Select (SettingNames.FillPattern),
+				],
+				Choices = CreateChoices ([.. HatchPatternExtensions.Choices.Select (HatchPatternExtensions.GetLabel)]),
+			},
+
 			// --- Shape and style
 
 			new () {

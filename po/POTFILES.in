@@ -96,6 +96,7 @@ Pinta.Core/Classes/SelectionTextFormat.cs
 Pinta.Core/Classes/SplineInterpolator.cs
 Pinta.Core/Classes/SurfaceDiff.cs
 Pinta.Core/Classes/ToolBlending.cs
+Pinta.Core/Classes/ToolFill.cs
 Pinta.Core/Classes/Translations.cs
 Pinta.Core/Classes/UserLayer.cs
 Pinta.Core/Delegates/AsyncEventHandler.cs
@@ -110,6 +111,7 @@ Pinta.Core/Enumerations/EffectAdjustment.cs
 Pinta.Core/Enumerations/GradientColorMode.cs
 Pinta.Core/Enumerations/GradientRepeatMode.cs
 Pinta.Core/Enumerations/GradientType.cs
+Pinta.Core/Enumerations/HatchPattern.cs
 Pinta.Core/Enumerations/MouseButton.cs
 Pinta.Core/Enumerations/ResamplingMode.cs
 Pinta.Core/Enumerations/TextAlignment.cs
@@ -225,6 +227,7 @@ Pinta.Core/PaletteFormats/PaintShopProPalette.cs
 Pinta.Core/PaletteFormats/PaletteDescriptor.cs
 Pinta.Core/PintaCore.cs
 Pinta.Core/SettingNames.cs
+Pinta.Core/Widgets/FillPatternPicker.cs
 Pinta.Core/Widgets/ToolBarDropDownButton.cs
 Pinta.Docking/Dock.cs
 Pinta.Docking/DockItem.cs

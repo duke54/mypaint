@@ -87,6 +87,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	public override int Priority => 36;
 	protected override bool ShowAntialiasingButton => true;
 	protected override bool ShowAlphaBlendingButton => true;
+	protected override bool ShowFillPatternButton => true;
 	public override IEnumerable<IToolHandle> Handles => [handle];
 
 	#region Mouse and keyboard
@@ -323,6 +324,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 			Style = (ShapeFillStyle) StyleDropDown.SelectedIndex,
 			OutlineColor = outlineColor,
 			FillColor = fillColor,
+			FillPattern = FillPattern,
 			HasSwappedColors = drag_button == MouseButton.Right,
 			LineWidth = LineWidthSpin.GetValueAsInt (),
 			DashPattern = dash_pattern,
@@ -698,6 +700,9 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	protected override void OnBlendModeChanged ()
 		=> ChangeDrawing (Translations.GetString ("Change Blend Mode"), "blending", drawing => drawing with { BlendMode = BlendMode });
 
+	protected override void OnFillPatternChanged ()
+		=> ChangeDrawing (Translations.GetString ("Change Fill"), "fill", drawing => drawing with { FillPattern = FillPattern });
+
 	private void UpdateColors ()
 	{
 		ChangeDrawing (Translations.GetString ("Change Color"), "color", drawing => {
@@ -721,6 +726,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 			dash_pattern_box.ComboBox?.ComboBox.GetEntry ().SetText (drawing.DashPattern);
 			UseAntialiasing = drawing.UseAntialiasing;
 			BlendMode = drawing.BlendMode;
+			FillPattern = drawing.FillPattern;
 		} finally {
 			is_updating_toolbar = false;
 		}

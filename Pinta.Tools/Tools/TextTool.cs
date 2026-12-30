@@ -98,6 +98,7 @@ public sealed class TextTool : BaseTool
 
 	protected override bool ShowAntialiasingButton => true;
 	protected override bool ShowAlphaBlendingButton => true;
+	protected override bool ShowFillPatternButton => true;
 
 	private readonly IChromeService chrome;
 	private readonly IPaletteService palette;
@@ -422,6 +423,11 @@ public sealed class TextTool : BaseTool
 	}
 
 	private void HandleSelectedLayerChanged (object? sender, EventArgs e)
+	{
+		UpdateFont ();
+	}
+
+	protected override void OnFillPatternChanged ()
 	{
 		UpdateFont ();
 	}
@@ -1043,7 +1049,9 @@ public sealed class TextTool : BaseTool
 
 		g.MoveTo (CurrentTextEngine.Origin.X, CurrentTextEngine.Origin.Y);
 
-		g.SetSourceColor (CurrentTextEngine.PrimaryColor);
+		ToolFill textFill = new (CurrentTextEngine.PrimaryColor, CurrentTextEngine.SecondaryColor, FillPattern);
+
+		textFill.SetAsSource (g);
 
 		//Fill in background
 		if (BackgroundFill) {
@@ -1054,7 +1062,11 @@ public sealed class TextTool : BaseTool
 
 		// Draws the text stroke
 		if (StrokeText) {
-			g.SetSourceColor (FillText ? CurrentTextEngine.SecondaryColor : CurrentTextEngine.PrimaryColor);
+			ToolFill outlineFill = FillText
+				? new (CurrentTextEngine.SecondaryColor, CurrentTextEngine.PrimaryColor, FillPattern)
+				: textFill;
+
+			outlineFill.SetAsSource (g);
 			g.LineWidth = OutlineWidth;
 
 			PangoCairo.Functions.LayoutPath (g, CurrentTextLayout.Layout);
@@ -1063,7 +1075,7 @@ public sealed class TextTool : BaseTool
 			// Position resets after g.Stroke ();
 			if (FillText) {
 				g.MoveTo (CurrentTextEngine.Origin.X, CurrentTextEngine.Origin.Y);
-				g.SetSourceColor (CurrentTextEngine.PrimaryColor);
+				textFill.SetAsSource (g);
 			}
 		}
 

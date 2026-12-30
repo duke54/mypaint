@@ -51,6 +51,7 @@ public abstract class ShapeTool : BaseTool
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_O);
 	protected override bool ShowAntialiasingButton => true;
 	protected override bool ShowAlphaBlendingButton => true;
+	protected override bool ShowFillPatternButton => true;
 	public virtual BaseEditEngine.ShapeTypes ShapeType => BaseEditEngine.ShapeTypes.ClosedLineCurveSeries;
 	public override bool IsEditableShapeTool => true;
 
@@ -81,6 +82,11 @@ public abstract class ShapeTool : BaseTool
 	protected override void OnBlendModeChanged ()
 	{
 		EditEngine.HandleBlendModeChanged ();
+	}
+
+	protected override void OnFillPatternChanged ()
+	{
+		EditEngine.HandleFillPatternChanged ();
 	}
 
 	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)

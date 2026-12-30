@@ -86,6 +86,7 @@ internal sealed class ShapeDrawingTest
 		Style = style,
 		OutlineColor = new (1, 0, 0),
 		FillColor = new (0, 0, 1),
+		FillPattern = null,
 		HasSwappedColors = false,
 		LineWidth = lineWidth,
 		DashPattern = "-",
@@ -160,5 +161,20 @@ internal sealed class ShapeDrawingTest
 				if (pixels[i].A != 0)
 					Assert.That (area.Contains (i % 40, i / 40), Is.True, $"{shape.Id}: {i % 40}, {i / 40}");
 		}
+	}
+
+	/// <summary>
+	/// The pattern of the area starts with the color of the area, and the pattern of the outline with the color of the outline.
+	/// </summary>
+	[Test]
+	public void PatternUsesBothColors ()
+	{
+		ShapeDrawing drawing = CreateDrawing ("rectangle", ShapeFillStyle.FillAndOutline, 4) with { FillPattern = HatchPattern.NarrowVertical };
+		using ImageSurface image = Draw (drawing);
+
+		Assert.That (image.GetColorBgra (new PointI (20, 15)), Is.EqualTo (blue));
+		Assert.That (image.GetColorBgra (new PointI (21, 15)), Is.EqualTo (red));
+		Assert.That (image.GetColorBgra (new PointI (20, 10)), Is.EqualTo (red));
+		Assert.That (image.GetColorBgra (new PointI (21, 10)), Is.EqualTo (blue));
 	}
 }

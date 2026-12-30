@@ -67,6 +67,7 @@ public sealed class PaintBrushTool : BaseBrushTool
 	public override int Priority => 21;
 	protected override bool ShowAlphaBlendingButton => true;
 	protected override bool ShowTipOptions => true;
+	protected override bool ShowFillPatternButton => true;
 
 	public override Gdk.Cursor DefaultCursor {
 		get {
@@ -119,10 +120,16 @@ public sealed class PaintBrushTool : BaseBrushTool
 	{
 		HardnessLabel.Sensitive = HardnessSpinButton.Sensitive = UsesBrushTip && UseAntialiasing;
 		SpacingLabel.Sensitive = SpacingSpinButton.Sensitive = UsesBrushTip;
+		FillPatternLabel.Sensitive = FillPatternPicker.Sensitive = UsesBrushTip;
 	}
 
 	private Color GetPaletteColor ()
 		=> mouse_button == MouseButton.Right ? Palette.SecondaryColor : Palette.PrimaryColor;
+
+	private ToolFill GetFill ()
+		=> mouse_button == MouseButton.Right
+		? new (Palette.SecondaryColor, Palette.PrimaryColor, FillPattern)
+		: new (Palette.PrimaryColor, Palette.SecondaryColor, FillPattern);
 
 	protected override void OnBeginStroke (Document document)
 	{
@@ -140,12 +147,13 @@ public sealed class PaintBrushTool : BaseBrushTool
 			return;
 		}
 
-		Color paletteColor = GetPaletteColor ();
-
 		if (UsesBrushTip) {
-			ContinueStroke (document, e, _ => g => g.SetSourceColor (paletteColor));
+			ToolFill fill = GetFill ();
+			ContinueStroke (document, e, _ => fill.SetAsSource);
 			return;
 		}
+
+		Color paletteColor = GetPaletteColor ();
 
 		// TODO: also multiply color by pressure
 		// If the content of the layer is replaced, the alpha value of the color is applied at the end of the stroke.

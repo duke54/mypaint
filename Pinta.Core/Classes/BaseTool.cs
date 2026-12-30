@@ -158,6 +158,12 @@ public abstract class BaseTool
 		=> ShowAlphaBlendingButton || IsSelectionTool;
 
 	/// <summary>
+	/// Specifies if the toolbar button for the fill pattern should be shown for this tool.
+	/// </summary>
+	protected virtual bool ShowFillPatternButton
+		=> false;
+
+	/// <summary>
 	/// Specifies if the tool should use anti-aliasing.
 	/// </summary>
 	public virtual bool UseAntialiasing {
@@ -189,6 +195,17 @@ public abstract class BaseTool
 				return;
 
 			AlphaBlendingDropDown.SelectedIndex = ToolBlending.Modes.IndexOf (value);
+		}
+	}
+
+	/// <summary>
+	/// The pattern that the tool draws, or null if it uses a single color.
+	/// </summary>
+	public HatchPattern? FillPattern {
+		get => ShowFillPatternButton ? FillPatternPicker.SelectedPattern : null;
+		set {
+			if (ShowFillPatternButton)
+				FillPatternPicker.SelectedPattern = value;
 		}
 	}
 
@@ -325,6 +342,9 @@ public abstract class BaseTool
 		if (alphablending_button is not null)
 			settings.PutSetting (SettingNames.ToolAlphaBlend (this), alphablending_button.SelectedIndex);
 
+		if (fill_pattern_picker is not null)
+			settings.PutSetting (SettingNames.ToolFillPattern (this), HatchPatternExtensions.Choices.IndexOf (fill_pattern_picker.SelectedPattern));
+
 		if (antialiasing_button is not null)
 			settings.PutSetting (SettingNames.ToolAntialias (this), antialiasing_button.SelectedIndex);
 
@@ -349,6 +369,14 @@ public abstract class BaseTool
 	}
 
 	/// <summary>
+	/// Called when a different fill pattern is chosen.
+	/// </summary>
+	protected virtual void OnFillPatternChanged ()
+	{
+
+	}
+
+	/// <summary>
 	/// Tool should call this in order to change the application cursor.
 	/// Pass 'null' to reset the cursor back to the default.
 	/// </summary>
@@ -364,11 +392,35 @@ public abstract class BaseTool
 	private ToolBoxButton? tool_item;
 	private ToolBarDropDownButton? antialiasing_button;
 	private ToolBarDropDownButton? alphablending_button;
+	private FillPatternPicker? fill_pattern_picker;
+	private Label? fill_pattern_label;
+	private Separator? fill_pattern_separator;
 	private Separator? separator;
 
 	public virtual ToolBoxButton ToolItem => tool_item ??= CreateToolButton ();
 
 	private Separator Separator => separator ??= GtkExtensions.CreateToolBarSeparator ();
+
+	private Separator FillPatternSeparator => fill_pattern_separator ??= GtkExtensions.CreateToolBarSeparator ();
+	protected Label FillPatternLabel => fill_pattern_label ??= Label.New (string.Format (" {0}: ", Translations.GetString ("Fill")));
+
+	protected FillPatternPicker FillPatternPicker {
+		get {
+			if (fill_pattern_picker is null) {
+
+				int index = Settings.GetSetting (SettingNames.ToolFillPattern (this), 0);
+
+				fill_pattern_picker = new FillPatternPicker (
+					index >= 0 && index < HatchPatternExtensions.Choices.Length
+					? HatchPatternExtensions.Choices[index]
+					: null);
+
+				fill_pattern_picker.SelectedPatternChanged += (_, _) => OnFillPatternChanged ();
+			}
+
+			return fill_pattern_picker;
+		}
+	}
 
 	private ToolBarDropDownButton AlphaBlendingDropDown {
 		get {
@@ -434,6 +486,12 @@ public abstract class BaseTool
 	internal void DoBuildToolBar (Box toolbar)
 	{
 		OnBuildToolBar (toolbar);
+
+		if (ShowFillPatternButton) {
+			toolbar.Append (FillPatternSeparator);
+			toolbar.Append (FillPatternLabel);
+			toolbar.Append (FillPatternPicker);
+		}
 
 		// Add alpha-blending and anti-aliasing dropdowns if needed
 		if (ShowAlphaBlendingButton || ShowAntialiasingButton || ShowSelectionQualityButton)

@@ -28,6 +28,11 @@ public sealed record ShapeDrawing
 	public required Color FillColor { get; init; }
 
 	/// <summary>
+	/// The pattern for the outline and the area, or null if they have a single color. It consists of both colors.
+	/// </summary>
+	public required HatchPattern? FillPattern { get; init; }
+
+	/// <summary>
 	/// Whether the secondary color of the palette is used for the outline, and the primary color for the area.
 	/// </summary>
 	public required bool HasSwappedColors { get; init; }
@@ -67,7 +72,11 @@ public sealed record ShapeDrawing
 	/// Draws the shape with its colors.
 	/// </summary>
 	public void Draw (Context g, ShapePath path)
-		=> Draw (g, path, HasOutline ? FillColor : OutlineColor, OutlineColor);
+	{
+		ToolFill outline = new (OutlineColor, FillColor, FillPattern);
+		ToolFill area = new (FillColor, OutlineColor, FillPattern);
+		Draw (g, path, HasOutline ? area : outline, outline);
+	}
 
 	/// <summary>
 	/// Draws the area that is covered by the shape.
@@ -78,7 +87,7 @@ public sealed record ShapeDrawing
 		Draw (g, path, opaque, opaque);
 	}
 
-	private void Draw (Context g, ShapePath path, Color fillColor, Color outlineColor)
+	private void Draw (Context g, ShapePath path, ToolFill area, ToolFill outline)
 	{
 		g.Save ();
 
@@ -87,14 +96,14 @@ public sealed record ShapeDrawing
 		if (Style != ShapeFillStyle.Outline) {
 			g.FillRule = path.FillRule;
 			path.AppendTo (g, filledPartsOnly: true);
-			g.SetSourceColor (fillColor);
+			area.SetAsSource (g);
 			g.Fill ();
 		}
 
 		if (HasOutline) {
 			SetLineStyle (g);
 			path.AppendTo (g);
-			g.SetSourceColor (outlineColor);
+			outline.SetAsSource (g);
 			g.Stroke ();
 		}
 

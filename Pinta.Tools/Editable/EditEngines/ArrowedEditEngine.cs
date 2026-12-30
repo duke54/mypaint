@@ -236,7 +236,7 @@ public abstract class ArrowedEditEngine : BaseEditEngine
 			if (lCSEngine.Arrow1.Show && genPoints.Length > 1) {
 				RectangleD dirty = lCSEngine.Arrow1.Draw (
 					g,
-					lCSEngine.OutlineColor,
+					lCSEngine.OutlineFill,
 					genPoints[0].Position,
 					genPoints[1].Position);
 				totalDirty = totalDirty?.Union (dirty) ?? dirty;
@@ -245,7 +245,7 @@ public abstract class ArrowedEditEngine : BaseEditEngine
 			if (lCSEngine.Arrow2.Show && genPoints.Length > 1) {
 				RectangleD dirty = lCSEngine.Arrow2.Draw (
 					g,
-					lCSEngine.OutlineColor,
+					lCSEngine.OutlineFill,
 					genPoints[^1].Position,
 					genPoints[^2].Position);
 				totalDirty = totalDirty?.Union (dirty) ?? dirty;

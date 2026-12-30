@@ -52,6 +52,7 @@ public sealed class FreeformShapeTool : BaseBrushTool
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_O);
 	public override int Priority => 45;
 	protected override bool ShowAlphaBlendingButton => true;
+	protected override bool ShowFillPatternButton => true;
 
 	protected override void OnBuildToolBar (Box tb)
 	{
@@ -139,18 +140,20 @@ public sealed class FreeformShapeTool : BaseBrushTool
 		g.LineWidth = BrushWidth;
 		g.FillRule = FillRule.EvenOdd;
 
+		ToolFill outline = new (outline_color, fill_color, FillPattern);
+		ToolFill fill = new (fill_color, outline_color, FillPattern);
+
 		if (FillShape && StrokeShape) {
-			g.SetSourceColor (fill_color);
+			fill.SetAsSource (g);
 			g.FillPreserve ();
-			g.SetSourceColor (outline_color);
+			outline.SetAsSource (g);
 			g.Stroke ();
 		} else if (FillShape) {
-			g.SetSourceColor (outline_color);
+			outline.SetAsSource (g);
 			g.FillPreserve ();
-			g.SetSourceColor (outline_color);
 			g.Stroke ();
 		} else {
-			g.SetSourceColor (outline_color);
+			outline.SetAsSource (g);
 			g.Stroke ();
 		}
 	}

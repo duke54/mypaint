@@ -34,7 +34,7 @@ namespace Pinta.Tools;
 public sealed class PaintBucketTool : FloodTool
 {
 	private readonly IPaletteService palette;
-	private Color fill_color;
+	private ToolFill fill;
 
 	public PaintBucketTool (IServiceProvider services) : base (services)
 	{
@@ -49,12 +49,13 @@ public sealed class PaintBucketTool : FloodTool
 	public override int Priority => 29;
 	protected override bool CalculatePolygonSet => false;
 	protected override bool ShowAlphaBlendingButton => true;
+	protected override bool ShowFillPatternButton => true;
 
 	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)
 	{
-		fill_color = e.MouseButton switch {
-			MouseButton.Left => palette.PrimaryColor,
-			_ => palette.SecondaryColor,
+		fill = e.MouseButton switch {
+			MouseButton.Left => new (palette.PrimaryColor, palette.SecondaryColor, FillPattern),
+			_ => new (palette.SecondaryColor, palette.PrimaryColor, FillPattern),
 		};
 
 		base.OnMouseDown (document, e);
@@ -80,8 +81,7 @@ public sealed class PaintBucketTool : FloodTool
 
 		coverage.MarkDirty ();
 
-		Color color = fill_color;
-		drawing.UpdateLayer (original.GetBounds (), g => g.SetSourceColor (color));
+		drawing.UpdateLayer (original.GetBounds (), fill.SetAsSource);
 
 		document.History.PushNewItem (new SimpleHistoryItem (Icon, Name, original, document.Layers.CurrentUserLayerIndex));
 	}

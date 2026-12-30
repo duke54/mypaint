@@ -55,7 +55,7 @@ public static class ArrowExtensions
 	public static RectangleD Draw (
 		this in Arrow arrow,
 		Context g,
-		Color outlineColor,
+		ToolFill outline,
 		PointD endPoint,
 		PointD almostEndPoint)
 	{
@@ -94,7 +94,7 @@ public static class ArrowExtensions
 		];
 
 		//Draw the arrow.
-		g.FillPolygonal (arrowPoints, outlineColor);
+		g.FillPolygonal (arrowPoints, outline);
 
 		//Calculate the minimum bounding rectangle for the arrowhead and return it so
 		//that it can be unioned with the existing invalidation rectangle.

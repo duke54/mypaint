@@ -118,6 +118,14 @@ public abstract class ShapeEngine
 	public Color OutlineColor { get; internal set; }
 	public Color FillColor { get; internal set; }
 
+	/// <summary>
+	/// The pattern for the outline and the area, or null if they have a single color.
+	/// </summary>
+	public HatchPattern? FillPattern { get; internal set; }
+
+	internal ToolFill OutlineFill => new (OutlineColor, FillColor, FillPattern);
+	internal ToolFill AreaFill => new (FillColor, OutlineColor, FillPattern);
+
 	public int BrushWidth { get; internal set; }
 
 	public BaseEditEngine.ShapeTypes ShapeType { get; }
@@ -171,6 +179,7 @@ public abstract class ShapeEngine
 		ControlPoints = src.ControlPoints.Select (i => i.Clone ()).ToList ();
 		DashPattern = src.DashPattern;
 		BlendMode = src.BlendMode;
+		FillPattern = src.FillPattern;
 		parent_layer = null!; // NRT - This constructor needs to set parent_layer somehow as code expects it to be not-null
 	}
 
@@ -242,6 +251,7 @@ public abstract class ShapeEngine
 		clone.ControlPoints = ControlPoints.Select (i => i.Clone ()).ToList ();
 		clone.DashPattern = DashPattern;
 		clone.BlendMode = BlendMode;
+		clone.FillPattern = FillPattern;
 
 		// Add the new ShapeEngine instance at the specified index to
 		// ensure as transparent of a cloning as possible.

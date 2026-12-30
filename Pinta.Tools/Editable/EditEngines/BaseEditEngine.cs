@@ -230,6 +230,17 @@ public abstract class BaseEditEngine
 		DrawActiveShape (false, false, true, false, false);
 	}
 
+	public void HandleFillPatternChanged ()
+	{
+		ShapeEngine? activeEngine = ActiveShapeEngine;
+
+		if (activeEngine is null || activeEngine.FillPattern == owner.FillPattern)
+			return;
+
+		activeEngine.FillPattern = owner.FillPattern;
+		DrawActiveShape (false, false, true, false, false);
+	}
+
 	#endregion ToolbarEventHandlers
 
 	private readonly IToolService tools;
@@ -865,6 +876,7 @@ public abstract class BaseEditEngine
 				//Set the AntiAliasing.
 				activeEngine.AntiAliasing = owner.UseAntialiasing;
 				activeEngine.BlendMode = owner.BlendMode;
+				activeEngine.FillPattern = owner.FillPattern;
 			}
 
 			StorePreviousSettings ();
@@ -1224,8 +1236,8 @@ public abstract class BaseEditEngine
 			//Expand the invalidation rectangle as necessary.
 
 			if (FillShape) {
-				Color fillColor = StrokeShape ? activeEngine.FillColor : activeEngine.OutlineColor;
-				RectangleD dirty = g.FillPolygonal (points.AsSpan (), fillColor);
+				ToolFill fill = StrokeShape ? activeEngine.AreaFill : activeEngine.OutlineFill;
+				RectangleD dirty = g.FillPolygonal (points.AsSpan (), fill);
 				totalDirty = totalDirty?.Union (dirty) ?? dirty;
 			}
 
@@ -1237,7 +1249,7 @@ public abstract class BaseEditEngine
 					? LineCap.Square
 					: activeEngine.LineCap;
 
-				RectangleD dirty = g.DrawPolygonal (points.AsSpan (), activeEngine.OutlineColor, lineCap);
+				RectangleD dirty = g.DrawPolygonal (points.AsSpan (), activeEngine.OutlineFill, lineCap);
 				totalDirty = totalDirty?.Union (dirty) ?? dirty;
 			}
 		}
@@ -1609,6 +1621,7 @@ public abstract class BaseEditEngine
 	{
 		owner.UseAntialiasing = engine.AntiAliasing;
 		owner.BlendMode = engine.BlendMode;
+		owner.FillPattern = engine.FillPattern;
 
 		//Update the DashPatternBox to represent the current shape's DashPattern.
 		dash_pattern_box.ComboBox!.ComboBox.GetEntry ().SetText (engine.DashPattern); // NRT - Code assumes this is not-null

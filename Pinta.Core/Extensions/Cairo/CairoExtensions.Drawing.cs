@@ -179,7 +179,7 @@ partial class CairoExtensions
 	public static RectangleD DrawPolygonal (
 		this Context g,
 		ReadOnlySpan<PointD> points,
-		Color color,
+		ToolFill fill,
 		LineCap lineCap)
 	{
 		g.Save ();
@@ -188,7 +188,7 @@ partial class CairoExtensions
 		foreach (var point in points)
 			g.LineTo (point.X, point.Y);
 
-		g.SetSourceColor (color);
+		fill.SetAsSource (g);
 		g.LineCap = lineCap;
 
 		RectangleD dirty = g.StrokeExtents ();
@@ -203,7 +203,7 @@ partial class CairoExtensions
 	public static RectangleD FillPolygonal (
 		this Context g,
 		ReadOnlySpan<PointD> points,
-		Color color)
+		ToolFill fill)
 	{
 		g.Save ();
 
@@ -212,7 +212,7 @@ partial class CairoExtensions
 		foreach (var point in points)
 			g.LineTo (point.X, point.Y);
 
-		g.SetSourceColor (color);
+		fill.SetAsSource (g);
 
 		RectangleD dirty = g.StrokeExtents ();
 		g.Fill ();
