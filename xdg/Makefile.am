@@ -1,14 +1,14 @@
 desktopdir 	 = $(datadir)/applications
-desktop_in_files = com.github.PintaProject.Pinta.desktop.in
+desktop_in_files = io.github.duke54.PetersPaint.desktop.in
 desktop_DATA 	 = $(desktop_in_files:.desktop.in=.desktop)
 @INTLTOOL_DESKTOP_RULE@
 
 appdatadir = $(datadir)/metainfo
-appdata_in_files = com.github.PintaProject.Pinta.metainfo.xml.in
+appdata_in_files = io.github.duke54.PetersPaint.metainfo.xml.in
 appdata_DATA = $(appdata_in_files:.xml.in=.xml)
 @INTLTOOL_XML_RULE@
 
-man_MANS = pinta.1
+man_MANS = peters-paint.1
 
 EXTRA_DIST =                                   \
        $(desktop_in_files)                     \

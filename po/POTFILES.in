@@ -1,5 +1,5 @@
-xdg/com.github.PintaProject.Pinta.desktop.in
-xdg/com.github.PintaProject.Pinta.metainfo.xml.in
+xdg/io.github.duke54.PetersPaint.desktop.in
+xdg/io.github.duke54.PetersPaint.metainfo.xml.in
 Pinta.Core/Actions/AddinActions.cs
 Pinta.Core/Actions/AdjustmentsActions.cs
 Pinta.Core/Actions/AppActions.cs

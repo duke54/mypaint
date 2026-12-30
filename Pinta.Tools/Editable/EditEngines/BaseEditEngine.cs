@@ -81,6 +81,7 @@ public abstract class BaseEditEngine
 	protected Gtk.Separator shape_type_sep = null!;
 
 	protected DashPatternBox dash_pattern_box = new ();
+	private bool has_previous_settings = false;
 	private string prev_dash_pattern = "-";
 
 	private bool prev_antialiasing = true;
@@ -397,7 +398,9 @@ public abstract class BaseEditEngine
 
 	public virtual void HandleActivated ()
 	{
-		RecallPreviousSettings ();
+		// When the tool is used for the first time, its toolbar items are initialized from the saved settings.
+		if (has_previous_settings)
+			RecallPreviousSettings ();
 
 		palette.PrimaryColorChanged += Palette_PrimaryColorChanged;
 		palette.SecondaryColorChanged += Palette_SecondaryColorChanged;
@@ -1608,6 +1611,8 @@ public abstract class BaseEditEngine
 	/// </summary>
 	protected virtual void StorePreviousSettings ()
 	{
+		has_previous_settings = true;
+
 		if (dash_pattern_box.ComboBox != null)
 			prev_dash_pattern = dash_pattern_box.ComboBox.ComboBox.GetEntry ().GetText ();
 

@@ -1,5 +1,5 @@
 dnl Process this file with autoconf to produce a configure script.
-AC_INIT([pinta], [3.1.2])
+AC_INIT([peters-paint], [0.1.0])
 AM_INIT_AUTOMAKE([tar-ustar foreign])
 
 AC_PROG_INSTALL
@@ -52,8 +52,8 @@ PKG_CHECK_MODULES([GTK], [gtk4 >= 4.18])
 
 AC_CONFIG_FILES([
 Makefile
-installer/linux/pinta
-pinta.pc
+installer/linux/peters-paint
+peters-paint.pc
 po/Makefile.in
 xdg/Makefile
 ])

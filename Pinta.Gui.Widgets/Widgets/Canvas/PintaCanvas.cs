@@ -39,14 +39,16 @@ public sealed class PintaCanvas : Gtk.Picture
 
 	private uint queued_update_id = 0;
 
-	private static readonly Gdk.Texture transparent_pattern_texture = CreateTransparentPatternTexture ();
+	private readonly PreferencesManager preferences;
+	private int transparent_pattern_brightness;
+	private Gdk.Texture transparent_pattern_texture;
 
 	private Cairo.ImageSurface? canvas_surface;
 	private Gdk.Texture? canvas_texture;
 	private RectangleI? modified_area;
 
 	private Gsk.Path? selection_path;
-	private readonly uint selection_animation_timer_id;
+	private uint selection_animation_timer_id;
 	private float selection_animation_dash_offset;
 
 	private readonly ToolManager tools;
@@ -54,8 +56,13 @@ public sealed class PintaCanvas : Gtk.Picture
 	public PintaCanvas (
 		ToolManager tools,
 		Document document,
-		ICanvasGridService canvasGrid)
+		ICanvasGridService canvasGrid,
+		PreferencesManager preferences)
 	{
+		this.preferences = preferences;
+		transparent_pattern_brightness = preferences.CheckerboardBrightness;
+		transparent_pattern_texture = CreateTransparentPatternTexture (transparent_pattern_brightness);
+
 		this.tools = tools;
 		canvas_grid = canvasGrid;
 		this.document = document;
@@ -69,6 +76,7 @@ public sealed class PintaCanvas : Gtk.Picture
 		document.Workspace.ViewSizeChanged += OnViewSizeChanged;
 		document.Workspace.CanvasInvalidated += OnCanvasInvalidated;
 		document.SelectionChanged += (_, _) => QueueSelectionUpdate ();
+		preferences.Changed += OnPreferencesChanged;
 
 		// Timer for selection outline animation
 		selection_animation_timer_id = GLib.Functions.TimeoutAdd (GLib.Constants.PRIORITY_DEFAULT, 80, SelectionAnimationTick);
@@ -183,8 +191,23 @@ public sealed class PintaCanvas : Gtk.Picture
 		return builder.Build ();
 	}
 
-	private static Gdk.Texture CreateTransparentPatternTexture () =>
-		CreateTextureFromSurface (CairoExtensions.CreateTransparentBackgroundSurface (size: 16));
+	private static Gdk.Texture CreateTransparentPatternTexture (int brightness) =>
+		CreateTextureFromSurface (CairoExtensions.CreateTransparentBackgroundSurface (size: 16, brightness / 100.0));
+
+	private void OnPreferencesChanged (object? sender, EventArgs e)
+	{
+		int brightness = preferences.CheckerboardBrightness;
+		if (transparent_pattern_brightness == brightness)
+			return;
+
+		transparent_pattern_texture.Dispose ();
+		transparent_pattern_texture = CreateTransparentPatternTexture (brightness);
+		transparent_pattern_brightness = brightness;
+
+		// The texture for the image is created when the canvas is invalidated for the first time.
+		if (canvas_texture is not null)
+			QueueUpdate ();
+	}
 
 	/// <summary>
 	/// Draw the transparent checkboard background by tiling a small pattern.
@@ -454,6 +477,9 @@ public sealed class PintaCanvas : Gtk.Picture
 		if (PintaCore.Workspace.ActiveDocumentOrDefault != document || !document.Selection.Visible)
 			return true;
 
+		if (!preferences.EnableAnimations)
+			return true;
+
 		selection_animation_dash_offset -= 1f;
 		if (selection_animation_dash_offset < 0f)
 			selection_animation_dash_offset += 6f;
@@ -463,10 +489,23 @@ public sealed class PintaCanvas : Gtk.Picture
 	}
 	#endregion
 
+	/// <summary>
+	/// Removes the event handlers that would otherwise keep the widget alive.
+	/// This is called after the document has been closed.
+	/// </summary>
+	public void DisconnectHandlers ()
+	{
+		preferences.Changed -= OnPreferencesChanged;
+
+		if (selection_animation_timer_id > 0) {
+			GLib.Source.Remove (selection_animation_timer_id);
+			selection_animation_timer_id = 0;
+		}
+	}
+
 	public override void Dispose ()
 	{
-		// Remove the animation event handler to avoid leaks
-		GLib.Source.Remove (selection_animation_timer_id);
+		DisconnectHandlers ();
 
 		base.Dispose ();
 	}

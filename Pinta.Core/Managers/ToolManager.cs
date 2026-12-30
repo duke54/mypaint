@@ -100,6 +100,12 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 	private bool is_panning;
 	private Gdk.Cursor? stored_cursor;
 
+	/// <summary>
+	/// Whether the canvas may scroll automatically during the current mouse drag.
+	/// </summary>
+	public bool AllowAutoScroll
+		=> !is_panning && CurrentTool?.AllowAutoScroll == true;
+
 	public event EventHandler<ToolEventArgs>? ToolAdded;
 	public event EventHandler<ToolEventArgs>? ToolRemoved;
 

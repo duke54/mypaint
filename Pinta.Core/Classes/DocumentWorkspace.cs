@@ -89,6 +89,24 @@ public sealed class DocumentWorkspace
 	}
 	private Size view_size;
 
+	/// <summary>
+	/// Additional space on each side of the image that can be scrolled into view (overscroll),
+	/// in view coordinates. This is zero in a direction where the image fits in the window.
+	/// </summary>
+	public PointI ScrollMargin { get; set; } = PointI.Zero;
+
+	/// <summary>
+	/// The top left corner of the visible part of the image, in view coordinates.
+	/// </summary>
+	public PointD VisibleViewOrigin {
+		get {
+			Gtk.Viewport view = (Gtk.Viewport) Canvas.Parent!;
+			return new (
+				Math.Max (0, view.Hadjustment!.Value - ScrollMargin.X),
+				Math.Max (0, view.Vadjustment!.Value - ScrollMargin.Y));
+		}
+	}
+
 	public DocumentHistory History { get; }
 
 	/// <summary>
@@ -209,10 +227,10 @@ public sealed class DocumentWorkspace
 		Gtk.Viewport view = (Gtk.Viewport) Canvas.Parent!;
 
 		var h_adjust = view.GetHadjustment ()!;
-		h_adjust.Value = Math.Clamp (point.X * Scale - h_adjust.PageSize / 2, h_adjust.Lower, h_adjust.Upper);
+		h_adjust.Value = Math.Clamp (ScrollMargin.X + point.X * Scale - h_adjust.PageSize / 2, h_adjust.Lower, h_adjust.Upper);
 
 		var v_adjust = view.GetVadjustment ()!;
-		v_adjust.Value = Math.Clamp (point.Y * Scale - v_adjust.PageSize / 2, v_adjust.Lower, v_adjust.Upper);
+		v_adjust.Value = Math.Clamp (ScrollMargin.Y + point.Y * Scale - v_adjust.PageSize / 2, v_adjust.Lower, v_adjust.Upper);
 	}
 
 	public void ScrollCanvas (PointI delta)
@@ -224,6 +242,54 @@ public sealed class DocumentWorkspace
 
 		var v_adjust = view.GetVadjustment ()!;
 		v_adjust.Value = Math.Clamp (delta.Y + v_adjust.Value, v_adjust.Lower, v_adjust.Upper - v_adjust.PageSize);
+	}
+
+	/// <summary>
+	/// Scrolls the canvas while drawing. In contrast to <see cref="ScrollCanvas"/>, this
+	/// stops at the edges of the image.
+	/// </summary>
+	/// <returns>Whether the canvas has been scrolled.</returns>
+	public bool ScrollCanvasWithinImage (PointI delta)
+	{
+		Gtk.Viewport view = (Gtk.Viewport) Canvas.Parent!;
+		bool scrolledX = ScrollWithinImage (view.GetHadjustment ()!, delta.X, ScrollMargin.X, ViewSize.Width);
+		bool scrolledY = ScrollWithinImage (view.GetVadjustment ()!, delta.Y, ScrollMargin.Y, ViewSize.Height);
+		return scrolledX || scrolledY;
+	}
+
+	private static bool ScrollWithinImage (
+		Gtk.Adjustment adjustment,
+		int delta,
+		int margin,
+		int viewLength)
+	{
+		double current = adjustment.Value;
+		double updated = GetScrollValueWithinImage (current, delta, margin, viewLength, adjustment.PageSize);
+
+		if (updated == current)
+			return false;
+
+		adjustment.Value = updated;
+		return true;
+	}
+
+	internal static double GetScrollValueWithinImage (
+		double current,
+		int delta,
+		int margin,
+		int viewLength,
+		double pageSize)
+	{
+		// The image is not scrollable in this direction.
+		if (viewLength <= pageSize)
+			return current;
+
+		// If the image is already scrolled past its edge, don't jump back.
+		return delta switch {
+			> 0 => Math.Max (current, Math.Min (current + delta, margin + viewLength - pageSize)),
+			< 0 => Math.Min (current, Math.Max (current + delta, margin)),
+			_ => current,
+		};
 	}
 
 	/// <summary>
@@ -322,8 +388,8 @@ public sealed class DocumentWorkspace
 	{
 		Gtk.Viewport view = (Gtk.Viewport) Canvas.Parent!;
 		PointD center = new (
-			view.Hadjustment!.Value + (view.Hadjustment.PageSize / 2.0),
-			view.Vadjustment!.Value + (view.Vadjustment.PageSize / 2.0));
+			view.Hadjustment!.Value - ScrollMargin.X + (view.Hadjustment.PageSize / 2.0),
+			view.Vadjustment!.Value - ScrollMargin.Y + (view.Vadjustment.PageSize / 2.0));
 		ZoomAndRecenterView (zoomType, center);
 	}
 
@@ -345,8 +411,8 @@ public sealed class DocumentWorkspace
 
 		Gtk.Viewport view = (Gtk.Viewport) Canvas.Parent!;
 
-		double scroll_offset_x = center_point.X - view.Hadjustment!.Value;
-		double scroll_offset_y = center_point.Y - view.Vadjustment!.Value;
+		double scroll_offset_x = center_point.X + ScrollMargin.X - view.Hadjustment!.Value;
+		double scroll_offset_y = center_point.Y + ScrollMargin.Y - view.Vadjustment!.Value;
 
 		PointD canvas_point = ViewPointToCanvas (center_point);
 
@@ -397,15 +463,15 @@ public sealed class DocumentWorkspace
 
 		// Quick fix : need to manually update Upper limit because the value is not changing after updating the canvas scale.
 		// TODO : I think there is an event need to be fired so that those values updated automatically.
-		view.Hadjustment!.Upper = ViewSize.Width < view.Hadjustment.PageSize ? view.Hadjustment.PageSize : ViewSize.Width;
-		view.Vadjustment!.Upper = ViewSize.Height < view.Vadjustment.PageSize ? view.Vadjustment.PageSize : ViewSize.Height;
+		view.Hadjustment!.Upper = ViewSize.Width < view.Hadjustment.PageSize ? view.Hadjustment.PageSize : ViewSize.Width + 2 * ScrollMargin.X;
+		view.Vadjustment!.Upper = ViewSize.Height < view.Vadjustment.PageSize ? view.Vadjustment.PageSize : ViewSize.Height + 2 * ScrollMargin.Y;
 
 		// Scroll so that the canvas position under 'center_point' is still the same after zooming.
 		// Note that the canvas widget might not have resized yet, so using Offset is important for taking
 		// the size difference into account.
 		PointD new_center_point = CanvasPointToView (canvas_point);
-		view.Hadjustment.Value = new_center_point.X - scroll_offset_x;
-		view.Vadjustment.Value = new_center_point.Y - scroll_offset_y;
+		view.Hadjustment.Value = new_center_point.X + ScrollMargin.X - scroll_offset_x;
+		view.Vadjustment.Value = new_center_point.Y + ScrollMargin.Y - scroll_offset_y;
 
 		actions.View.ResumeZoomUpdate ();
 	}

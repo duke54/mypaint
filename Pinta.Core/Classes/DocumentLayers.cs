@@ -395,6 +395,61 @@ public sealed class DocumentLayers
 	}
 
 	/// <summary>
+	/// Shows or hides a layer, and adds a history item for the change.
+	/// </summary>
+	/// <param name="autoSelectVisibleLayer">
+	/// Whether to select the nearest visible layer if the current layer has been hidden.
+	/// </param>
+	public void SetLayerVisibility (UserLayer layer, bool visible, bool autoSelectVisibleLayer)
+	{
+		if (layer.Hidden == !visible)
+			return;
+
+		LayerProperties initial = new (layer.Name, layer.Hidden, layer.Opacity, layer.BlendMode);
+		LayerProperties updated = initial with { Hidden = !visible };
+
+		UpdateLayerPropertiesHistoryItem historyItem = new (
+			Resources.Icons.LayerProperties,
+			visible ? Translations.GetString ("Layer Shown") : Translations.GetString ("Layer Hidden"),
+			IndexOf (layer),
+			initial,
+			updated);
+
+		historyItem.Redo ();
+		document.History.PushNewItem (historyItem);
+
+		if (visible || !autoSelectVisibleLayer || layer != CurrentUserLayer)
+			return;
+
+		int nearest = FindNearestVisibleLayer (CurrentUserLayerIndex);
+		if (nearest >= 0) {
+			SetCurrentUserLayer (nearest);
+			SelectionLayer.Hidden = false; // Keep in sync with the current layer
+		}
+	}
+
+	/// <summary>
+	/// Finds the visible layer that is closest to the specified index. The lower layer
+	/// is preferred if two layers have the same distance.
+	/// </summary>
+	/// <returns>The index of the layer, or -1 if all layers are hidden.</returns>
+	public int FindNearestVisibleLayer (int index)
+	{
+		for (int distance = 0; distance < user_layers.Count; distance++) {
+
+			int below = index - distance;
+			if (below >= 0 && !user_layers[below].Hidden)
+				return below;
+
+			int above = index + distance;
+			if (above < user_layers.Count && !user_layers[above].Hidden)
+				return above;
+		}
+
+		return -1;
+	}
+
+	/// <summary>
 	/// Gets the user layer at the specified index.
 	/// </summary>
 	public UserLayer this[int index] => user_layers[index];

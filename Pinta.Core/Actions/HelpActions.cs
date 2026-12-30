@@ -74,7 +74,6 @@ public sealed class HelpActions
 		menu.AppendItem (Contents.CreateMenuItem ());
 		menu.AppendItem (Website.CreateMenuItem ());
 		menu.AppendItem (Bugs.CreateMenuItem ());
-		menu.AppendItem (Translate.CreateMenuItem ());
 
 		application.AddCommands ([
 			Contents,
@@ -104,7 +103,7 @@ public sealed class HelpActions
 
 	private async void Bugs_Activated (object sender, EventArgs e)
 	{
-		await system.LaunchUri ("https://github.com/PintaProject/Pinta/issues");
+		await system.LaunchUri ("https://github.com/duke54/mypaint/issues");
 	}
 
 	private async void DisplayHelp (object sender, EventArgs e)

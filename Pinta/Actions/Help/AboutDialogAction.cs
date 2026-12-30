@@ -61,18 +61,17 @@ internal sealed class AboutDialogAction : IActionHandler
 	{
 		using Adw.AboutWindow dialog = Adw.AboutWindow.New ();
 		dialog.TransientFor = chrome.MainWindow;
-		dialog.Title = Translations.GetString ("About Pinta");
-		dialog.ApplicationName = Translations.GetString ("Pinta");
+		dialog.Title = Translations.GetString ("About Peters Paint");
+		dialog.ApplicationName = PintaCore.ApplicationName;
 		dialog.ApplicationIcon = Icons.Pinta;
 		dialog.Version = application_version;
-		dialog.Website = "https://www.pinta-project.com";
+		dialog.Website = "https://github.com/duke54/mypaint";
 		dialog.Comments = Translations.GetString ("Easily create and edit images");
 		dialog.Copyright = BuildCopyrightText ();
 		dialog.License = BuildLicenseText ();
 		dialog.Developers = authors;
 		dialog.TranslatorCredits = Translations.GetString ("translator-credits");
-		dialog.IssueUrl = "https://github.com/PintaProject/Pinta/issues";
-		dialog.SupportUrl = "https://github.com/PintaProject/Pinta/discussions";
+		dialog.IssueUrl = "https://github.com/duke54/mypaint/issues";
 		await dialog.PresentAsync ();
 	}
 
@@ -89,6 +88,10 @@ internal sealed class AboutDialogAction : IActionHandler
 
 		sb.AppendFormat ("{0}:\n", Translations.GetString ("License"));
 		sb.AppendLine (Translations.GetString ("Released under the MIT X11 License."));
+		sb.AppendLine ();
+
+		sb.AppendLine (Translations.GetString ("Based on Pinta {0}:", PintaCore.ApplicationVersion));
+		sb.AppendLine ("https://www.pinta-project.com");
 		sb.AppendLine ();
 
 		sb.AppendLine (Translations.GetString ("Based on the work of Paint.NET:"));

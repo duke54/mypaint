@@ -157,7 +157,7 @@ public sealed class ViewActions
 		ColorScheme = Gio.SimpleAction.NewStateful ( // TODO: Make `Command`
 			"colorscheme",
 			GtkExtensions.IntVariantType,
-			GLib.Variant.NewInt32 (0));
+			GLib.Variant.NewInt32 ((int) UserInterfaceColorScheme.Dark));
 
 		Fullscreen = new Command (
 			"Fullscreen",
@@ -242,12 +242,10 @@ public sealed class ViewActions
 		show_hide_section.AppendSubmenu (Translations.GetString ("Show/Hide"), show_hide_menu);
 
 		Gio.Menu color_scheme_menu = Gio.Menu.New ();
-		// Translators: This refers to using the system's default color scheme.
-		color_scheme_menu.Append (Translations.GetString ("Default"), $"app.{ColorScheme.Name}(0)");
 		// Translators: This refers to using a light variant of the color scheme.
-		color_scheme_menu.Append (Translations.GetString ("Light"), $"app.{ColorScheme.Name}(1)");
+		color_scheme_menu.Append (Translations.GetString ("Light"), $"app.{ColorScheme.Name}({(int) UserInterfaceColorScheme.Light})");
 		// Translators: This refers to using a dark variant of the color scheme.
-		color_scheme_menu.Append (Translations.GetString ("Dark"), $"app.{ColorScheme.Name}(2)");
+		color_scheme_menu.Append (Translations.GetString ("Dark"), $"app.{ColorScheme.Name}({(int) UserInterfaceColorScheme.Dark})");
 
 		Gio.Menu color_scheme_section = Gio.Menu.New ();
 		color_scheme_section.AppendSubmenu (Translations.GetString ("Color Scheme"), color_scheme_menu);

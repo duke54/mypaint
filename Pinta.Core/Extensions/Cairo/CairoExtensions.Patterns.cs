@@ -43,9 +43,9 @@ partial class CairoExtensions
 	public static Pattern ToTiledPattern (this Surface surface)
 		=> new SurfacePattern (surface) { Extend = Extend.Repeat };
 
-	public static Pattern CreateTransparentBackgroundPattern (int size)
+	public static Pattern CreateTransparentBackgroundPattern (int size, double brightness = DEFAULT_CHECKERBOARD_BRIGHTNESS)
 		=>
-			CreateTransparentBackgroundSurface (size)
+			CreateTransparentBackgroundSurface (size, brightness)
 			.ToTiledPattern ();
 
 	/// <summary>

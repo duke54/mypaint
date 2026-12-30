@@ -24,7 +24,11 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
+using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
 using NGettext;
 
 namespace Pinta.Core;
@@ -32,6 +36,50 @@ namespace Pinta.Core;
 public static class Translations
 {
 	private static ICatalog? catalog;
+
+	/// <summary>
+	/// Overrides the language of the system. This must be called before <see cref="Init"/>.
+	/// </summary>
+	/// <param name="language">Language code as used by gettext, such as "de" or "pt_BR".</param>
+	public static void SetLanguage (string language)
+	{
+		CultureInfo culture = CultureInfo.GetCultureInfo (language.Replace ('_', '-'));
+		CultureInfo.CurrentUICulture = culture;
+		CultureInfo.DefaultThreadCurrentUICulture = culture;
+
+		// The native version of gettext gives this variable precedence over LANG.
+		GLib.Module.Initialize ();
+		GLib.Functions.Setenv ("LANGUAGE", language, overwrite: true);
+	}
+
+	/// <summary>
+	/// Lists the codes of the languages that have a compiled translation.
+	/// </summary>
+	public static IReadOnlyList<string> GetAvailableLanguages (string domain, string localeDir)
+	{
+		if (!Directory.Exists (localeDir))
+			return [];
+
+		return Directory.EnumerateDirectories (localeDir)
+			.Where (dir => File.Exists (Path.Combine (dir, "LC_MESSAGES", $"{domain}.mo")))
+			.Select (dir => Path.GetFileName (dir))
+			.Order (StringComparer.Ordinal)
+			.ToArray ();
+	}
+
+	/// <summary>
+	/// Returns the name of a language in that language, such as "Deutsch" for "de".
+	/// </summary>
+	public static string GetLanguageName (string language)
+	{
+		try {
+			CultureInfo culture = CultureInfo.GetCultureInfo (language.Replace ('_', '-'));
+			string name = culture.NativeName;
+			return name.Length > 0 ? culture.TextInfo.ToUpper (name[0]) + name[1..] : language;
+		} catch (CultureNotFoundException) {
+			return language;
+		}
+	}
 
 	public static void Init (string domain, string locale_dir)
 	{

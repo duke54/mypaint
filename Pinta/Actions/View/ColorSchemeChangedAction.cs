@@ -1,3 +1,4 @@
+using System;
 using Gio;
 using Pinta.Core;
 
@@ -6,32 +7,42 @@ namespace Pinta.Actions;
 internal sealed class ColorSchemeChangedAction : IActionHandler
 {
 	private readonly ViewActions view;
-	internal ColorSchemeChangedAction (ViewActions view)
+	private readonly PreferencesManager preferences;
+
+	internal ColorSchemeChangedAction (
+		ViewActions view,
+		PreferencesManager preferences)
 	{
 		this.view = view;
+		this.preferences = preferences;
 	}
 
 	void IActionHandler.Initialize ()
 	{
 		view.ColorScheme.OnActivate += Activated;
+		preferences.Changed += PreferencesChanged;
+		UpdateMenu ();
 	}
 
 	void IActionHandler.Uninitialize ()
 	{
 		view.ColorScheme.OnActivate -= Activated;
+		preferences.Changed -= PreferencesChanged;
 	}
 
 	private void Activated (SimpleAction action, SimpleAction.ActivateSignalArgs args)
 	{
-		action.ChangeState (args.Parameter!);
+		preferences.ColorScheme = (UserInterfaceColorScheme) args.Parameter!.GetInt32 ();
+	}
 
-		Adw.ColorScheme scheme = args.Parameter!.GetInt32 () switch {
-			1 => Adw.ColorScheme.ForceLight,
-			2 => Adw.ColorScheme.ForceDark,
-			_ => Adw.ColorScheme.Default,
-		};
+	private void PreferencesChanged (object? sender, EventArgs e)
+		=> UpdateMenu ();
 
-		Adw.StyleManager.GetDefault ().SetColorScheme (scheme);
+	/// <summary>
+	/// The menu shows the current color scheme, which can also be changed in the Settings window.
+	/// </summary>
+	private void UpdateMenu ()
+	{
+		view.ColorScheme.ChangeState (GLib.Variant.NewInt32 ((int) preferences.ColorScheme));
 	}
 }
-

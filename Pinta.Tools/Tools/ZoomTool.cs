@@ -61,6 +61,7 @@ public sealed class ZoomTool : BaseTool
 		"\nClick and drag to zoom in selection.");
 	public override Gdk.Cursor DefaultCursor => cursor_zoom;
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_Z);
+	public override bool AllowAutoScroll => false;
 	public override int Priority => 9;
 
 	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)

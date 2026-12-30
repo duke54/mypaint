@@ -108,6 +108,13 @@ public abstract class BaseTool
 		=> false;
 
 	/// <summary>
+	/// Specifies whether the canvas may scroll automatically when the
+	/// tool is dragged to the edge of the window.
+	/// </summary>
+	public virtual bool AllowAutoScroll
+		=> true;
+
+	/// <summary>
 	/// Whether or not the tool is an editable ShapeTool.
 	/// </summary>
 	public virtual bool IsEditableShapeTool

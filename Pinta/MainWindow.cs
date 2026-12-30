@@ -31,6 +31,7 @@ using Pinta.Core;
 using Pinta.Docking;
 using Pinta.Gui.Widgets;
 using Pinta.Resources;
+using Pinta.Tools;
 
 namespace Pinta;
 
@@ -45,6 +46,7 @@ internal sealed class MainWindow
 	Gio.Menu view_menu = null!;
 
 	CanvasPad canvas_pad = null!;
+	AppearanceController appearance = null!;
 
 	private int main_thread_id = -1;
 	private Gtk.DropTarget drop_target = null!;
@@ -54,7 +56,7 @@ internal sealed class MainWindow
 		this.app = app;
 
 		// Set the human-readable application name, used by e.g. gtk_recent_manager_add_item().
-		GLib.Functions.SetApplicationName (Translations.GetString ("Pinta"));
+		GLib.Functions.SetApplicationName (PintaCore.ApplicationName);
 	}
 
 	/// <summary>
@@ -82,6 +84,13 @@ internal sealed class MainWindow
 		PintaCore.Chrome.InitializeSimpleEffectDialog (SimpleEffectDialog.Launch);
 
 		PintaCore.Initialize ();
+
+		// Apply the appearance that was chosen in the Settings window
+		appearance = new AppearanceController (PintaCore.Preferences);
+
+		// The tools read their settings when they are created or first shown, so the
+		// defaults need to be in place before the extensions are initialized.
+		ToolDefaults.Apply (PintaCore.Settings);
 
 		// Initialize extensions
 		string addins_dir = System.IO.Path.Combine (PintaCore.Settings.GetUserSettingsDirectory (), "addins");
@@ -132,10 +141,13 @@ internal sealed class MainWindow
 
 	private void Workspace_DocumentClosed (object? sender, DocumentEventArgs e)
 	{
-		var tab = FindTabWithCanvas ((CanvasWindow) e.Document.Workspace.CanvasWindow);
+		var canvas_window = (CanvasWindow) e.Document.Workspace.CanvasWindow;
+		var tab = FindTabWithCanvas (canvas_window);
 
 		if (tab != null)
 			canvas_pad.Notebook.RemoveTab (tab);
+
+		canvas_window.DisconnectHandlers ();
 	}
 
 	private void DockNotebook_TabClosed (object? sender, TabClosedEventArgs e)
@@ -180,7 +192,9 @@ internal sealed class MainWindow
 		CanvasWindow canvas = new (
 			PintaCore.Chrome,
 			PintaCore.Tools,
-			doc, PintaCore.CanvasGrid) {
+			doc,
+			PintaCore.CanvasGrid,
+			PintaCore.Preferences) {
 			RulersVisible = PintaCore.Actions.View.Rulers.Value,
 			RulerMetric = GetCurrentRulerMetric ()
 		};
@@ -318,7 +332,7 @@ internal sealed class MainWindow
 				extension.Initialize ();
 			} catch (Exception e) {
 				// Translators: {0} is the name of an add-in.
-				string body = Translations.GetString ("The '{0}' add-in may not be compatible with this version of Pinta", args.ExtensionNode.Addin.Id);
+				string body = Translations.GetString ("The '{0}' add-in may not be compatible with this version of Peters Paint", args.ExtensionNode.Addin.Id);
 				_ = PintaCore.Chrome.ShowErrorDialog (
 					PintaCore.Chrome.MainWindow,
 					Translations.GetString ("Failed to initialize add-in"),
@@ -341,8 +355,8 @@ internal sealed class MainWindow
 
 		window_shell = new WindowShell (
 			app,
-			"Pinta.GenericWindow",
-			"Pinta",
+			"PetersPaint.GenericWindow",
+			PintaCore.ApplicationName,
 			width,
 			height,
 			useMenuBar: IsUsingMenuBar (),
@@ -419,6 +433,7 @@ internal sealed class MainWindow
 		}
 		PintaCore.Actions.File.RegisterActions (app, fileMenu);
 		PintaCore.Actions.Edit.RegisterActions (app, editMenu);
+		PintaCore.Actions.App.RegisterSettingsAction (app, editMenu);
 		PintaCore.Actions.View.RegisterActions (app, viewMenu);
 		PintaCore.Actions.Image.RegisterActions (app, imageMenu);
 		PintaCore.Actions.Layers.RegisterActions (app, layersMenu);
@@ -444,6 +459,8 @@ internal sealed class MainWindow
 				IconName = Resources.StandardIcons.OpenMenu,
 				TooltipText = Translations.GetString ("Main Menu"),
 			});
+
+			header_bar.PackEnd (PintaCore.Actions.App.Settings.CreateToolBarItem ());
 
 			header_bar.PackEnd (new Gtk.MenuButton () {
 				MenuModel = PintaCore.Chrome.EffectsMenu,
@@ -553,8 +570,9 @@ internal sealed class MainWindow
 	{
 		dock.LoadSettings (PintaCore.Settings);
 
-		// Set selected tool to last selected or default to the PaintBrush
-		PintaCore.Tools.SetCurrentTool (PintaCore.Settings.GetSetting (SettingNames.LAST_SELECTED_TOOL, "PaintBrushTool"));
+		// Select the default tool. It might be missing if it came from an add-in that has been removed.
+		if (!PintaCore.Tools.SetCurrentTool (ToolDefaults.GetDefaultTool (PintaCore.Settings)))
+			PintaCore.Tools.SetCurrentTool (ToolDefaults.FactoryDefaultTool);
 
 		PintaCore.Actions.View.Rulers.Value = PintaCore.Settings.GetSetting (SettingNames.RULER_SHOWN, false);
 		PintaCore.Actions.View.ToolBar.Value = PintaCore.Settings.GetSetting (SettingNames.TOOLBAR_SHOWN, true);
@@ -569,9 +587,6 @@ internal sealed class MainWindow
 
 		MetricType ruler_metric = (MetricType) PintaCore.Settings.GetSetting (SettingNames.RULER_METRIC, (int) MetricType.Pixels);
 		PintaCore.Actions.View.RulerMetric.Activate (GLib.Variant.NewInt32 ((int) ruler_metric));
-
-		int color_scheme = PintaCore.Settings.GetSetting (SettingNames.COLOR_SCHEME, 0);
-		PintaCore.Actions.View.ColorScheme.Activate (GLib.Variant.NewInt32 (color_scheme));
 	}
 
 	private void SaveUserSettings ()
@@ -585,7 +600,6 @@ internal sealed class MainWindow
 		}
 
 		PintaCore.Settings.PutSetting (SettingNames.RULER_METRIC, (int) GetCurrentRulerMetric ());
-		PintaCore.Settings.PutSetting (SettingNames.COLOR_SCHEME, PintaCore.Actions.View.ColorScheme.GetState ()!.GetInt32 ());
 		PintaCore.Settings.PutSetting (SettingNames.WINDOW_MAXIMIZED, window_shell.Window.IsMaximized ());
 		PintaCore.Settings.PutSetting (SettingNames.RULER_SHOWN, PintaCore.Actions.View.Rulers.Value);
 		PintaCore.Settings.PutSetting (SettingNames.IMAGE_TABS_SHOWN, PintaCore.Actions.View.ImageTabs.Value);
@@ -595,9 +609,6 @@ internal sealed class MainWindow
 		PintaCore.Settings.PutSetting (SettingNames.STATUSBAR_SHOWN, PintaCore.Actions.View.StatusBar.Value);
 		PintaCore.Settings.PutSetting (SettingNames.TOOLBOX_SHOWN, PintaCore.Actions.View.ToolBox.Value);
 		PintaCore.Settings.PutSetting (SettingNames.LAST_DIALOG_DIRECTORY, PintaCore.RecentFiles.LastDialogDirectory?.GetUri () ?? "");
-
-		if (PintaCore.Tools.CurrentTool is BaseTool tool)
-			PintaCore.Settings.PutSetting (SettingNames.LAST_SELECTED_TOOL, tool.GetType ().Name);
 
 		PintaCore.Settings.DoSaveSettingsBeforeQuit ();
 	}

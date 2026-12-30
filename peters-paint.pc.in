@@ -1,0 +1,9 @@
+Name: peters-paint
+Description: Peters Paint
+Version: @VERSION@
+
+prefix=@prefix@
+exec_prefix=@exec_prefix@
+libdir=@libdir@
+
+Libs: -r:@libdir@/peters-paint/Pinta.dll -r:@libdir@/peters-paint/Pinta.Core.dll -r:@libdir@/peters-paint/Pinta.Effects.dll -r:@libdir@/peters-paint/Pinta.Widgets.dll -r:@libdir@/peters-paint/Pinta.Resources.dll -r:@libdir@/peters-paint/Pinta.Tools.dll

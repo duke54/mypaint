@@ -35,6 +35,11 @@ namespace Pinta;
 
 internal sealed class MainClass
 {
+	internal const string TranslationDomain = "pinta";
+
+	internal static string GetLocaleDirectory ()
+		=> Path.Combine (SystemManager.GetDataRootDirectory (), "locale");
+
 	[STAThread]
 	public static int Main (string[] args)
 	{
@@ -42,10 +47,19 @@ internal sealed class MainClass
 			MacInterop.Environment.Init ();
 		}
 
-		string locale_dir = Path.Combine (SystemManager.GetDataRootDirectory (), "locale");
+		string locale_dir = GetLocaleDirectory ();
 
 		try {
-			Translations.Init ("pinta", locale_dir);
+			// Note that this must not use PintaCore, since its services already use the translations.
+			string language = PreferencesManager.GetLanguage (new SettingsManager ());
+			if (!string.IsNullOrEmpty (language))
+				Translations.SetLanguage (language);
+		} catch (Exception ex) {
+			Console.WriteLine (ex);
+		}
+
+		try {
+			Translations.Init (TranslationDomain, locale_dir);
 		} catch (Exception ex) {
 			Console.WriteLine (ex);
 		}
@@ -68,7 +82,7 @@ internal sealed class MainClass
 		};
 
 		// Note the implicit '--version' argument uses the InformationalVersion from the assembly.
-		var root_command = new RootCommand (Translations.GetString ("Pinta"));
+		var root_command = new RootCommand (PintaCore.ApplicationName);
 		root_command.Options.Add (threads_option);
 		root_command.Arguments.Add (files_arg);
 		root_command.Options.Add (debug_option);

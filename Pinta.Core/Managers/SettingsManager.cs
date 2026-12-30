@@ -114,7 +114,7 @@ public sealed class SettingsManager : ISettingsService
 	public string GetUserSettingsDirectory ()
 	{
 		var appdata_folder = Environment.GetFolderPath (Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create);
-		var settings_directory = Path.Combine (appdata_folder, "Pinta");
+		var settings_directory = Path.Combine (appdata_folder, "PetersPaint");
 
 		// If someone is getting this, they probably are going to need
 		// the directory created, so just handle that here.
@@ -136,14 +136,31 @@ public sealed class SettingsManager : ISettingsService
 		settings[key] = value;
 	}
 
-	public void DoSaveSettingsBeforeQuit ()
+	/// <summary>
+	/// Asks all subscribers (e.g. the tools) to store their current state,
+	/// without writing the settings file.
+	/// </summary>
+	public void CollectSettings ()
 	{
 		SaveSettingsBeforeQuit?.Invoke (this, EventArgs.Empty);
+	}
+
+	public void DoSaveSettingsBeforeQuit ()
+	{
+		CollectSettings ();
+		TrySaveSettings ();
+	}
+
+	/// <summary>
+	/// Writes the settings file, without asking subscribers to update their settings first.
+	/// </summary>
+	public void TrySaveSettings ()
+	{
 		try {
 			SaveSettings ();
 		} catch (Exception ex) {
-			// Not much we can do at this point since the application is exiting,
-			// but I could imagine scenarios where the user doesn't have write permission.
+			// Not much we can do at this point since the application may be exiting,
+			// but there could be scenarios where the user doesn't have write permission.
 			Console.Error.WriteLine (ex);
 		}
 	}

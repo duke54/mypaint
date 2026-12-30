@@ -1,15 +1,17 @@
+# Peters Paint
 
-# Pinta - [Simple Gtk# Paint Program](http://pinta-project.com/)
+Peters Paint is an image editor for Linux with layers, drawing tools, adjustments and effects. It is based on
+[Pinta](https://www.pinta-project.com) 3.1.2 and adds features that are familiar from recent versions of Paint.NET.
+It is intended for personal use on SteamOS and other Arch-based systems.
 
-<a href='https://flathub.org/apps/com.github.PintaProject.Pinta'><img width='200' alt='Get it on Flathub' src='https://flathub.org/api/badge?locale=en'/></a>
-[![Get it from the Snap Store](https://snapcraft.io/static/images/badges/en/snap-store-black.svg)](https://snapcraft.io/pinta)
+Peters Paint is not affiliated with the Pinta project, Paint.NET or dotPDN LLC. The name "Pinta" remains in the
+source code (project, assembly and namespace names) so that later Pinta releases can be merged.
 
-[![Translation status](https://hosted.weblate.org/widget/pinta/pinta/287x66-grey.png)](https://hosted.weblate.org/engage/pinta/)
-[![Build Status](https://github.com/PintaProject/Pinta/workflows/Build/badge.svg)](https://github.com/PintaProject/Pinta/actions)
+The application icon is the Pinta icon for now.
 
 Copyright (C) 2010 Jonathan Pobst <monkey AT jpobst DOT com>
 
-Pinta is a GTK clone of [Paint.Net 3.0](http://www.getpaint.net/), with support for Linux, Windows, and macOS.
+Peters Paint is based on Pinta, a GTK clone of [Paint.Net 3.0](http://www.getpaint.net/), with support for Linux, Windows, and macOS.
 
 Original Pinta code is licensed under the MIT License:
 See `license-mit.txt` for the MIT License
@@ -81,19 +83,3 @@ For building on the command line:
 ## Building and Debugging in Docker
 
 Follow the instructions of the corresponding [pinta-virtual-dev-environment](https://github.com/janrothkegel/pinta-virtual-dev-environment) project
-
-## Getting help / contributing:
-
-- You can get [technical help](https://github.com/PintaProject/Pinta/discussions).
-- You can report [bugs/issues](https://github.com/PintaProject/Pinta/issues).
-- You can make [suggestions](https://github.com/PintaProject/Pinta/discussions/categories/ideas).
-- You can help [translate Pinta to your native language](https://hosted.weblate.org/engage/pinta/).
-- You can fork the project on [Github](https://github.com/PintaProject/Pinta).
-- You can get help in #pinta on irc.gnome.org.
-- For details on notable changes of each release, take a look at the [CHANGELOG](https://github.com/PintaProject/Pinta/blob/master/CHANGELOG.md).
-- For details on patching, take a look at `patch-guidelines.md` in the repo.
-
-## Code signing policy
-- Free code signing on Windows provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
-- Committers and approvers: [Pinta Maintainers](https://github.com/orgs/PintaProject/people)
-- Privacy policy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.

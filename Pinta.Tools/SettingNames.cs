@@ -44,13 +44,19 @@ internal static class SettingNames
 		=> $"{prefix}-arrow-length";
 
 	internal static string FloodToolFillMode (FloodTool tool)
-		=> $"{tool.GetType ().Name.ToLowerInvariant ()}-fill-mode";
+		=> FloodToolFillMode (tool.GetType ().Name.ToLowerInvariant ());
+
+	internal static string FloodToolFillMode (string prefix)
+		=> $"{prefix}-fill-mode";
 
 	internal static string FloodToolFillTolerance (FloodTool tool)
-		=> $"{tool.GetType ().Name.ToLowerInvariant ()}-fill-tolerance";
+		=> FloodToolFillTolerance (tool.GetType ().Name.ToLowerInvariant ());
+
+	internal static string FloodToolFillTolerance (string prefix)
+		=> $"{prefix}-fill-tolerance";
 
 	internal static string BrushWidth (BaseBrushTool tool)
-		=> $"{tool.GetType ().Name.ToLowerInvariant ()}-brush-width";
+		=> BrushWidth (tool.GetType ().Name.ToLowerInvariant ());
 
 	internal static string BrushWidth (string prefix)
 		=> $"{prefix}-brush-width";

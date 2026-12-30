@@ -24,6 +24,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
+using System.Collections.Immutable;
 using Gtk;
 using Pinta.Core;
 
@@ -31,6 +32,13 @@ namespace Pinta.Tools;
 
 public sealed class DashPatternBox
 {
+	/// <summary>
+	/// The dash patterns that are offered for selection. Other patterns can be entered as text.
+	/// </summary>
+	public static ImmutableArray<string> Presets { get; } = [
+		"-", " -", " --", " ---", "  -", "   -", " - --", " - - --------", " - - ---- - ----",
+	];
+
 	private bool dash_change_setup = false;
 
 	private Label? dash_pattern_label;
@@ -62,8 +70,7 @@ public sealed class DashPatternBox
 
 		tb.Append (dash_pattern_label);
 
-		ComboBox ??= new ToolBarComboBox (50, 0, true,
-				"-", " -", " --", " ---", "  -", "   -", " - --", " - - --------", " - - ---- - ----");
+		ComboBox ??= new ToolBarComboBox (50, 0, true, [.. Presets]);
 
 		tb.Append (ComboBox);
 

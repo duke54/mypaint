@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop">
+  <id>io.github.duke54.PetersPaint</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Peters Paint</name>
+  <summary>Edit images and paint digitally</summary>
+  <description>
+    <_p>
+      Peters Paint is an image editing, drawing and painting application with
+      layers, unlimited undo, drawing tools, adjustments and effects. It is
+      based on Pinta.
+    </_p>
+  </description>
+  <launchable type="desktop-id">io.github.duke54.PetersPaint.desktop</launchable>
+  <developer_name>Peters Paint</developer_name>
+  <url type="homepage">https://github.com/duke54/mypaint</url>
+  <url type="bugtracker">https://github.com/duke54/mypaint/issues</url>
+  <content_rating type="oars-1.0" />
+  <translation type="gettext">pinta</translation>
+  <provides>
+    <binary>peters-paint</binary>
+  </provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-30">
+      <description>
+        <p>First version, based on Pinta 3.1.2.</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -37,6 +37,7 @@ public static class PintaCore
 	public static PaintBrushManager PaintBrushes { get; }
 	public static PaletteFormatManager PaletteFormats { get; }
 	public static PaletteManager Palette { get; }
+	public static PreferencesManager Preferences { get; }
 	public static RecentFileManager RecentFiles { get; }
 	public static ResourceManager Resources { get; }
 	public static SettingsManager Settings { get; }
@@ -46,13 +47,24 @@ public static class PintaCore
 	public static CanvasGridManager CanvasGrid { get; }
 
 	/// <summary>
+	/// The name of the application, as shown to the user.
+	/// </summary>
+	public const string ApplicationName = "Peters Paint";
+
+	/// <summary>
 	/// Unique identifier for the application.
 	/// This is used for GApplication and also must match the .desktop file.
 	/// </summary>
-	public const string ApplicationId = "com.github.PintaProject.Pinta";
+	public const string ApplicationId = "io.github.duke54.PetersPaint";
 
 	/// <summary>
-	/// The current version number of Pinta.
+	/// The current version number of Peters Paint, as shown to the user.
+	/// </summary>
+	public const string ProductVersion = "0.1.0";
+
+	/// <summary>
+	/// The version of Pinta that Peters Paint is based on. Add-ins declare
+	/// their compatibility against this number.
 	/// </summary>
 	public const string ApplicationVersion = "3.1.2";
 
@@ -77,6 +89,7 @@ public static class PintaCore
 
 		// --- Services that depend on other services
 
+		PreferencesManager preferences = new (settings);
 		ImageConverterManager imageFormats = new (settings);
 		WorkspaceManager workspace = new (system, chrome, imageFormats);
 		ToolManager tools = new (workspace, chrome);
@@ -91,6 +104,7 @@ public static class PintaCore
 		ServiceManager services = new ();
 		services.AddService<IResourceService> (resources);
 		services.AddService<ISettingsService> (settings);
+		services.AddService (preferences);
 		services.AddService (actions);
 		services.AddService<IWorkspaceService> (workspace);
 		services.AddService<IPaintBrushService> (paintBrushes);
@@ -111,6 +125,7 @@ public static class PintaCore
 		Resources = resources;
 		System = system;
 		Settings = settings;
+		Preferences = preferences;
 		Actions = actions;
 		Workspace = workspace;
 		PaintBrushes = paintBrushes;

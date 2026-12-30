@@ -87,24 +87,10 @@ public sealed partial class LayersListViewItem
 		if (document is null || UserLayer is null)
 			throw new InvalidOperationException ($"{nameof (LayersListViewItem)} is not initialized");
 
-		if (Visible == visible)
-			return;
-
-		Document doc = PintaCore.Workspace.ActiveDocument;
-
-		LayerProperties initial = new (UserLayer.Name, visible, UserLayer.Opacity, UserLayer.BlendMode);
-		LayerProperties updated = new (UserLayer.Name, !visible, UserLayer.Opacity, UserLayer.BlendMode);
-
-		UpdateLayerPropertiesHistoryItem historyItem = new (
-			Resources.Icons.LayerProperties,
-			visible ? Translations.GetString ("Layer Shown") : Translations.GetString ("Layer Hidden"),
-			doc.Layers.IndexOf (UserLayer),
-			initial,
-			updated);
-
-		historyItem.Redo ();
-
-		doc.History.PushNewItem (historyItem);
+		document.Layers.SetLayerVisibility (
+			UserLayer,
+			visible,
+			autoSelectVisibleLayer: PintaCore.Preferences.AutoSelectVisibleLayer);
 	}
 
 	public event EventHandler? LayerModified;
@@ -121,7 +107,20 @@ public sealed partial class LayersListViewItem
 
 public sealed class LayersListViewItemWidget : Gtk.Box
 {
-	private static readonly Pattern transparent_pattern = CairoExtensions.CreateTransparentBackgroundPattern (8);
+	private static int transparent_pattern_brightness = -1;
+	private static Pattern? transparent_pattern;
+
+	private static Pattern GetTransparentPattern ()
+	{
+		int brightness = PintaCore.Preferences.CheckerboardBrightness;
+
+		if (transparent_pattern is null || transparent_pattern_brightness != brightness) {
+			transparent_pattern = CairoExtensions.CreateTransparentBackgroundPattern (8, brightness / 100.0);
+			transparent_pattern_brightness = brightness;
+		}
+
+		return transparent_pattern;
+	}
 
 	private LayersListViewItem? item;
 	private ImageSurface? thumbnail_surface;
@@ -284,7 +283,7 @@ public sealed class LayersListViewItemWidget : Gtk.Box
 		g.Rectangle (offset.X, offset.Y, draw_width, draw_height);
 		g.Clip ();
 
-		g.SetSource (transparent_pattern);
+		g.SetSource (GetTransparentPattern ());
 		g.Paint ();
 
 		g.Scale (scale, scale);

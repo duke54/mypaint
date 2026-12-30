@@ -18,7 +18,7 @@ configure~
 install-sh
 installer/macos/Pinta.dmg
 installer/macos/package
-installer/linux/pinta
+installer/linux/peters-paint
 intltool-extract.in
 intltool-merge.in
 intltool-update.in
@@ -26,14 +26,14 @@ Makefile
 Makefile.in
 missing
 obj
-pinta.pc
+peters-paint.pc
 Pinta.sln.DotSettings.user
 po/.intltool-merge-cache
 po/Makefile.in.in
 po/POTFILES
 po/stamp-it
 release
-xdg/pinta.desktop
-xdg/pinta.appdata.xml
+xdg/io.github.duke54.PetersPaint.desktop
+xdg/io.github.duke54.PetersPaint.metainfo.xml
 .vs
 .vscode

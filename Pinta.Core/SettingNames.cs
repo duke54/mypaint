@@ -17,6 +17,17 @@ internal static class SettingNames
 	internal const string SHOW_CANVAS_AXONOMETRIC_GRID = "show-canvas-axonometric-grid";
 	internal const string CANVAS_AXONOMETRIC_WIDTH = "canvas-axonometric-grid-width";
 
+	internal const string ENABLE_ANIMATIONS = "ui-animations";
+	internal const string OVERSCROLL = "ui-overscroll";
+	internal const string AUTO_SCROLL = "ui-auto-scroll";
+	internal const string AUTO_SELECT_VISIBLE_LAYER = "ui-auto-select-visible-layer";
+	internal const string COLOR_SCHEME = "color-scheme";
+	internal const string LANGUAGE = "ui-language";
+	internal const string CANVAS_SHADOW = "canvas-shadow";
+	internal const string CANVAS_CUSTOM_BORDER = "canvas-custom-border";
+	internal const string CANVAS_BORDER_COLOR = "canvas-border-color";
+	internal const string CHECKERBOARD_BRIGHTNESS = "canvas-checkerboard-brightness";
+
 	internal const string PRIMARY_COLOR = "primary-color";
 	internal const string SECONDARY_COLOR = "secondary-color";
 	internal const string RECENT_COLORS = "recently-used-colors";

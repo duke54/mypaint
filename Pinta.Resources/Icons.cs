@@ -65,6 +65,7 @@ public static class StandardIcons
 	public const string OpenMenu = "open-menu-symbolic";
 
 	public const string ApplicationAddon = "application-x-addon-symbolic";
+	public const string EmblemSystem = "emblem-system-symbolic";
 	public const string SystemSearch = "system-search-symbolic";
 	public const string SystemSoftwareInstall = "system-software-install-symbolic";
 	public const string SoftwareUpdateAvailable = "software-update-available-symbolic";
@@ -197,7 +198,7 @@ public static class Icons
 	public const string LayerProperties = "document-properties-symbolic";
 	public const string LayerRotateZoom = "layers-rotate-zoom-symbolic";
 
-	public const string Pinta = "com.github.PintaProject.Pinta";
+	public const string Pinta = "io.github.duke54.PetersPaint";
 
 	public const string ResizeCanvasBase = "image-resize-canvas-base-symbolic";
 	public const string ResizeCanvasDown = "image-resize-canvas-down-symbolic";

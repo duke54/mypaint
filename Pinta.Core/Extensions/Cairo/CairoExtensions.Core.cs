@@ -88,20 +88,29 @@ partial class CairoExtensions
 		return surf;
 	}
 
-	public static ImageSurface CreateTransparentBackgroundSurface (int size)
+	public const double DEFAULT_CHECKERBOARD_BRIGHTNESS = 0.75;
+
+	/// <param name="brightness">
+	/// Brightness of the darker squares. The lighter squares stay white for the default brightness or more,
+	/// and are dimmed proportionally for lower values.
+	/// </param>
+	public static ImageSurface CreateTransparentBackgroundSurface (
+		int size,
+		double brightness = DEFAULT_CHECKERBOARD_BRIGHTNESS)
 	{
 		ImageSurface surface = CreateImageSurface (Format.Argb32, size, size);
 
 		// Draw the checkerboard
 		using Context g = new (surface);
 
-		// Fill white
-		g.FillRectangle (new RectangleD (0, 0, size, size), new Color (1, 1, 1));
+		// Fill with the lighter color
+		double light = Math.Min (1, brightness / DEFAULT_CHECKERBOARD_BRIGHTNESS);
+		g.FillRectangle (new RectangleD (0, 0, size, size), new Color (light, light, light));
 
-		Color color = new (0.78, 0.78, 0.78);
+		Color color = new (brightness, brightness, brightness);
 		int half_size = size / 2;
 
-		// Draw gray squares
+		// Draw the darker squares
 		g.FillRectangle (new RectangleD (0, 0, half_size, half_size), color);
 		g.FillRectangle (new RectangleD (half_size, half_size, half_size, half_size), color);
 

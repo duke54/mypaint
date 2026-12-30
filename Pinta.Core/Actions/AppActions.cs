@@ -32,6 +32,7 @@ public sealed class AppActions
 {
 	public Command About { get; }
 	public Command Exit { get; }
+	public Command Settings { get; }
 
 	public event EventHandler? BeforeQuit;
 
@@ -48,6 +49,12 @@ public sealed class AppActions
 			null,
 			Resources.StandardIcons.ApplicationExit,
 			shortcuts: ["<Primary>Q"]);
+		Settings = new Command (
+			"settings",
+			Translations.GetString ("Settings..."),
+			Translations.GetString ("Settings"),
+			Resources.StandardIcons.EmblemSystem,
+			shortcuts: ["<Primary>comma"]);
 	}
 
 	public void RegisterActions (Gtk.Application app)
@@ -55,6 +62,15 @@ public sealed class AppActions
 		app.AddCommands ([
 			About,
 			Exit]);
+	}
+
+	public void RegisterSettingsAction (Gtk.Application app, Gio.Menu menu)
+	{
+		Gio.Menu settings_section = Gio.Menu.New ();
+		settings_section.AppendItem (Settings.CreateMenuItem ());
+		menu.AppendSection (null, settings_section);
+
+		app.AddCommand (Settings);
 	}
 
 	public void RegisterHandlers ()

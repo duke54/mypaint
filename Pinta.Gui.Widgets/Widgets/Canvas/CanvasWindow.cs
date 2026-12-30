@@ -43,9 +43,19 @@ public sealed class CanvasWindow : Gtk.Grid
 	private readonly Gtk.GestureDrag drag_controller;
 	private readonly Gtk.GestureZoom gesture_zoom;
 
+	private readonly PreferencesManager preferences;
+
+	private uint scroll_margin_update_id = 0;
+	private uint auto_scroll_timer_id = 0;
+	private PointD last_drag_point = PointD.Zero;
+
 	private PointD current_canvas_pos = PointD.Zero;
 	private double cumulative_zoom_amount;
 	private double last_scale_delta;
+
+	private const uint AUTO_SCROLL_INTERVAL = 30; // Milliseconds
+	private const int AUTO_SCROLL_MAX_STEP = 40; // Pixels
+	private const int AUTO_SCROLL_EDGE = 4; // Pixels inside of the window that also trigger scrolling
 
 	private const double ZOOM_THRESHOLD_SCROLL = 1.25;
 	private const double ZOOM_THRESHOLD_PINCH = 0.15;
@@ -56,7 +66,8 @@ public sealed class CanvasWindow : Gtk.Grid
 		ChromeManager chrome,
 		ToolManager tools,
 		Document document,
-		ICanvasGridService canvasGrid)
+		ICanvasGridService canvasGrid,
+		PreferencesManager preferences)
 	{
 		Gtk.GestureZoom gestureZoom = Gtk.GestureZoom.New ();
 		gestureZoom.SetPropagationPhase (Gtk.PropagationPhase.Bubble);
@@ -71,7 +82,8 @@ public sealed class CanvasWindow : Gtk.Grid
 		PintaCanvas canvas = new (
 			tools,
 			document,
-			canvasGrid
+			canvasGrid,
+			preferences
 		) {
 			// For CSS: add a drop shadow outline to the canvas to give it a clear border
 			// when the image is close to the background color.
@@ -81,6 +93,7 @@ public sealed class CanvasWindow : Gtk.Grid
 		Gtk.Viewport viewPort = new ();
 		viewPort.AddController (scrollController);
 		viewPort.Child = canvas;
+		viewPort.AddCssClass ("canvas-area");
 
 		// Use the drag gesture to forward a sequence of mouse press -> move -> release events to the current tool.
 		// This is more reliable than using just a click gesture in combination with the move controller (see bug #1456)
@@ -136,6 +149,7 @@ public sealed class CanvasWindow : Gtk.Grid
 		this.chrome = chrome;
 		this.tools = tools;
 		this.document = document;
+		this.preferences = preferences;
 
 		scrolled_window = scrolledWindow;
 		gesture_zoom = gestureZoom;
@@ -145,6 +159,13 @@ public sealed class CanvasWindow : Gtk.Grid
 		drag_controller = dragController;
 
 		// --- Further initialization
+
+		// Update the margin for overscrolling if the size of the image or the window changes.
+		// This needs to be done before the ruler is updated.
+		document.Workspace.ViewSizeChanged += UpdateScrollMargin;
+		scrolledWindow.Hadjustment!.OnChanged += QueueScrollMarginUpdate;
+		scrolledWindow.Vadjustment!.OnChanged += QueueScrollMarginUpdate;
+		preferences.Changed += OnPreferencesChanged;
 
 		// Update the ruler when the horizontal or vertical size has changed.
 		// This can happen either from the canvas size changing (e.g. zooming),
@@ -160,6 +181,85 @@ public sealed class CanvasWindow : Gtk.Grid
 		// the canvas widget (e.g. when zoomed out and no scrollbars are required)
 		document.Workspace.ViewSizeChanged += UpdateRulerRange;
 		document.SelectionChanged += UpdateRulerSelection;
+	}
+
+	private void OnPreferencesChanged (object? sender, EventArgs e)
+	{
+		UpdateScrollMargin (sender, e);
+	}
+
+	/// <summary>
+	/// Removes the event handlers that would otherwise keep the widget alive.
+	/// This is called after the document has been closed.
+	/// </summary>
+	public void DisconnectHandlers ()
+	{
+		preferences.Changed -= OnPreferencesChanged;
+		StopAutoScroll ();
+		Canvas.DisconnectHandlers ();
+	}
+
+	/// <summary>
+	/// The size of the window changes while GTK computes the layout, when it is not
+	/// allowed to change margins. Therefore, the update is delayed.
+	/// </summary>
+	private void QueueScrollMarginUpdate (object? sender, EventArgs e)
+	{
+		if (scroll_margin_update_id > 0 || document.Workspace.ScrollMargin == ComputeScrollMargin ())
+			return;
+
+		scroll_margin_update_id = GLib.Functions.IdleAdd (GLib.Constants.PRIORITY_DEFAULT, () => {
+			scroll_margin_update_id = 0;
+			UpdateScrollMargin (this, EventArgs.Empty);
+			return false;
+		});
+	}
+
+	/// <summary>
+	/// With overscrolling, half of the window can be empty at each edge of the image,
+	/// so that every point of the image can be moved to the center of the window.
+	/// </summary>
+	private PointI ComputeScrollMargin ()
+	{
+		if (!preferences.Overscroll)
+			return PointI.Zero;
+
+		Size viewSize = document.Workspace.ViewSize;
+		double pageWidth = scrolled_window.Hadjustment!.PageSize;
+		double pageHeight = scrolled_window.Vadjustment!.PageSize;
+
+		return new (
+			viewSize.Width > pageWidth ? (int) (pageWidth / 2) : 0,
+			viewSize.Height > pageHeight ? (int) (pageHeight / 2) : 0);
+	}
+
+	private void UpdateScrollMargin (object? sender, EventArgs e)
+	{
+		DocumentWorkspace workspace = document.Workspace;
+
+		PointI previous = workspace.ScrollMargin;
+		PointI margin = ComputeScrollMargin ();
+
+		if (previous == margin)
+			return;
+
+		workspace.ScrollMargin = margin;
+		Canvas.MarginStart = Canvas.MarginEnd = margin.X;
+		Canvas.MarginTop = Canvas.MarginBottom = margin.Y;
+
+		// Keep the same part of the image visible.
+		MoveAdjustment (scrolled_window.Hadjustment!, workspace.ViewSize.Width, margin.X, margin.X - previous.X);
+		MoveAdjustment (scrolled_window.Vadjustment!, workspace.ViewSize.Height, margin.Y, margin.Y - previous.Y);
+	}
+
+	private static void MoveAdjustment (Gtk.Adjustment adjustment, int viewLength, int margin, int delta)
+	{
+		if (delta == 0)
+			return;
+
+		double value = adjustment.Value + delta;
+		adjustment.Upper = Math.Max (viewLength + 2 * margin, adjustment.PageSize);
+		adjustment.Value = value;
 	}
 
 	private void UpdateRulerSelection (object? sender, EventArgs e)
@@ -276,16 +376,18 @@ public sealed class CanvasWindow : Gtk.Grid
 			lower = lower with { X = -offset.X / workspace.Scale };
 			upper = upper with { X = document.ImageSize.Width - lower.X };
 		} else {
-			lower = lower with { X = scrolled_window.Hadjustment.Value / workspace.Scale };
-			upper = upper with { X = (scrolled_window.Hadjustment.Value + scrolled_window.Hadjustment.PageSize) / workspace.Scale };
+			double left = scrolled_window.Hadjustment.Value - workspace.ScrollMargin.X;
+			lower = lower with { X = left / workspace.Scale };
+			upper = upper with { X = (left + scrolled_window.Hadjustment.PageSize) / workspace.Scale };
 		}
 
 		if (offset.Y > 0) {
 			lower = lower with { Y = -offset.Y / workspace.Scale };
 			upper = upper with { Y = document.ImageSize.Height - lower.Y };
 		} else {
-			lower = lower with { Y = scrolled_window.Vadjustment.Value / workspace.Scale };
-			upper = upper with { Y = (scrolled_window.Vadjustment.Value + scrolled_window.Vadjustment.PageSize) / workspace.Scale };
+			double top = scrolled_window.Vadjustment.Value - workspace.ScrollMargin.Y;
+			lower = lower with { Y = top / workspace.Scale };
+			upper = upper with { Y = (top + scrolled_window.Vadjustment.PageSize) / workspace.Scale };
 		}
 
 		horizontal_ruler.RulerRange = new (lower.X, upper.X);
@@ -374,6 +476,14 @@ public sealed class CanvasWindow : Gtk.Grid
 		gesture.GetStartPoint (out double startX, out double startY);
 		PointD rootPoint = new (startX + args.OffsetX, startY + args.OffsetY);
 
+		last_drag_point = rootPoint;
+		UpdateAutoScroll ();
+
+		HandleDragMotion (gesture, rootPoint);
+	}
+
+	private void HandleDragMotion (Gtk.GestureDrag gesture, PointD rootPoint)
+	{
 		// Translate coordinates to the canvas widget.
 		this.TranslateCoordinates (Canvas, rootPoint, out PointD viewPoint);
 
@@ -393,8 +503,75 @@ public sealed class CanvasWindow : Gtk.Grid
 		tools.DoMouseMove (document, tool_args);
 	}
 
+	/// <summary>
+	/// Computes how far the canvas should be scrolled in one step, if the
+	/// mouse is dragged to the specified point.
+	/// </summary>
+	private PointI ComputeAutoScrollStep (PointD rootPoint)
+	{
+		this.TranslateCoordinates (scrolled_window, rootPoint, out PointD point);
+
+		return new (
+			ComputeAutoScrollStep (point.X, scrolled_window.GetWidth ()),
+			ComputeAutoScrollStep (point.Y, scrolled_window.GetHeight ()));
+	}
+
+	/// <summary>
+	/// The canvas scrolls faster if the mouse is further away from the edge.
+	/// </summary>
+	private static int ComputeAutoScrollStep (double position, int length)
+	{
+		double distance = position switch {
+			_ when position < AUTO_SCROLL_EDGE => position - AUTO_SCROLL_EDGE,
+			_ when position > length - AUTO_SCROLL_EDGE => position - (length - AUTO_SCROLL_EDGE),
+			_ => 0,
+		};
+
+		if (distance == 0)
+			return 0;
+
+		int step = (int) Math.Clamp (Math.Abs (distance) / 2, 4, AUTO_SCROLL_MAX_STEP);
+		return Math.Sign (distance) * step;
+	}
+
+	private void UpdateAutoScroll ()
+	{
+		bool shouldScroll =
+			preferences.AutoScroll
+			&& tools.AllowAutoScroll
+			&& ComputeAutoScrollStep (last_drag_point) != PointI.Zero;
+
+		if (!shouldScroll) {
+			StopAutoScroll ();
+			return;
+		}
+
+		if (auto_scroll_timer_id == 0)
+			auto_scroll_timer_id = GLib.Functions.TimeoutAdd (GLib.Constants.PRIORITY_DEFAULT, AUTO_SCROLL_INTERVAL, AutoScrollTick);
+	}
+
+	private void StopAutoScroll ()
+	{
+		if (auto_scroll_timer_id == 0)
+			return;
+
+		GLib.Source.Remove (auto_scroll_timer_id);
+		auto_scroll_timer_id = 0;
+	}
+
+	private bool AutoScrollTick ()
+	{
+		// The position of the canvas is only updated with the next layout. Therefore, the
+		// tool is notified about the previous step before scrolling further.
+		HandleDragMotion (drag_controller, last_drag_point);
+		document.Workspace.ScrollCanvasWithinImage (ComputeAutoScrollStep (last_drag_point));
+		return true;
+	}
+
 	private void OnDragEnd (Gtk.GestureDrag gesture, Gtk.GestureDrag.DragEndSignalArgs args)
 	{
+		StopAutoScroll ();
+
 		gesture.GetStartPoint (out double startX, out double startY);
 		PointD rootPoint = new (startX + args.OffsetX, startY + args.OffsetY);
 

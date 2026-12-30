@@ -42,11 +42,13 @@ public sealed class ActionHandlers
 		RecentFileManager recentFiles = PintaCore.RecentFiles;
 		ImageConverterManager imageFormats = PintaCore.ImageFormats;
 		SettingsManager settings = PintaCore.Settings;
+		PreferencesManager preferences = PintaCore.Preferences;
+		PaintBrushManager paintBrushes = PintaCore.PaintBrushes;
 		SystemManager system = PintaCore.System;
 		ToolManager tools = PintaCore.Tools;
 		PaletteManager palette = PintaCore.Palette;
 		CanvasGridManager canvasGrid = PintaCore.CanvasGrid;
-		string applicationVersion = PintaCore.ApplicationVersion;
+		string applicationVersion = PintaCore.ProductVersion;
 
 		action_handlers = [
 			// File
@@ -67,6 +69,7 @@ public sealed class ActionHandlers
 			new PasteIntoNewLayerAction (actions, chrome, workspace, tools),
 			new PasteIntoNewImageAction (actions, chrome, workspace),
 			new ResizePaletteAction (actions.Edit, chrome, palette),
+			new SettingsAction (actions.App, chrome, preferences, settings, tools, paintBrushes),
 			new AddinManagerAction (actions.Addins, chrome, system),
 
 			// Image
@@ -84,7 +87,7 @@ public sealed class ActionHandlers
 			new ToolWindowsToggledAction (actions.View, chrome),
 			new StatusBarToggledAction (actions.View, chrome),
 			new ToolBoxToggledAction (actions.View, chrome),
-			new ColorSchemeChangedAction (actions.View),
+			new ColorSchemeChangedAction (actions.View, preferences),
 			new EditCanvasGridAction (actions.View, chrome, canvasGrid),
 
 			// Window
