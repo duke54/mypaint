@@ -118,6 +118,9 @@ internal sealed class SaveOptionsDialog : Gtk.Dialog
 		contentArea.Append (rightSide);
 
 		SetOptions (initialOptions);
+
+		// Otherwise the Enter key opens the list of the first option instead of saving the file.
+		GetWidgetForResponse ((int) Gtk.ResponseType.Ok)!.GrabFocus ();
 	}
 
 	public SaveOptions Options { get; private set; }

@@ -36,6 +36,26 @@ Used under [Creative Commons Attribution 3.0 License](http://creativecommons.org
 - Pinta contributors, under the same license as the project itself
 (see `Pinta.Resources/icons/pinta-icons.md` for the list of such icons)
 
+## Installing on SteamOS
+
+The Flatpak package also works on other Linux distributions with Flatpak and an x86-64 processor.
+
+- Copy `peters-paint-<version>.flatpak` to the Downloads folder.
+- In desktop mode, open Konsole and run:
+  - `flatpak install --user -y ~/Downloads/peters-paint-0.1.0.flatpak`
+- The first installation also downloads the GNOME runtime (about 420 MB) from Flathub.
+- Peters Paint is then in the application menu, in the category Graphics. It can also be started with
+  `flatpak run io.github.duke54.PetersPaint`.
+- To update, run the same command with the file of the newer version.
+- To remove it, run `flatpak uninstall --user io.github.duke54.PetersPaint`.
+
+Settings and custom shapes are in `~/.var/app/io.github.duke54.PetersPaint/config/PetersPaint`.
+
+## Building the Flatpak package
+
+- `installer/flatpak/build.sh` creates `release/peters-paint-<version>.flatpak`.
+- The requirements are listed at the beginning of the script. The GNOME runtime is not needed for building.
+
 ## Building on Windows
 
 First, install the required GTK-related dependencies:

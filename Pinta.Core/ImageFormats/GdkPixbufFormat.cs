@@ -76,23 +76,6 @@ public class GdkPixbufFormat : IImageImporter, IImageExporter
 		}
 	}
 
-	protected virtual void DoSave (
-		Pixbuf pb,
-		Gio.File file,
-		string fileType,
-		Gtk.Window parent)
-	{
-		using Gio.OutputStream stream = file.Replace ();
-		try {
-			pb.SaveToStreamv (stream, fileType,
-					optionKeys: [],
-					optionValues: [],
-					cancellable: null);
-		} finally {
-			stream.Close (null);
-		}
-	}
-
 	public void Export (
 		Document document,
 		Gio.File file,
@@ -103,6 +86,10 @@ public class GdkPixbufFormat : IImageImporter, IImageExporter
 		// if the image format doesn't actually store alpha
 		// (e.g. glycin does this for JPEG - bug #1774)
 		using Pixbuf pb = flattenedImage.ToPixbuf (includeAlpha: supports_alpha);
-		DoSave (pb, file, filetype, parent);
+
+		// An existing file must not be changed if the image can't be encoded,
+		// e.g. because it is too large for an icon.
+		byte[] data = pb.SaveToBuffer (filetype);
+		ConfigurableExporter.WriteFile (file, data);
 	}
 }
