@@ -7,7 +7,7 @@ It is intended for personal use on SteamOS and other Arch-based systems.
 Peters Paint is not affiliated with the Pinta project, Paint.NET or dotPDN LLC. The name "Pinta" remains in the
 source code (project, assembly and namespace names) so that later Pinta releases can be merged.
 
-The application icon is the Pinta icon for now.
+The application icon was drawn for Peters Paint.
 
 Copyright (C) 2010 Jonathan Pobst <monkey AT jpobst DOT com>
 
