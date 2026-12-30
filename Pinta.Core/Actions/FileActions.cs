@@ -51,8 +51,6 @@ public sealed class FileActions
 	/// </summary>
 	public Gio.Menu OpenRecentMenu { get; } = Gio.Menu.New ();
 
-	public event EventHandler<ModifyCompressionEventArgs>? ModifyCompression;
-
 	/// <remarks>
 	/// The returned value is
 	/// <see langword="true" /> if was save succeeded
@@ -180,15 +178,5 @@ public sealed class FileActions
 		DocumentSaveEventArgs e = new (document, saveAs);
 		var results = await SaveDocument.InvokeSequential (this, e);
 		return results.All (succeeded => succeeded);
-	}
-
-	internal int RaiseModifyCompression (int defaultCompression, Gtk.Window parent)
-	{
-		ModifyCompressionEventArgs e = new (defaultCompression, parent);
-		ModifyCompression?.Invoke (this, e);
-		return
-			e.Cancel
-			? -1
-			: e.Quality;
 	}
 }

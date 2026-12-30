@@ -6,8 +6,6 @@ internal static class SettingNames
 {
 	internal const string DEFAULT_IMAGE_TYPE = "default-image-type";
 
-	internal const string JPG_QUALITY = "jpg-quality";
-
 	internal const string SELECTION_COMBINE_MODE = "selection-combine-mode";
 	internal const string SELECTION_QUALITY = "selection-quality";
 
@@ -32,6 +30,11 @@ internal static class SettingNames
 	internal const string PRIMARY_COLOR = "primary-color";
 	internal const string SECONDARY_COLOR = "secondary-color";
 	internal const string RECENT_COLORS = "recently-used-colors";
+
+	internal static string SaveOption (string formatId, string optionId)
+	{
+		return $"save-{formatId}-{optionId}";
+	}
 
 	internal static string ToolAntialias (BaseTool tool)
 	{

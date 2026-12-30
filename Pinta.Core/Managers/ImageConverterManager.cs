@@ -84,15 +84,14 @@ public sealed class ImageConverterManager
 			_ => [formatName, formatNameUpperCase],
 		};
 		GdkPixbufFormat importer = new (formatName);
-		IImageExporter? exporter;
-		if (formatName == "jpeg")
-			exporter = importer = new JpegFormat ();
-		else if (formatName == "tga")
-			exporter = new TgaExporter ();
-		else if (format.IsWritable ())
-			exporter = importer;
-		else
-			exporter = null;
+		IImageExporter? exporter = formatName switch {
+			"bmp" => new BmpExporter (),
+			"jpeg" when format.IsWritable () => new JpegExporter (),
+			"png" => new PngExporter (),
+			"tga" => new TgaExporter (),
+			_ when format.IsWritable () => importer,
+			_ => null,
+		};
 
 		FormatDescriptor formatDescriptor = new (
 			displayPrefix: formatNameUpperCase,

@@ -36,13 +36,14 @@
 /////////////////////////////////////////////////////////////////////////////////
 
 using System;
+using System.Collections.Immutable;
 using System.IO;
-
+using System.Threading;
 using Cairo;
 
 namespace Pinta.Core;
 
-public sealed class TgaExporter : IImageExporter
+public sealed class TgaExporter : ConfigurableExporter
 {
 	private record struct TgaHeader (
 		byte idLength,      // Image ID Field Length
@@ -82,43 +83,148 @@ public sealed class TgaExporter : IImageExporter
 	/// GDK incorrectly identifies the mime type as image/x-win-bitmap if the idLength
 	/// value is 0 (see bug #987641).
 	/// </summary>
-	private const string ImageIdField = "Created by Pinta";
+	private static ReadOnlySpan<byte> ImageIdField => "Peters Paint"u8;
 
-	// For now, we only export in uncompressed ARGB32 format. If someone requests this functionality,
-	// we can always add more through an export dialog.
-	public void Export (
-		Document document,
-		Gio.File file,
-		Gtk.Window parent)
+	internal const string BIT_DEPTH = "bit-depth";
+	internal const string COMPRESS = "compress";
+
+	// The order of the choices for the bit depth. 0 stands for automatic.
+	private static readonly ImmutableArray<int> bit_depths = [0, 32, 24];
+
+	private const byte UNCOMPRESSED_RGB = 2;
+	private const byte RUN_LENGTH_ENCODED_RGB = 10;
+
+	/// <summary>
+	/// The largest number of pixels in a packet of a compressed file.
+	/// </summary>
+	private const int MAXIMUM_PACKET_LENGTH = 128;
+
+	public override string Id => "tga";
+
+	public override ImmutableArray<SaveOption> Options { get; } = [
+		new () {
+			Id = BIT_DEPTH,
+			Kind = SaveOptionKind.Choice,
+			Label = Translations.GetString ("Bit Depth"),
+			Description = Translations.GetString ("Auto-detect chooses the smallest bit depth that doesn't change the image."),
+			Default = 0,
+			Choices = [
+				Translations.GetString ("Auto-detect"),
+				Translations.GetString ("32-bit"),
+				Translations.GetString ("24-bit"),
+			],
+		},
+		new () {
+			Id = COMPRESS,
+			Kind = SaveOptionKind.Switch,
+			Label = Translations.GetString ("Compress (RLE)"),
+			Default = 1,
+		},
+	];
+
+	public override EncodedImage Encode (ImageSurface image, SaveOptions options, CancellationToken cancellation = default)
 	{
-		using ImageSurface flattenedImage = document.GetFlattenedImage (); // Assumes the surface is in ARGB32 format
-		using GioStream file_stream = new (file.Replace ());
-		using BinaryWriter writer = new (file_stream);
+		if (image.Width > ushort.MaxValue || image.Height > ushort.MaxValue)
+			throw new ArgumentException (Translations.GetString ("The width and the height of a TGA image can't be larger than {0} pixels.", ushort.MaxValue));
+
+		bool compress = options.IsOn (COMPRESS);
+		int bitDepth = bit_depths[options[BIT_DEPTH]];
+
+		if (bitDepth == 0)
+			bitDepth = PixelConversion.IsOpaque (image) ? 24 : 32;
+
+		bool hasAlpha = bitDepth == 32;
+		ColorBgra[] pixels = hasAlpha ? PixelConversion.ToStraightAlpha (image) : PixelConversion.ToOpaque (image);
+
+		using MemoryStream stream = new ();
+		using BinaryWriter writer = new (stream);
 
 		TgaHeader header = new (
-			idLength: (byte) (ImageIdField.Length + 1),
+			idLength: (byte) ImageIdField.Length,
 			cmapType: 0,
-			imageType: 2, // Uncompressed RGB
+			imageType: compress ? RUN_LENGTH_ENCODED_RGB : UNCOMPRESSED_RGB,
 			cmapIndex: 0,
 			cmapLength: 0,
 			cmapEntrySize: 0,
 			xOrigin: 0,
 			yOrigin: 0,
-			imageWidth: (ushort) flattenedImage.Width,
-			imageHeight: (ushort) flattenedImage.Height,
-			pixelDepth: 32,
-			imageDesc: 8); // 32-bit, lower-left origin, which is weird but hey...
+			imageWidth: (ushort) image.Width,
+			imageHeight: (ushort) image.Height,
+			pixelDepth: (byte) bitDepth,
+			imageDesc: (byte) (hasAlpha ? 8 : 0)); // Number of alpha bits. The origin is at the lower left.
 
 		header.WriteTo (writer);
-
 		writer.Write (ImageIdField);
 
-		Span<byte> data = flattenedImage.GetData ();
+		for (int y = image.Height - 1; y >= 0; y--) {
 
-		// It just so happens that the Cairo ARGB32 internal representation matches
-		// the TGA format, except vertically-flipped. In little-endian, of course.
-		for (int y = flattenedImage.Height - 1; y >= 0; y--)
-			writer.Write (data.Slice (flattenedImage.Stride * y, flattenedImage.Stride));
+			cancellation.ThrowIfCancellationRequested ();
 
+			ReadOnlySpan<ColorBgra> row = pixels.AsSpan (y * image.Width, image.Width);
+
+			if (compress)
+				WriteCompressedRow (writer, row, hasAlpha);
+			else
+				WritePixels (writer, row, hasAlpha);
+		}
+
+		writer.Flush ();
+
+		return new EncodedImage (
+			stream.ToArray (),
+			hasAlpha ? image.GetReadOnlyPixelData ().ToArray () : pixels);
+	}
+
+	private static void WritePixels (BinaryWriter writer, ReadOnlySpan<ColorBgra> pixels, bool hasAlpha)
+	{
+		foreach (ColorBgra pixel in pixels) {
+
+			writer.Write (pixel.B);
+			writer.Write (pixel.G);
+			writer.Write (pixel.R);
+
+			if (hasAlpha)
+				writer.Write (pixel.A);
+		}
+	}
+
+	/// <summary>
+	/// Equal pixels are written as a single pixel with the number of repetitions.
+	/// The highest bit of the first byte of a packet distinguishes them from other pixels.
+	/// </summary>
+	private static void WriteCompressedRow (BinaryWriter writer, ReadOnlySpan<ColorBgra> row, bool hasAlpha)
+	{
+		while (!row.IsEmpty) {
+
+			int equalPixels = CountEqualPixels (row);
+
+			if (equalPixels > 1) {
+				writer.Write ((byte) (0x80 | equalPixels - 1));
+				WritePixels (writer, row[..1], hasAlpha);
+				row = row[equalPixels..];
+				continue;
+			}
+
+			int differentPixels = 1;
+
+			while (
+				differentPixels < Math.Min (row.Length, MAXIMUM_PACKET_LENGTH)
+				&& CountEqualPixels (row[differentPixels..]) == 1)
+				differentPixels++;
+
+			writer.Write ((byte) (differentPixels - 1));
+			WritePixels (writer, row[..differentPixels], hasAlpha);
+			row = row[differentPixels..];
+		}
+	}
+
+	private static int CountEqualPixels (ReadOnlySpan<ColorBgra> row)
+	{
+		int result = 1;
+
+		while (result < Math.Min (row.Length, MAXIMUM_PACKET_LENGTH) && row[result] == row[0])
+			result++;
+
+		return result;
 	}
 }

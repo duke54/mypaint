@@ -144,10 +144,17 @@ public sealed class Document
 	/// </summary>
 	public bool HasFile => file is not null;
 
+	/// <summary>
 	/// Whether or not the document has been saved to the file that it is currently associated with in the
-	/// current session. This should be false if the Document has not yet been saved, if it was just loaded into
-	/// Pinta from a file, or if the user just clicked Save As.
+	/// current session. This should be false if the Document has not yet been saved, or if it was just loaded into
+	/// Pinta from a file.
+	/// </summary>
 	public bool HasBeenSavedInSession { get; set; }
+
+	/// <summary>
+	/// The options that were chosen when this document was saved the last time in this session.
+	/// </summary>
+	public SaveOptions? SaveOptions { get; set; }
 
 	public DocumentHistory History => Workspace.History;
 

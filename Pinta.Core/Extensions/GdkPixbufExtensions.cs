@@ -45,8 +45,20 @@ public static partial class GdkPixbufExtensions
 
 	// TODO-GTK4 (bindings, unsubmitted) - needs support for primitive value arrays
 	public static byte[] SaveToBuffer (this Pixbuf pixbuf, string type)
+		=> pixbuf.SaveToBuffer (type, [], []);
+
+	public static byte[] SaveToBuffer (this Pixbuf pixbuf, string type, string[] optionKeys, string[] optionValues)
 	{
-		SaveToBufferv (pixbuf.Handle.DangerousGetHandle (), out IntPtr buffer, out uint buffer_size, type, IntPtr.Zero, IntPtr.Zero, out var error);
+		// The arrays end with a null pointer.
+		SaveToBufferv (
+			pixbuf.Handle.DangerousGetHandle (),
+			out IntPtr buffer,
+			out nuint buffer_size,
+			type,
+			[.. optionKeys, null],
+			[.. optionValues, null],
+			out var error);
+
 		if (!error.IsInvalid)
 			throw new GLib.GException (error);
 
@@ -75,5 +87,5 @@ public static partial class GdkPixbufExtensions
 	private static extern GLib.Internal.SListOwnedHandle GetFormatsNative ();
 
 	[DllImport (PixbufLibraryName, EntryPoint = "gdk_pixbuf_save_to_bufferv")]
-	private static extern bool SaveToBufferv (IntPtr pixbuf, out IntPtr buffer, out uint buffer_size, [MarshalAs (UnmanagedType.LPUTF8Str)] string type, IntPtr option_keys, IntPtr option_values, out GLib.Internal.ErrorOwnedHandle error);
+	private static extern bool SaveToBufferv (IntPtr pixbuf, out IntPtr buffer, out nuint buffer_size, [MarshalAs (UnmanagedType.LPUTF8Str)] string type, [In, MarshalAs (UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPStr)] string?[] option_keys, [In, MarshalAs (UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPStr)] string?[] option_values, out GLib.Internal.ErrorOwnedHandle error);
 }

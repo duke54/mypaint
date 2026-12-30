@@ -43,13 +43,18 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 	private readonly ImageConverterManager image_formats;
 	private readonly RecentFileManager recent_files;
 	private readonly ToolManager tools;
+	private readonly ISettingsService settings;
+	private readonly PreferencesManager preferences;
+
 	internal SaveDocumentImplmentationAction (
 		FileActions file,
 		ImageActions image,
 		ChromeManager chrome,
 		ImageConverterManager imageFormats,
 		RecentFileManager recentFiles,
-		ToolManager tools)
+		ToolManager tools,
+		ISettingsService settings,
+		PreferencesManager preferences)
 	{
 		this.file = file;
 		this.image = image;
@@ -57,6 +62,8 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 		image_formats = imageFormats;
 		recent_files = recentFiles;
 		this.tools = tools;
+		this.settings = settings;
+		this.preferences = preferences;
 	}
 
 	void IActionHandler.Initialize ()
@@ -81,7 +88,7 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 			return true;
 
 		// If the document already has a filename, just re-save it
-		return await SaveFile (e.Document, null, null, chrome.MainWindow);
+		return await SaveFile (e.Document, null, null, chrome.MainWindow, chooseOptions: !e.Document.HasBeenSavedInSession);
 	}
 
 	// This is actually both for "Save As" and saving a file that never
@@ -152,10 +159,6 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 					format = image_formats.GetDefaultSaveFormat ();
 			}
 
-			if (!await ConfirmFlatten (document, format)) {
-				continue;
-			}
-
 			Gio.File? directory = file.GetParent ();
 
 			if (directory is not null)
@@ -163,16 +166,12 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 
 			// If saving the file failed or was cancelled, let the user select
 			// a different file type.
-			if (!await SaveFile (document, file, format, chrome.MainWindow)) {
+			if (!await SaveFile (document, file, format, chrome.MainWindow, chooseOptions: true)) {
 				// Re-set the current name and directory
 				fcd.SetCurrentName (displayName);
 				fcd.SetCurrentFolder (directory);
 				continue;
 			}
-
-			//The user is saving the Document to a new file, so technically it
-			//hasn't been saved to its associated file in this session.
-			document.HasBeenSavedInSession = false;
 
 			recent_files.AddFile (file);
 			image_formats.SetDefaultFormat (format.Extensions.First ());
@@ -185,7 +184,8 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 		return false;
 	}
 
-	private async Task<bool> SaveFile (Document document, Gio.File? file, FormatDescriptor? format, Gtk.Window parent)
+	/// <param name="chooseOptions">Whether the user can change the options of the format</param>
+	private async Task<bool> SaveFile (Document document, Gio.File? file, FormatDescriptor? format, Gtk.Window parent, bool chooseOptions)
 	{
 		file ??= document.File;
 
@@ -210,7 +210,9 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 			return false;
 		}
 
-		if (!await ConfirmFlatten (document, format)) {
+		bool needsFlattening = !format.SupportsLayers && document.Layers.Count () > 1;
+
+		if (needsFlattening && !await ConfirmFlatten ()) {
 			return false;
 		}
 
@@ -218,7 +220,14 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 		tools.Commit ();
 
 		try {
-			format.Exporter.Export (document, file, parent);
+			if (chooseOptions && format.Exporter is ConfigurableExporter configurableExporter) {
+
+				if (!await ExportWithOptions (document, file, configurableExporter, parent))
+					return false;
+
+			} else {
+				format.Exporter.Export (document, file, parent);
+			}
 
 		} catch (GLib.GException e) when (e.Message == "Image too large to be saved as ICO") {
 
@@ -229,14 +238,21 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 
 			return false;
 
-		} catch (GLib.GException e) when (e.Message.Contains ("Permission denied") && e.Message.Contains ("Failed to open")) {
+		} catch (GLib.GException e) when (e.Message.Contains ("Permission denied")) {
 
 			string primary = Translations.GetString ("Failed to save image");
 
 			// Translators: {0} is the name of a file that the user does not have write permission for.
-			string secondary = Translations.GetString ("You do not have access to modify '{0}'. The file or folder may be read-only.", file);
+			string secondary = Translations.GetString ("You do not have access to modify '{0}'. The file or folder may be read-only.", file.GetParseName ());
 
 			await chrome.ShowMessageDialog (parent, primary, secondary);
+
+			return false;
+
+		} catch (GLib.GException e) {
+
+			// For example, the file system is full or read-only.
+			await chrome.ShowMessageDialog (parent, Translations.GetString ("Failed to save image"), e.Message);
 
 			return false;
 
@@ -244,6 +260,10 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 
 			return false;
 		}
+
+		// The document is only changed if the image was really saved.
+		if (needsFlattening)
+			image.Flatten.Activate ();
 
 		document.File = file;
 		document.FileType = format.Extensions.First ();
@@ -260,33 +280,50 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 		return true;
 	}
 
-	private async Task<bool> ConfirmFlatten (Document document, FormatDescriptor format)
+	/// <returns>false if the user has cancelled the dialog.</returns>
+	private async Task<bool> ExportWithOptions (
+		Document document,
+		Gio.File file,
+		ConfigurableExporter exporter,
+		Gtk.Window parent)
 	{
-		// If the format doesn't support layers but there is more than one layer, ask to flatten the image
-		if (!format.SupportsLayers
-			&& document.Layers.Count () > 1) {
+		using Cairo.ImageSurface flattenedImage = document.GetFlattenedImage ();
 
-			string heading = Translations.GetString ("This format does not support layers. Flatten image?");
-			string body = Translations.GetString ("Flattening the image will merge all layers into a single layer.");
+		SaveOptionsDialog dialog = new (
+			parent,
+			exporter.Id.ToUpperInvariant (),
+			exporter,
+			flattenedImage,
+			exporter.GetOptions (document, settings),
+			preferences.CheckerboardBrightness / 100.0);
 
-			using Adw.MessageDialog dialog = Adw.MessageDialog.New (chrome.MainWindow, heading, body);
-			dialog.AddResponse (RESPONSE_CANCEL, Translations.GetString ("_Cancel"));
-			dialog.AddResponse (RESPONSE_FLATTEN, Translations.GetString ("Flatten"));
-			dialog.SetResponseAppearance (RESPONSE_FLATTEN, Adw.ResponseAppearance.Suggested);
+		if (await dialog.ChooseOptions () is not EncodedImage encodedImage)
+			return false;
 
-			dialog.CloseResponse = RESPONSE_CANCEL;
-			dialog.DefaultResponse = RESPONSE_FLATTEN;
+		ConfigurableExporter.WriteFile (file, encodedImage.Data);
 
-			string response = await dialog.RunAsync ();
+		document.SaveOptions = dialog.Options;
+		exporter.StoreOptions (settings, dialog.Options);
 
-			if (response == RESPONSE_CANCEL) {
-				return false;
-			}
-
-			// Flatten the image
-			tools.Commit ();
-			image.Flatten.Activate ();
-		}
 		return true;
+	}
+
+	/// <summary>
+	/// Asks whether the image can be flattened, because the format doesn't support layers.
+	/// </summary>
+	private async Task<bool> ConfirmFlatten ()
+	{
+		string heading = Translations.GetString ("This format does not support layers. Flatten image?");
+		string body = Translations.GetString ("Flattening the image will merge all layers into a single layer.");
+
+		using Adw.MessageDialog dialog = Adw.MessageDialog.New (chrome.MainWindow, heading, body);
+		dialog.AddResponse (RESPONSE_CANCEL, Translations.GetString ("_Cancel"));
+		dialog.AddResponse (RESPONSE_FLATTEN, Translations.GetString ("Flatten"));
+		dialog.SetResponseAppearance (RESPONSE_FLATTEN, Adw.ResponseAppearance.Suggested);
+
+		dialog.CloseResponse = RESPONSE_CANCEL;
+		dialog.DefaultResponse = RESPONSE_FLATTEN;
+
+		return await dialog.RunAsync () == RESPONSE_FLATTEN;
 	}
 }
