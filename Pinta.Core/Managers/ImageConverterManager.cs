@@ -60,6 +60,15 @@ public sealed class ImageConverterManager
 			supportsLayers: true);
 		yield return oraFormatDescriptor;
 
+		PdnFormat pdnHandler = new ();
+		yield return new FormatDescriptor (
+			displayPrefix: "paint.net",
+			extensions: ["pdn", "PDN"],
+			mimes: ["image/x-paintnet"], // Not official
+			importer: pdnHandler,
+			exporter: pdnHandler,
+			supportsLayers: true);
+
 		NetpbmPortablePixmap netpbmPortablePixmap = new ();
 		FormatDescriptor netpbmPortablePixmapDescriptor = new (
 			displayPrefix: "Netpbm Portable Pixmap",

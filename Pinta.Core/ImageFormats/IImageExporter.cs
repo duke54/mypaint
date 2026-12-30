@@ -42,4 +42,11 @@ public interface IImageExporter
 	/// Window to be used as a parent for any dialogs that are shown.
 	/// </param>
 	void Export (Document document, Gio.File file, Gtk.Window parent);
+
+	/// <summary>
+	/// Describes which part of the document can't be saved in this format, except for the
+	/// layers of a format without support for layers.
+	/// </summary>
+	/// <returns>null if the file will contain the complete document.</returns>
+	string? DescribeLoss (Document document) => null;
 }

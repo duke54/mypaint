@@ -26,6 +26,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Threading.Tasks;
 using Cairo;
 using ClipperLib;
@@ -155,6 +156,12 @@ public sealed class Document
 	/// The options that were chosen when this document was saved the last time in this session.
 	/// </summary>
 	public SaveOptions? SaveOptions { get; set; }
+
+	/// <summary>
+	/// Additional information in the original file, for example the resolution. The application doesn't use it,
+	/// but it is contained in the file again if the document is saved in the same format.
+	/// </summary>
+	internal ImmutableArray<KeyValuePair<string, string>> Metadata { get; set; } = [];
 
 	public DocumentHistory History => Workspace.History;
 

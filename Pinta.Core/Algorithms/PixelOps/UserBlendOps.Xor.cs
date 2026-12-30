@@ -8,6 +8,7 @@
 /////////////////////////////////////////////////////////////////////////////////
 
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Pinta.Core;
 
@@ -18,44 +19,32 @@ partial class UserBlendOps
 	{
 		public static string StaticName => "Xor";
 
-		public override ColorBgra Apply (in ColorBgra lhs, in ColorBgra rhs)
-			=> ApplyStatic (lhs, rhs);
+		public override ColorBgra Apply (in ColorBgra bottom, in ColorBgra top)
+			=> ApplyStatic (bottom, top);
 
-		public static ColorBgra ApplyStatic (in ColorBgra lhs, in ColorBgra rhs)
+		public static ColorBgra ApplyStatic (in ColorBgra bottom, in ColorBgra top)
 		{
-			int y;
-			{
-				y = lhs.A * (255 - rhs.A) + 0x80;
-				y = ((y >> 8) + y) >> 8;
-			}
+			// Each bit of the color channels is changed if the bit is set in the color of the upper layer:
+			//
+			// - Black leaves the original color unchanged.
+			// - White inverts the original color.
 
-			int totalA = y + rhs.A;
+			if (top.A == 0) return bottom;
+			if (bottom.A == 0) return top;
 
-			if (totalA == 0) return ColorBgra.FromUInt32 (0);
+			return BlendOpHelper.ComputePremultiplied<ChannelBlend> (bottom, top);
+		}
 
-			int fB = lhs.B ^ rhs.B;
-			int fG = lhs.G ^ rhs.G;
-			int fR = lhs.R ^ rhs.R;
-			int x;
+		private readonly struct ChannelBlend : BlendOpHelper.IChannelBlend
+		{
+			/// <remarks>The bits have to be combined without premultiplied alpha.</remarks>
+			[MethodImpl (MethodImplOptions.AggressiveInlining)]
+			public static int BlendChannel (int Cb, int Ca, int Ab, int Aa)
 			{
-				x = lhs.A * rhs.A + 0x80;
-				x = ((x >> 8) + x) >> 8;
+				int bottom = Math.Min (255, (Cb * 255 + Ab / 2) / Ab);
+				int top = Math.Min (255, (Ca * 255 + Aa / 2) / Aa);
+				return (bottom ^ top) * Ab * Aa / 255;
 			}
-			int z = rhs.A - x;
-			int masIndex = totalA * 3;
-			uint taM = mas_table[masIndex];
-			uint taA = mas_table[masIndex + 1];
-			uint taS = mas_table[masIndex + 2];
-			uint b = (uint) (((((lhs.B * y) + (rhs.B * z) + (fB * x)) * taM) + taA) >> (int) taS);
-			uint g = (uint) (((((lhs.G * y) + (rhs.G * z) + (fG * x)) * taM) + taA) >> (int) taS);
-			uint r = (uint) (((((lhs.R * y) + (rhs.R * z) + (fR * x)) * taM) + taA) >> (int) taS);
-			int a;
-			{
-				a = lhs.A * (255 - rhs.A) + 0x80;
-				a = ((a >> 8) + a) >> 8;
-				a += rhs.A;
-			}
-			return ColorBgra.FromUInt32 (b + (g << 8) + (r << 16) + ((uint) a << 24));
 		}
 	}
 }

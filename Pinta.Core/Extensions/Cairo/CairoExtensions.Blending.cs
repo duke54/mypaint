@@ -113,6 +113,7 @@ partial class CairoExtensions
 			BlendMode.Glow => new UserBlendOps.GlowBlendOp (),
 			BlendMode.Negation => new UserBlendOps.NegationBlendOp (),
 			BlendMode.Reflect => new UserBlendOps.ReflectBlendOp (),
+			BlendMode.Xor => new UserBlendOps.XorBlendOp (),
 			_ => null,
 		};
 
@@ -191,7 +192,6 @@ partial class CairoExtensions
 			BlendMode.Lighten => (Operator) ExtendedOperators.Lighten,
 			BlendMode.Darken => (Operator) ExtendedOperators.Darken,
 			BlendMode.Screen => (Operator) ExtendedOperators.Screen,
-			BlendMode.Xor => Operator.Xor,
 			_ => throw new ArgumentOutOfRangeException (nameof (mode)),
 		};
 

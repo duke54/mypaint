@@ -36,6 +36,7 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 {
 	const string RESPONSE_CANCEL = "cancel";
 	const string RESPONSE_FLATTEN = "flatten";
+	const string RESPONSE_SAVE = "save";
 
 	private readonly FileActions file;
 	private readonly ImageActions image;
@@ -216,6 +217,10 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 			return false;
 		}
 
+		if (format.Exporter.DescribeLoss (document) is string loss && !await ConfirmLoss (loss)) {
+			return false;
+		}
+
 		// Commit any pending changes
 		tools.Commit ();
 
@@ -306,6 +311,19 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 		exporter.StoreOptions (settings, dialog.Options);
 
 		return true;
+	}
+
+	private async Task<bool> ConfirmLoss (string description)
+	{
+		string heading = Translations.GetString ("This format can't store the complete image. Save anyway?");
+
+		using Adw.MessageDialog dialog = Adw.MessageDialog.New (chrome.MainWindow, heading, description);
+		dialog.AddResponse (RESPONSE_CANCEL, Translations.GetString ("_Cancel"));
+		dialog.AddResponse (RESPONSE_SAVE, Translations.GetString ("_Save"));
+		dialog.CloseResponse = RESPONSE_CANCEL;
+		dialog.DefaultResponse = RESPONSE_CANCEL;
+
+		return await dialog.RunAsync () == RESPONSE_SAVE;
 	}
 
 	/// <summary>

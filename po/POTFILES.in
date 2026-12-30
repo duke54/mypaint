@@ -183,6 +183,7 @@ Pinta.Core/ImageFormats/Encoding/ImageQuantizer.cs
 Pinta.Core/ImageFormats/Encoding/IndexedImageBitDepth.cs
 Pinta.Core/ImageFormats/Encoding/PixelConversion.cs
 Pinta.Core/ImageFormats/Encoding/PngEncoder.cs
+Pinta.Core/ImageFormats/Encoding/Thumbnail.cs
 Pinta.Core/ImageFormats/FormatDescriptor.cs
 Pinta.Core/ImageFormats/GdkPixbufFormat.cs
 Pinta.Core/ImageFormats/IImageExporter.cs
@@ -190,6 +191,11 @@ Pinta.Core/ImageFormats/IImageImporter.cs
 Pinta.Core/ImageFormats/JpegExporter.cs
 Pinta.Core/ImageFormats/NetpbmPortablePixmap.cs
 Pinta.Core/ImageFormats/OraFormat.cs
+Pinta.Core/ImageFormats/PaintDotNet/NrbfWriter.cs
+Pinta.Core/ImageFormats/PaintDotNet/PdnFormat.cs
+Pinta.Core/ImageFormats/PaintDotNet/PdnImage.cs
+Pinta.Core/ImageFormats/PaintDotNet/PdnReader.cs
+Pinta.Core/ImageFormats/PaintDotNet/PdnWriter.cs
 Pinta.Core/ImageFormats/PngExporter.cs
 Pinta.Core/ImageFormats/SaveOption.cs
 Pinta.Core/ImageFormats/TgaExporter.cs

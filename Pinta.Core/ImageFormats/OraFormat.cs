@@ -37,8 +37,6 @@ namespace Pinta.Core;
 
 public sealed class OraFormat : IImageImporter, IImageExporter
 {
-	private const int THUMB_MAX_SIZE = 256;
-
 	public Document Import (Gio.File file)
 	{
 		using GioStream stream = new (file.Read (cancellable: null));
@@ -139,16 +137,6 @@ public sealed class OraFormat : IImageImporter, IImageExporter
 		return string.IsNullOrEmpty (ret) ? defValue : ret;
 	}
 
-	private static Size GetThumbDimensions (int width, int height)
-	{
-		if (width <= THUMB_MAX_SIZE && height <= THUMB_MAX_SIZE)
-			return new (width, height);
-		else if (width > height)
-			return new (THUMB_MAX_SIZE, (int) ((double) height / width * THUMB_MAX_SIZE));
-		else
-			return new ((int) ((double) width / height * THUMB_MAX_SIZE), THUMB_MAX_SIZE);
-	}
-
 	private static byte[] GetLayerXmlData (IReadOnlyList<UserLayer> layers)
 	{
 		using MemoryStream ms = new ();
@@ -235,9 +223,7 @@ public sealed class OraFormat : IImageImporter, IImageExporter
 
 	private static void AddThumbnail (ZipArchive archive, Pixbuf flattened)
 	{
-		Size newSize = GetThumbDimensions (flattened.Width, flattened.Height);
-		using Pixbuf thumb = flattened.ScaleSimple (newSize.Width, newSize.Height, InterpType.Bilinear)!; // Creates new Pixbuf
-		byte[] thumbnailBytes = thumb.SaveToBuffer ("png");
+		byte[] thumbnailBytes = Thumbnail.Create (flattened);
 		ZipArchiveEntry thumbnailEntry = archive.CreateEntry ("Thumbnails/thumbnail.png");
 		using Stream thumbnailStream = thumbnailEntry.Open ();
 		thumbnailStream.Write (thumbnailBytes, 0, thumbnailBytes.Length);

@@ -16,7 +16,7 @@ internal sealed class LayerBlendingTest
 	private static readonly ColorBgra gray = ColorBgra.FromBgra (100, 100, 100, 255);
 
 	// The expected values follow from the formulas, with b for the bottom and t for the top color:
-	// Additive: b + t; Negation: 255 - |255 - b - t|; Reflect: b² / (255 - t); Glow: t² / (255 - b)
+	// Additive: b + t; Negation: 255 - |255 - b - t|; Reflect: b² / (255 - t); Glow: t² / (255 - b); Xor: b ^ t
 	[TestCase (BlendMode.Additive, 100, 60, 160)]
 	[TestCase (BlendMode.Additive, 200, 100, 255)]
 	[TestCase (BlendMode.Negation, 100, 60, 160)]
@@ -25,6 +25,8 @@ internal sealed class LayerBlendingTest
 	[TestCase (BlendMode.Reflect, 100, 255, 255)]
 	[TestCase (BlendMode.Glow, 155, 100, 100)]
 	[TestCase (BlendMode.Glow, 255, 100, 255)]
+	[TestCase (BlendMode.Xor, 0b1100_1010, 0b1010_0110, 0b0110_1100)]
+	[TestCase (BlendMode.Xor, 100, 255, 155)]
 	public void OpaqueColors (BlendMode mode, byte bottom, byte top, byte expected)
 	{
 		using ImageSurface surface = CreateSurface (new (3, 2), ColorBgra.FromBgra (bottom, bottom, bottom, 255));
@@ -45,6 +47,7 @@ internal sealed class LayerBlendingTest
 	[TestCase (BlendMode.Glow)]
 	[TestCase (BlendMode.Negation)]
 	[TestCase (BlendMode.Reflect)]
+	[TestCase (BlendMode.Xor)]
 	public void TransparentBottomShowsTop (BlendMode mode)
 	{
 		ColorBgra top = ColorBgra.FromBgra (20, 40, 60, 128);

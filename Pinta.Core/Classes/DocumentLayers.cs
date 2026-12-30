@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using Cairo;
 
 namespace Pinta.Core;
@@ -91,18 +92,18 @@ public sealed class DocumentLayers
 			? CreateLayer ()
 			: CreateLayer (name);
 
-		user_layers.Insert (CurrentUserLayerIndex + 1, layer);
+		int index = CurrentUserLayerIndex + 1;
+		user_layers.Insert (index, layer);
 
 		if (user_layers.Count == 1)
 			CurrentUserLayerIndex = 0;
 
 		layer.PropertyChanged += RaiseLayerPropertyChangedEvent;
 
-		LayerAdded?.Invoke (this, new IndexEventArgs (user_layers.Count - 1));
+		LayerAdded?.Invoke (this, new IndexEventArgs (index));
 
 		return layer;
 	}
-
 
 	/// <summary>
 	/// Disposes all user created and internal layers.
@@ -129,8 +130,7 @@ public sealed class DocumentLayers
 		int? width = null,
 		int? height = null)
 	{
-		// Translators: {0} is a unique id for new layers, e.g. "Layer 2".
-		name ??= Translations.GetString ("Layer {0}", layer_name_int++);
+		name ??= CreateLayerName ();
 		width ??= document.ImageSize.Width;
 		height ??= document.ImageSize.Height;
 
@@ -138,6 +138,21 @@ public sealed class DocumentLayers
 		UserLayer layer = new (surface) { Name = name };
 
 		return layer;
+	}
+
+	/// <summary>
+	/// Creates a name that isn't used by a layer from a file.
+	/// </summary>
+	private string CreateLayerName ()
+	{
+		while (true) {
+
+			// Translators: {0} is a unique id for new layers, e.g. "Layer 2".
+			string name = Translations.GetString ("Layer {0}", layer_name_int++);
+
+			if (user_layers.All (layer => layer.Name != name))
+				return name;
+		}
 	}
 
 	/// <summary>
@@ -153,7 +168,7 @@ public sealed class DocumentLayers
 	[MemberNotNull (nameof (selection_layer))]
 	public void CreateSelectionLayer (int width, int height)
 	{
-		selection_layer = CreateLayer (null, width, height);
+		selection_layer = CreateLayer ("Selection Layer", width, height);
 		selection_layer.Sampling = SelectionSampling;
 		selection_layer.Clip = g => document.Selection.Clip (g);
 	}
