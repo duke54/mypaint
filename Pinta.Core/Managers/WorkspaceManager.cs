@@ -91,9 +91,10 @@ public static class WorkspaceServiceExtensions
 	public static void ResizeImage (
 		this IWorkspaceService workspace,
 		Size newSize,
-		ResamplingMode resamplingMode)
+		ResamplingMode resamplingMode,
+		bool gammaCorrection)
 	{
-		workspace.ActiveDocument.ResizeImage (newSize, resamplingMode);
+		workspace.ActiveDocument.ResizeImage (newSize, resamplingMode, gammaCorrection);
 	}
 
 	public static void ResizeCanvas (

@@ -111,13 +111,13 @@ public sealed class UserLayer : Layer
 				rel.Layer.ResizeCanvas (newSize, anchor);
 	}
 
-	public override void Resize (Size newSize, ResamplingMode resamplingMode)
+	public override void Resize (Size newSize, ResamplingMode resamplingMode, bool gammaCorrection)
 	{
-		base.Resize (newSize, resamplingMode);
+		base.Resize (newSize, resamplingMode, gammaCorrection);
 
 		foreach (ReEditableLayer rel in ReEditableLayers)
 			if (rel.IsLayerSetup)
-				rel.Layer.Resize (newSize, resamplingMode);
+				rel.Layer.Resize (newSize, resamplingMode, gammaCorrection);
 	}
 
 	/// <summary>

@@ -36,6 +36,7 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 	private readonly Gtk.SpinButton height_spinner;
 	private readonly Gtk.CheckButton aspect_checkbox;
 	private readonly Gtk.ComboBoxText resampling_combobox;
+	private readonly Gtk.CheckButton gamma_checkbox;
 	private readonly IWorkspaceService workspace;
 	private bool value_changing;
 
@@ -97,6 +98,13 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 
 		Gtk.ComboBoxText resamplingCombobox = CreateResamplingCombobox ();
 
+		Gtk.CheckButton gammaCheckbox = Gtk.CheckButton.NewWithLabel (Translations.GetString ("Use gamma correction"));
+		gammaCheckbox.Active = true;
+
+		// Pixels are not averaged by this mode.
+		void UpdateGammaCheckbox () => gammaCheckbox.Sensitive = GetResamplingMode (resamplingCombobox) != ResamplingMode.NearestNeighbor;
+		resamplingCombobox.OnChanged += (_, _) => UpdateGammaCheckbox ();
+
 		Gtk.Box hboxPercent = GtkExtensions.Box (
 			spacedHorizontal,
 			[
@@ -125,6 +133,7 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 		grid.Attach (aspectCheckbox, 0, 2, 3, 1);
 		grid.Attach (Gtk.Label.New (Translations.GetString ("Resampling:")), 0, 3, 1, 1);
 		grid.Attach (resamplingCombobox, 1, 3, 2, 1);
+		grid.Attach (gammaCheckbox, 1, 4, 2, 1);
 
 		Gtk.Box mainVbox = GtkExtensions.Box (
 			spacedVertical,
@@ -165,6 +174,7 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 		height_spinner = heightSpinner;
 		aspect_checkbox = aspectCheckbox;
 		resampling_combobox = resamplingCombobox;
+		gamma_checkbox = gammaCheckbox;
 
 		this.workspace = workspace;
 	}
@@ -176,21 +186,23 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 			Halign = Gtk.Align.Fill,
 		};
 
-		foreach (ResamplingMode mode in Enum.GetValues (typeof (ResamplingMode)))
+		foreach (ResamplingMode mode in ResamplingModeExtensions.ResizeModes)
 			result.AppendText (mode.GetLabel ());
 
-		result.Active = 0;
+		result.Active = ResamplingModeExtensions.ResizeModes.IndexOf (ResamplingMode.Bicubic);
 
 		return result;
 	}
+
+	private static ResamplingMode GetResamplingMode (Gtk.ComboBoxText combobox)
+		=> ResamplingModeExtensions.ResizeModes[combobox.Active];
 
 	public ResizeImageOptions GetResizeImageOptions ()
 	{
 		Size newSize = new (
 			Width: width_spinner.GetValueAsInt (),
 			Height: height_spinner.GetValueAsInt ());
-		ResamplingMode resamplingMode = (ResamplingMode) resampling_combobox.Active;
-		return new (newSize, resamplingMode);
+		return new (newSize, GetResamplingMode (resampling_combobox), gamma_checkbox.Active);
 	}
 
 	private void heightSpinner_ValueChanged (object? sender, EventArgs e)

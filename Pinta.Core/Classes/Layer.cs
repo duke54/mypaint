@@ -208,21 +208,9 @@ public class Layer : ObservableObject
 			(int) (w * sin + h * cos));
 	}
 
-	public virtual void Resize (Size newSize, ResamplingMode resamplingMode)
+	public virtual void Resize (Size newSize, ResamplingMode resamplingMode, bool gammaCorrection)
 	{
-		ImageSurface dest = CairoExtensions.CreateImageSurface (
-			Format.Argb32,
-			newSize.Width,
-			newSize.Height);
-
-		using Context g = new (dest);
-
-		g.Scale (newSize.Width / (double) Surface.Width, newSize.Height / (double) Surface.Height);
-		g.SetSourceSurface (Surface, resamplingMode);
-
-		g.Paint ();
-
-		Surface = dest;
+		Surface = ImageResampler.Resize (Surface, newSize, resamplingMode, gammaCorrection);
 	}
 
 	public virtual void ResizeCanvas (Size newSize, Anchor anchor)

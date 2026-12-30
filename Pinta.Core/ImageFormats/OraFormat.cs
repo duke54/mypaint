@@ -260,6 +260,10 @@ public sealed class OraFormat : IImageImporter, IImageExporter
 			BlendMode.Luminosity => "svg:luminosity",
 			BlendMode.Hue => "svg:hue",
 			BlendMode.Saturation => "svg:saturation",
+			BlendMode.Additive => "svg:plus",
+			BlendMode.Glow => "pdn:glow",
+			BlendMode.Negation => "pdn:negation",
+			BlendMode.Reflect => "pdn:reflect",
 			_ => "svg:src-over",
 		};
 
@@ -298,6 +302,14 @@ public sealed class OraFormat : IImageImporter, IImageExporter
 				return BlendMode.Hue;
 			case "svg:saturation":
 				return BlendMode.Saturation;
+			case "svg:plus":
+				return BlendMode.Additive;
+			case "pdn:glow":
+				return BlendMode.Glow;
+			case "pdn:negation":
+				return BlendMode.Negation;
+			case "pdn:reflect":
+				return BlendMode.Reflect;
 			default:
 				Console.WriteLine ("Unrecognized composite-op: {0}, using Normal.", mode);
 				return BlendMode.Normal;

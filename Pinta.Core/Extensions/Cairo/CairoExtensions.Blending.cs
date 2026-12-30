@@ -31,6 +31,7 @@
 /////////////////////////////////////////////////////////////////////////////////
 
 using System;
+using System.Threading.Tasks;
 using Cairo;
 
 namespace Pinta.Core;
@@ -45,9 +46,8 @@ partial class CairoExtensions
 	{
 		g.Save ();
 
-		g.SetBlendMode (mode);
 		g.SetSourceSurface (src, 0, 0);
-		g.PaintWithAlpha (opacity);
+		g.PaintWithBlendMode (mode, opacity);
 
 		g.Restore ();
 	}
@@ -63,9 +63,8 @@ partial class CairoExtensions
 
 		g.Rectangle (roi);
 		g.Clip ();
-		g.SetBlendMode (mode);
 		g.SetSourceSurface (src, 0, 0);
-		g.PaintWithAlpha (opacity);
+		g.PaintWithBlendMode (mode, opacity);
 
 		g.Restore ();
 	}
@@ -79,18 +78,100 @@ partial class CairoExtensions
 		g.Save ();
 
 		g.Translate (offset.X, offset.Y);
-		g.SetBlendMode (mode);
 		g.SetSourceSurface (src, 0, 0);
-		g.PaintWithAlpha (opacity);
+		g.PaintWithBlendMode (mode, opacity);
 
 		g.Restore ();
 	}
 
-	public static void SetBlendMode (
+	/// <summary>
+	/// Paints the current source with a blend mode.
+	/// The transformation of the context must not have changed since its source was set.
+	/// </summary>
+	public static void PaintWithBlendMode (
 		this Context g,
-		BlendMode mode)
+		BlendMode mode,
+		double opacity = 1.0)
 	{
+		if (CreateBlendOp (mode) is UserBlendOp blendOp) {
+			PaintWithBlendOp (g, blendOp, opacity);
+			return;
+		}
+
+		g.Save ();
 		g.Operator = GetBlendModeOperator (mode);
+		g.PaintWithAlpha (opacity);
+		g.Restore ();
+	}
+
+	/// <summary>
+	/// Returns the pixel operation for the blend modes that Cairo does not offer as an operator.
+	/// </summary>
+	private static UserBlendOp? CreateBlendOp (BlendMode mode)
+		=> mode switch {
+			BlendMode.Additive => new UserBlendOps.AdditiveBlendOp (),
+			BlendMode.Glow => new UserBlendOps.GlowBlendOp (),
+			BlendMode.Negation => new UserBlendOps.NegationBlendOp (),
+			BlendMode.Reflect => new UserBlendOps.ReflectBlendOp (),
+			_ => null,
+		};
+
+	private static void PaintWithBlendOp (Context g, UserBlendOp blendOp, double opacity)
+	{
+		g.Save ();
+
+		Matrix transform = CreateIdentityMatrix ();
+		g.GetMatrix (transform);
+
+		// The rest of this method works with the pixels of the target.
+		using Pattern source = g.GetSource ();
+		g.IdentityMatrix ();
+		g.ClipExtents (out double left, out double top, out double right, out double bottom);
+
+		int x = (int) Math.Floor (left);
+		int y = (int) Math.Floor (top);
+		int width = (int) Math.Ceiling (right) - x;
+		int height = (int) Math.Ceiling (bottom) - y;
+
+		if (width <= 0 || height <= 0) {
+			g.Restore ();
+			return;
+		}
+
+		using ImageSurface topPixels = CreateImageSurface (Format.Argb32, width, height);
+		using (Context topContext = new (topPixels)) {
+			topContext.Translate (-x, -y);
+			topContext.Transform (transform);
+			topContext.SetSource (source);
+			topContext.PaintWithAlpha (opacity);
+		}
+
+		using ImageSurface result = CreateImageSurface (Format.Argb32, width, height);
+		using (Context resultContext = new (result)) {
+			using Surface target = g.GetTarget ();
+			resultContext.SetSourceSurface (target, -x, -y);
+			resultContext.Operator = Operator.Source;
+			resultContext.Paint ();
+		}
+
+		topPixels.Flush ();
+		result.Flush ();
+
+		Parallel.For (0, height, row => {
+			ReadOnlySpan<ColorBgra> topRow = topPixels.GetReadOnlyPixelData ().Slice (row * width, width);
+			Span<ColorBgra> resultRow = result.GetPixelData ().Slice (row * width, width);
+			for (int i = 0; i < width; i++) {
+				if (topRow[i].A != 0)
+					resultRow[i] = blendOp.Apply (resultRow[i], topRow[i]);
+			}
+		});
+
+		result.MarkDirty ();
+
+		g.SetSourceSurface (result, x, y);
+		g.Operator = Operator.Source;
+		g.Paint ();
+		g.Restore ();
 	}
 
 	private static Operator GetBlendModeOperator (BlendMode mode)

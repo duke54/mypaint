@@ -133,7 +133,7 @@ public sealed class PencilTool : BaseTool
 		g.SetSourceColor (tool_color);
 
 		if (UseAlphaBlending)
-			g.SetBlendMode (BlendMode.Normal);
+			g.Operator = Operator.Over;
 		else
 			g.Operator = Operator.Source;
 
