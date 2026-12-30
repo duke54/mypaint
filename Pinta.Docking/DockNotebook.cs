@@ -54,6 +54,8 @@ public sealed class DockNotebook : Gtk.Box
 		};
 		tabView.OnClosePage += TabView_OnClosePage;
 
+		tabView.OnSetupMenu += TabView_OnSetupMenu;
+
 		Adw.TabBar tabBar = new ();
 		tabBar.SetView (tabView);
 		tabBar.Autohide = true;
@@ -83,6 +85,13 @@ public sealed class DockNotebook : Gtk.Box
 		Adw.TabPage? page = tab_view.SelectedPage;
 		IDockNotebookItem? item = FindItemForPage (page);
 		ActiveTabChanged?.Invoke (this, new TabEventArgs (item));
+	}
+
+	private void TabView_OnSetupMenu (Adw.TabView _, Adw.TabView.SetupMenuSignalArgs args)
+	{
+		// The commands in the menu work with the active tab. There is no page when the menu is closed.
+		if (args.Page is Adw.TabPage page)
+			tab_view.SelectedPage = page;
 	}
 
 	private bool TabView_OnClosePage (Adw.TabView _, Adw.TabView.ClosePageSignalArgs args)
@@ -135,6 +144,14 @@ public sealed class DockNotebook : Gtk.Box
 	}
 
 	/// <summary>
+	/// The menu that is shown for a click with the right mouse button on a tab. The tab becomes active.
+	/// </summary>
+	public Gio.MenuModel? TabMenu {
+		get => tab_view.MenuModel;
+		set => tab_view.MenuModel = value;
+	}
+
+	/// <summary>
 	/// Returns the active notebook item.
 	/// </summary>
 	public IDockNotebookItem? ActiveItem {
@@ -149,6 +166,24 @@ public sealed class DockNotebook : Gtk.Box
 		null => -1,
 		var page => tab_view.GetPagePosition (page)
 	};
+
+	/// <summary>
+	/// Activates the tab on the right side of the active tab, or the first one if there are no more tabs.
+	/// </summary>
+	public void ActivateNextTab ()
+	{
+		if (tab_view.NPages > 1 && !tab_view.SelectNextPage ())
+			tab_view.SelectedPage = tab_view.GetNthPage (0);
+	}
+
+	/// <summary>
+	/// Activates the tab on the left side of the active tab, or the last one if there are no more tabs.
+	/// </summary>
+	public void ActivatePreviousTab ()
+	{
+		if (tab_view.NPages > 1 && !tab_view.SelectPreviousPage ())
+			tab_view.SelectedPage = tab_view.GetNthPage (tab_view.NPages - 1);
+	}
 
 	public void InsertTab (IDockNotebookItem item, int position)
 	{

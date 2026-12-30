@@ -456,6 +456,7 @@ Pinta/Actions/File/CloseDocumentAction.cs
 Pinta/Actions/File/DBus/RequestsPortal.cs
 Pinta/Actions/File/DBus/ScreenshotPortal.cs
 Pinta/Actions/File/ExitAction.cs
+Pinta/Actions/File/FileLocationAction.cs
 Pinta/Actions/File/NewDocumentAction.cs
 Pinta/Actions/File/NewScreenshotAction.cs
 Pinta/Actions/File/OpenDocumentAction.cs
@@ -480,6 +481,7 @@ Pinta/Actions/View/ToolBoxToggledAction.cs
 Pinta/Actions/View/ToolWindowsToggledAction.cs
 Pinta/Actions/Window/CloseAllDocumentsAction.cs
 Pinta/Actions/Window/SaveAllDocumentsAction.cs
+Pinta/Actions/Window/SwitchImageAction.cs
 Pinta/AddinSetupService.cs
 Pinta/AppearanceController.cs
 Pinta/Dialogs/CanvasGridSettingsDialog.cs

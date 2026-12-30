@@ -60,6 +60,7 @@ public sealed class ActionHandlers
 			new SaveDocumentImplmentationAction (actions.File, actions.Image, chrome, imageFormats, recentFiles, tools, settings, preferences),
 			//new PrintDocumentAction ();
 			new OpenRecentAction (actions.File, chrome, workspace, recentFiles),
+			new FileLocationAction (actions.File, chrome, workspace),
 			new CloseDocumentAction (actions, chrome, workspace, tools),
 			new ExitProgramAction (actions, chrome, workspace),
 
@@ -95,6 +96,7 @@ public sealed class ActionHandlers
 			// Window
 			new CloseAllDocumentsAction (actions, workspace),
 			new SaveAllDocumentsAction (actions.Window, workspace),
+			new SwitchImageAction (actions.Window, chrome, workspace),
 
 			// Help
 			new AboutDialogAction (actions.App, chrome, applicationVersion),

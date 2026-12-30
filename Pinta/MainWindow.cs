@@ -138,6 +138,7 @@ internal sealed class MainWindow
 		DockNotebook notebook = canvas_pad.Notebook;
 		notebook.TabClosed += DockNotebook_TabClosed;
 		notebook.ActiveTabChanged += DockNotebook_ActiveTabChanged;
+		notebook.TabMenu = PintaCore.Actions.File.CreateTabMenu ();
 	}
 
 	private void Workspace_DocumentClosed (object? sender, DocumentEventArgs e)

@@ -35,6 +35,8 @@ public sealed class WindowActions
 
 	public Command SaveAll { get; }
 	public Command CloseAll { get; }
+	public Command NextImage { get; }
+	public Command PreviousImage { get; }
 
 	private readonly WorkspaceManager workspace;
 	public WindowActions (WorkspaceManager workspace)
@@ -52,6 +54,20 @@ public sealed class WindowActions
 			null,
 			Resources.StandardIcons.WindowClose,
 			shortcuts: ["<Primary><Shift>W"]);
+
+		NextImage = new Command (
+			"nextimage",
+			Translations.GetString ("Next Image"),
+			null,
+			null,
+			shortcuts: ["<Ctrl>Tab", "<Ctrl>Page_Down"]);
+
+		PreviousImage = new Command (
+			"previousimage",
+			Translations.GetString ("Previous Image"),
+			null,
+			null,
+			shortcuts: ["<Ctrl><Shift>Tab", "<Ctrl>Page_Up"]);
 
 		// TODO: Make `Command`
 		active_doc_action = Gio.SimpleAction.NewStateful (
@@ -84,12 +100,19 @@ public sealed class WindowActions
 		menu.AppendItem (SaveAll.CreateMenuItem ());
 		menu.AppendItem (CloseAll.CreateMenuItem ());
 
+		Gio.Menu switch_section = Gio.Menu.New ();
+		switch_section.AppendItem (NextImage.CreateMenuItem ());
+		switch_section.AppendItem (PreviousImage.CreateMenuItem ());
+		menu.AppendSection (null, switch_section);
+
 		doc_section = Gio.Menu.New ();
 		menu.AppendSection (null, doc_section);
 
 		app.AddCommands ([
 			SaveAll,
-			CloseAll]);
+			CloseAll,
+			NextImage,
+			PreviousImage]);
 
 		app.AddAction (active_doc_action);
 

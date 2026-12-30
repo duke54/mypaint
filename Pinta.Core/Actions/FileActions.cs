@@ -39,6 +39,8 @@ public sealed class FileActions
 	public Command Close { get; }
 	public Command Save { get; }
 	public Command SaveAs { get; }
+	public Command CopyPath { get; }
+	public Command OpenContainingFolder { get; }
 	public Command Print { get; }
 
 	/// <summary>
@@ -114,6 +116,18 @@ public sealed class FileActions
 			Resources.StandardIcons.DocumentSaveAs,
 			shortcuts: ["<Primary><Shift>S"]);
 
+		CopyPath = new Command (
+			"copypath",
+			Translations.GetString ("Copy Path"),
+			null,
+			null);
+
+		OpenContainingFolder = new Command (
+			"opencontainingfolder",
+			Translations.GetString ("Open Containing Folder"),
+			null,
+			null);
+
 		Print = new Command (
 			"print",
 			Translations.GetString ("Print"),
@@ -132,6 +146,10 @@ public sealed class FileActions
 		save_section.AppendItem (Save.CreateMenuItem ());
 		save_section.AppendItem (SaveAs.CreateMenuItem ());
 
+		Gio.Menu path_section = Gio.Menu.New ();
+		path_section.AppendItem (CopyPath.CreateMenuItem ());
+		path_section.AppendItem (OpenContainingFolder.CreateMenuItem ());
+
 		Gio.Menu close_section = Gio.Menu.New ();
 		close_section.AppendItem (Close.CreateMenuItem ());
 		if (!isMac) close_section.AppendItem (app.Exit.CreateMenuItem ()); // This is part of the application menu on macOS
@@ -141,6 +159,7 @@ public sealed class FileActions
 		menu.AppendItem (Open.CreateMenuItem ());
 		menu.AppendSubmenu (Translations.GetString ("Open Recent"), OpenRecentMenu);
 		menu.AppendSection (null, save_section);
+		menu.AppendSection (null, path_section);
 		menu.AppendSection (null, close_section);
 #if false
 		// Printing is disabled for now until it is fully functional.
@@ -156,6 +175,9 @@ public sealed class FileActions
 			Save,
 			SaveAs,
 
+			CopyPath,
+			OpenContainingFolder,
+
 			Close]);
 
 		application.AddAction (OpenRecent);
@@ -165,6 +187,29 @@ public sealed class FileActions
 	}
 
 	public void RegisterHandlers () { }
+
+	/// <summary>
+	/// Creates the menu for the tab of an image. The commands use the active image.
+	/// </summary>
+	public Gio.Menu CreateTabMenu ()
+	{
+		Gio.Menu save_section = Gio.Menu.New ();
+		save_section.AppendItem (Save.CreateMenuItem ());
+		save_section.AppendItem (SaveAs.CreateMenuItem ());
+
+		Gio.Menu path_section = Gio.Menu.New ();
+		path_section.AppendItem (CopyPath.CreateMenuItem ());
+		path_section.AppendItem (OpenContainingFolder.CreateMenuItem ());
+
+		Gio.Menu close_section = Gio.Menu.New ();
+		close_section.AppendItem (Close.CreateMenuItem ());
+
+		Gio.Menu menu = Gio.Menu.New ();
+		menu.AppendSection (null, save_section);
+		menu.AppendSection (null, path_section);
+		menu.AppendSection (null, close_section);
+		return menu;
+	}
 
 	/// <returns>
 	/// <see langword="true"/> if the save succeeded,
