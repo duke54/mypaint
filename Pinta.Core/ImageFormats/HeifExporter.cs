@@ -112,6 +112,9 @@ public sealed class HeifExporter : ConfigurableExporter
 			yield return new ("alpha-quality", options[QUALITY].ToString ());
 		} else {
 			yield return new ("preset", hevc_presets[options[SPEED]]);
+
+			// Some builds of the library only use one thread by default.
+			yield return new ("x265:pools", System.Environment.ProcessorCount.ToString ());
 		}
 	}
 }

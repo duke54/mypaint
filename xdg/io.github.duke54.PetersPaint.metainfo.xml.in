@@ -22,6 +22,18 @@
     <binary>peters-paint</binary>
   </provides>
   <releases>
+    <release version="0.2.0" date="2026-12-30">
+      <description>
+        <p>New effects, fill patterns, smooth brush strokes, resolution and more file formats.</p>
+        <ul>
+          <li>Twelve effects, among them Crystalize, Stained Glass, Halftone and Straighten</li>
+          <li>Fill patterns for the paintbrush, paint bucket, shapes and text</li>
+          <li>Smooth brush strokes and support for the pressure of pens</li>
+          <li>Resolution and print size of images</li>
+          <li>Saving options for WebP, AVIF, HEIC, JPEG XL and GIF, and support for DDS files</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-30">
       <description>
         <p>First version, based on Pinta 3.1.2.</p>
