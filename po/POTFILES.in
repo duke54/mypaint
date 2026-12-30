@@ -74,6 +74,7 @@ Pinta.Core/Classes/HsvColor.cs
 Pinta.Core/Classes/IColor.cs
 Pinta.Core/Classes/IExtension.cs
 Pinta.Core/Classes/IToolHandle.cs
+Pinta.Core/Classes/ImageResolution.cs
 Pinta.Core/Classes/Layer.cs
 Pinta.Core/Classes/LayerProperties.cs
 Pinta.Core/Classes/Matrix3x2D.cs
@@ -175,6 +176,7 @@ Pinta.Core/HistoryItems/MoveLayerHistoryItem.cs
 Pinta.Core/HistoryItems/MovePixelsHistoryItem.cs
 Pinta.Core/HistoryItems/PasteHistoryItem.cs
 Pinta.Core/HistoryItems/ResizeHistoryItem.cs
+Pinta.Core/HistoryItems/ResolutionHistoryItem.cs
 Pinta.Core/HistoryItems/SelectionHistoryItem.cs
 Pinta.Core/HistoryItems/SimpleHistoryItem.cs
 Pinta.Core/HistoryItems/SwapLayersHistoryItem.cs
@@ -182,6 +184,7 @@ Pinta.Core/HistoryItems/TextHistoryItem.cs
 Pinta.Core/HistoryItems/UpdateLayerPropertiesHistoryItem.cs
 Pinta.Core/ImageFormats/BmpExporter.cs
 Pinta.Core/ImageFormats/ConfigurableExporter.cs
+Pinta.Core/ImageFormats/Encoding/ImageFileResolution.cs
 Pinta.Core/ImageFormats/Encoding/ImageQuantizer.cs
 Pinta.Core/ImageFormats/Encoding/IndexedImageBitDepth.cs
 Pinta.Core/ImageFormats/Encoding/PixelConversion.cs
@@ -198,6 +201,7 @@ Pinta.Core/ImageFormats/PaintDotNet/NrbfWriter.cs
 Pinta.Core/ImageFormats/PaintDotNet/PdnFormat.cs
 Pinta.Core/ImageFormats/PaintDotNet/PdnImage.cs
 Pinta.Core/ImageFormats/PaintDotNet/PdnReader.cs
+Pinta.Core/ImageFormats/PaintDotNet/PdnResolution.cs
 Pinta.Core/ImageFormats/PaintDotNet/PdnWriter.cs
 Pinta.Core/ImageFormats/PngExporter.cs
 Pinta.Core/ImageFormats/SaveOption.cs
@@ -495,6 +499,7 @@ Pinta/Dialogs/ErrorDialog.cs
 Pinta/Dialogs/LayerPropertiesDialog.cs
 Pinta/Dialogs/NewImageDialog.cs
 Pinta/Dialogs/OffsetSelectionDialog.cs
+Pinta/Dialogs/PrintSizeControls.cs
 Pinta/Dialogs/ProgressDialog.cs
 Pinta/Dialogs/ResizeCanvasDialog.cs
 Pinta/Dialogs/ResizeImageDialog.cs

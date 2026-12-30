@@ -60,7 +60,7 @@ internal sealed class ResizeImageAction : IActionHandler
 		ResizeImageOptions? response = await PromptResize ();
 		if (!response.HasValue) return;
 		ResizeImageOptions resizing = response.Value;
-		workspace.ResizeImage (resizing.NewSize, resizing.ResamplingMode, resizing.GammaCorrection);
+		workspace.ResizeImage (resizing.NewSize, resizing.ResamplingMode, resizing.GammaCorrection, resizing.Resolution);
 	}
 
 	private async Task<ResizeImageOptions?> PromptResize ()

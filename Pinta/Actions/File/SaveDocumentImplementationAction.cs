@@ -305,7 +305,7 @@ internal sealed class SaveDocumentImplmentationAction : IActionHandler
 		if (await dialog.ChooseOptions () is not EncodedImage encodedImage)
 			return false;
 
-		ConfigurableExporter.WriteFile (file, encodedImage.Data);
+		ConfigurableExporter.WriteFile (file, encodedImage.Data, document.Resolution);
 
 		document.SaveOptions = dialog.Options;
 		exporter.StoreOptions (settings, dialog.Options);

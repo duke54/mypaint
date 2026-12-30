@@ -62,7 +62,9 @@ public sealed class OraFormat : IImageImporter, IImageExporter
 			PintaCore.Workspace,
 			imageSize,
 			file,
-			"ora");
+			"ora") {
+			Resolution = GetResolution (imageElement) ?? ImageResolution.Default,
+		};
 
 		XmlElement stackElement = (XmlElement) stackXml.GetElementsByTagName ("stack")[0]!;
 		XmlNodeList layerElements = stackElement.GetElementsByTagName ("layer");
@@ -137,7 +139,13 @@ public sealed class OraFormat : IImageImporter, IImageExporter
 		return string.IsNullOrEmpty (ret) ? defValue : ret;
 	}
 
-	private static byte[] GetLayerXmlData (IReadOnlyList<UserLayer> layers)
+	private static ImageResolution? GetResolution (XmlElement imageElement)
+		=> double.TryParse (imageElement.GetAttribute ("xres"), NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+			&& new ImageResolution (value, LengthUnit.Inch) is { IsValid: true } result
+			? result
+			: null;
+
+	private static byte[] GetLayerXmlData (IReadOnlyList<UserLayer> layers, ImageResolution resolution)
 	{
 		using MemoryStream ms = new ();
 		using XmlTextWriter writer = new (ms, System.Text.Encoding.UTF8) {
@@ -148,6 +156,11 @@ public sealed class OraFormat : IImageImporter, IImageExporter
 		writer.WriteAttributeString ("w", layers[0].Surface.Width.ToString ());
 		writer.WriteAttributeString ("h", layers[0].Surface.Height.ToString ());
 		writer.WriteAttributeString ("version", "0.0.5"); // Current version of the spec.
+
+		// The specification only allows whole numbers of pixels per inch.
+		string pixelsPerInch = Math.Max (1, Math.Round (resolution.GetPixelsPer (LengthUnit.Inch))).ToString (CultureInfo.InvariantCulture);
+		writer.WriteAttributeString ("xres", pixelsPerInch);
+		writer.WriteAttributeString ("yres", pixelsPerInch);
 
 		writer.WriteStartElement ("stack");
 
@@ -207,7 +220,7 @@ public sealed class OraFormat : IImageImporter, IImageExporter
 
 	private static void AddStackEntry (ZipArchive archive, Document document)
 	{
-		byte[] userLayerBytes = GetLayerXmlData (document.Layers.UserLayers);
+		byte[] userLayerBytes = GetLayerXmlData (document.Layers.UserLayers, document.Resolution);
 		ZipArchiveEntry stackEntry = archive.CreateEntry ("stack.xml");
 		using Stream stackStream = stackEntry.Open ();
 		stackStream.Write (userLayerBytes, 0, userLayerBytes.Length);

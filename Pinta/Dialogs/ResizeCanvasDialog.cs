@@ -35,6 +35,7 @@ public sealed class ResizeCanvasDialog : Gtk.Dialog
 	private readonly Gtk.SpinButton width_spinner;
 	private readonly Gtk.SpinButton height_spinner;
 	private readonly Gtk.CheckButton aspect_checkbox;
+	private readonly PrintSizeControls print_size;
 
 	private readonly Gtk.Button nw_button;
 	private readonly Gtk.Button n_button;
@@ -84,6 +85,10 @@ public sealed class ResizeCanvasDialog : Gtk.Dialog
 		heightSpinner.OnValueChanged += heightSpinner_ValueChanged;
 		heightSpinner.SetActivatesDefaultImmediate (true);
 
+		PrintSizeControls printSize = new (workspace.ActiveDocument.Resolution) { PixelSize = workspace.ImageSize };
+		printSize.PixelWidthChosen += width => widthSpinner.Value = width;
+		printSize.PixelHeightChosen += height => heightSpinner.Value = height;
+
 		Gtk.Grid hwGrid = new () {
 			RowSpacing = SPACING,
 			ColumnSpacing = SPACING,
@@ -91,10 +96,11 @@ public sealed class ResizeCanvasDialog : Gtk.Dialog
 		};
 		hwGrid.Attach (widthLabel, 0, 0, 1, 1);
 		hwGrid.Attach (widthSpinner, 1, 0, 1, 1);
-		hwGrid.Attach (Gtk.Label.New (Translations.GetString ("pixels")), 2, 0, 1, 1);
+		hwGrid.Attach (CreatePixelsLabel (), 2, 0, 1, 1);
 		hwGrid.Attach (heightLabel, 0, 1, 1, 1);
 		hwGrid.Attach (heightSpinner, 1, 1, 1, 1);
-		hwGrid.Attach (Gtk.Label.New (Translations.GetString ("pixels")), 2, 1, 1, 1);
+		hwGrid.Attach (CreatePixelsLabel (), 2, 1, 1, 1);
+		printSize.AttachTo (hwGrid, 2);
 
 		Gtk.CheckButton aspectCheckBox = Gtk.CheckButton.NewWithLabel (Translations.GetString ("Maintain aspect ratio"));
 		aspectCheckBox.Active = true;
@@ -124,6 +130,8 @@ public sealed class ResizeCanvasDialog : Gtk.Dialog
 			aspectCheckBox,
 			Gtk.CheckButton.SensitivePropertyDefinition.UnmanagedName,
 			GObject.BindingFlags.SyncCreate);
+
+		printSize.BindSensitivity (absoluteRadio);
 
 		Gtk.Box hboxPercent = GtkExtensions.Box (
 		spacedHorizontal,
@@ -221,6 +229,7 @@ public sealed class ResizeCanvasDialog : Gtk.Dialog
 		this.workspace = workspace;
 
 		percentage_spinner = percentageSpinner;
+		print_size = printSize;
 		width_spinner = widthSpinner;
 		height_spinner = heightSpinner;
 		aspect_checkbox = aspectCheckBox;
@@ -251,7 +260,14 @@ public sealed class ResizeCanvasDialog : Gtk.Dialog
 		Size newSize = new (
 			Width: width_spinner.GetValueAsInt (),
 			Height: height_spinner.GetValueAsInt ());
-		return new (newSize, anchor, null);
+		return new (newSize, anchor, null, print_size.Resolution);
+	}
+
+	private static Gtk.Label CreatePixelsLabel ()
+	{
+		Gtk.Label result = Gtk.Label.New (Translations.GetString ("pixels"));
+		result.Halign = Gtk.Align.Start;
+		return result;
 	}
 
 	private void heightSpinner_ValueChanged (object? sender, EventArgs e)
@@ -259,12 +275,10 @@ public sealed class ResizeCanvasDialog : Gtk.Dialog
 		if (value_changing)
 			return;
 
-		if (!aspect_checkbox.Active)
-			return;
+		if (aspect_checkbox.Active)
+			SetSize (height_spinner.Value * workspace.ImageSize.Width / workspace.ImageSize.Height, height_spinner.Value);
 
-		value_changing = true;
-		width_spinner.Value = (int) (height_spinner.Value * workspace.ImageSize.Width / workspace.ImageSize.Height);
-		value_changing = false;
+		UpdatePrintSize ();
 	}
 
 	private void widthSpinner_ValueChanged (object? sender, EventArgs e)
@@ -272,19 +286,29 @@ public sealed class ResizeCanvasDialog : Gtk.Dialog
 		if (value_changing)
 			return;
 
-		if (!aspect_checkbox.Active)
-			return;
+		if (aspect_checkbox.Active)
+			SetSize (width_spinner.Value, width_spinner.Value * workspace.ImageSize.Height / workspace.ImageSize.Width);
 
-		value_changing = true;
-		height_spinner.Value = (int) (width_spinner.Value * workspace.ImageSize.Height / workspace.ImageSize.Width);
-		value_changing = false;
+		UpdatePrintSize ();
 	}
 
 	private void percentageSpinner_ValueChanged (object? sender, EventArgs e)
 	{
-		width_spinner.Value = (int) (workspace.ImageSize.Width * (percentage_spinner.GetValueAsInt () / 100f));
-		height_spinner.Value = (int) (workspace.ImageSize.Height * (percentage_spinner.GetValueAsInt () / 100f));
+		double proportion = percentage_spinner.GetValueAsInt () / 100.0;
+		SetSize (workspace.ImageSize.Width * proportion, workspace.ImageSize.Height * proportion);
+		UpdatePrintSize ();
 	}
+
+	private void SetSize (double width, double height)
+	{
+		value_changing = true;
+		width_spinner.Value = Math.Max (1, Math.Round (width));
+		height_spinner.Value = Math.Max (1, Math.Round (height));
+		value_changing = false;
+	}
+
+	private void UpdatePrintSize ()
+		=> print_size.PixelSize = new Size (width_spinner.GetValueAsInt (), height_spinner.GetValueAsInt ());
 
 	private void HandleSEButtonClicked (object? sender, EventArgs e)
 	{

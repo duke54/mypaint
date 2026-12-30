@@ -92,18 +92,20 @@ public static class WorkspaceServiceExtensions
 		this IWorkspaceService workspace,
 		Size newSize,
 		ResamplingMode resamplingMode,
-		bool gammaCorrection)
+		bool gammaCorrection,
+		ImageResolution? resolution = null)
 	{
-		workspace.ActiveDocument.ResizeImage (newSize, resamplingMode, gammaCorrection);
+		workspace.ActiveDocument.ResizeImage (newSize, resamplingMode, gammaCorrection, resolution);
 	}
 
 	public static void ResizeCanvas (
 		this IWorkspaceService workspace,
 		Size newSize,
 		Anchor anchor,
-		CompoundHistoryItem? compoundAction)
+		CompoundHistoryItem? compoundAction,
+		ImageResolution? resolution = null)
 	{
-		workspace.ActiveDocument.ResizeCanvas (newSize, anchor, compoundAction);
+		workspace.ActiveDocument.ResizeCanvas (newSize, anchor, compoundAction, resolution);
 	}
 
 	public static void CloseActiveDocument (this WorkspaceManager workspace)
@@ -121,9 +123,12 @@ public static class WorkspaceServiceExtensions
 	public static Document NewDocument (
 		this WorkspaceManager workspace,
 		Size imageSize,
-		Color backgroundColor)
+		Color backgroundColor,
+		ImageResolution? resolution = null)
 	{
-		Document doc = new (PintaCore.Actions, PintaCore.Tools, PintaCore.Workspace, imageSize);
+		Document doc = new (PintaCore.Actions, PintaCore.Tools, PintaCore.Workspace, imageSize) {
+			Resolution = resolution ?? ImageResolution.Default,
+		};
 		doc.Workspace.ViewSize = imageSize;
 		workspace.ActivateDocument (doc);
 

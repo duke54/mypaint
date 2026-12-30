@@ -262,7 +262,7 @@ internal sealed class PngEncoder
 		return distanceUp <= distanceUpLeft ? up : upLeft;
 	}
 
-	private static void WriteChunk (Stream output, string type, ReadOnlySpan<byte> data)
+	public static void WriteChunk (Stream output, string type, ReadOnlySpan<byte> data)
 	{
 		Span<byte> number = stackalloc byte[4];
 		byte[] typeBytes = System.Text.Encoding.ASCII.GetBytes (type);

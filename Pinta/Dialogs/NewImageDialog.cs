@@ -37,6 +37,7 @@ public sealed class NewImageDialog : Gtk.Dialog
 	private bool suppress_events;
 	private readonly PaletteManager palette;
 	private readonly Size clipboard_size;
+	private readonly PrintSizeControls print_size;
 
 	private readonly PreviewArea preview_box;
 
@@ -62,6 +63,7 @@ public sealed class NewImageDialog : Gtk.Dialog
 		ChromeManager chrome,
 		PaletteManager palette,
 		Size initialSize,
+		ImageResolution initialResolution,
 		BackgroundType initialBackgroundType,
 		bool isClipboardSize)
 	{
@@ -80,16 +82,14 @@ public sealed class NewImageDialog : Gtk.Dialog
 		Gtk.Label widthLabel = CreateWidthLabel ();
 		Gtk.Entry widthEntry = CreateLengthEntry ();
 		Gtk.Label widthUnitsLabel = CreateUnitsLabel ();
-		Gtk.Box widthHbox = GtkExtensions.BoxHorizontal ([
-			widthEntry,
-			widthUnitsLabel]);
 
 		Gtk.Label heightLabel = CreateHeightLabel ();
 		Gtk.Entry heightEntry = CreateLengthEntry ();
 		Gtk.Label heightUnitsLabel = CreateUnitsLabel ();
-		Gtk.Box heightHbox = GtkExtensions.BoxHorizontal ([
-			heightEntry,
-			heightUnitsLabel]);
+
+		PrintSizeControls printSize = new (initialResolution) { PixelSize = initialSize };
+		printSize.PixelWidthChosen += width => widthEntry.Buffer!.Text = width.ToString ();
+		printSize.PixelHeightChosen += height => heightEntry.Buffer!.Text = height.ToString ();
 
 		// Orientation Radio options
 		Gtk.Label orientationLabel = CreateOrientationLabel ();
@@ -166,11 +166,14 @@ public sealed class NewImageDialog : Gtk.Dialog
 			MarginBottom = 3,
 		};
 		layoutGrid.Attach (sizeLabel, 0, 0, 1, 1);
-		layoutGrid.Attach (presetDropdown, 1, 0, 1, 1);
+		layoutGrid.Attach (presetDropdown, 1, 0, 2, 1);
 		layoutGrid.Attach (widthLabel, 0, 1, 1, 1);
-		layoutGrid.Attach (widthHbox, 1, 1, 1, 1);
+		layoutGrid.Attach (widthEntry, 1, 1, 1, 1);
+		layoutGrid.Attach (widthUnitsLabel, 2, 1, 1, 1);
 		layoutGrid.Attach (heightLabel, 0, 2, 1, 1);
-		layoutGrid.Attach (heightHbox, 1, 2, 1, 1);
+		layoutGrid.Attach (heightEntry, 1, 2, 1, 1);
+		layoutGrid.Attach (heightUnitsLabel, 2, 2, 1, 1);
+		printSize.AttachTo (layoutGrid, 3);
 
 		// Put all the options together
 		BoxStyle spacedVertical = new (
@@ -250,6 +253,7 @@ public sealed class NewImageDialog : Gtk.Dialog
 		has_clipboard = hasClipboard;
 		this.palette = palette;
 		clipboard_size = initialSize;
+		print_size = printSize;
 		preset_dropdown_model = presetDropdownModel;
 		preset_dropdown = presetDropdown;
 		width_entry = widthEntry;
@@ -275,7 +279,7 @@ public sealed class NewImageDialog : Gtk.Dialog
 	private static Gtk.Label CreateUnitsLabel ()
 	{
 		Gtk.Label label = Gtk.Label.New (Translations.GetString ("pixels"));
-		label.MarginStart = 5;
+		label.Halign = Gtk.Align.Start;
 		return label;
 	}
 
@@ -372,6 +376,9 @@ public sealed class NewImageDialog : Gtk.Dialog
 	public Size NewImageSize
 		=> new (NewImageWidth, NewImageHeight);
 
+	public ImageResolution Resolution
+		=> print_size.Resolution;
+
 	public BackgroundType NewImageBackgroundType {
 		get {
 			if (white_background_radio.Active)
@@ -448,7 +455,7 @@ public sealed class NewImageDialog : Gtk.Dialog
 					return;
 
 				UpdateOrientation ();
-				preview_box.Update (NewImageSize);
+				ShowNewSize ();
 			}
 		);
 
@@ -467,7 +474,7 @@ public sealed class NewImageDialog : Gtk.Dialog
 
 			UpdateOrientation ();
 			UpdatePresetSelection ();
-			preview_box.Update (NewImageSize);
+			ShowNewSize ();
 		};
 
 		height_entry.OnChanged += (o, e) => {
@@ -484,7 +491,7 @@ public sealed class NewImageDialog : Gtk.Dialog
 
 			UpdateOrientation ();
 			UpdatePresetSelection ();
-			preview_box.Update (NewImageSize);
+			ShowNewSize ();
 		};
 
 		// Handle orientation changes
@@ -496,7 +503,7 @@ public sealed class NewImageDialog : Gtk.Dialog
 			int temp = NewImageWidth;
 			width_entry.Buffer!.Text = height_entry.Buffer!.Text;
 			height_entry.Buffer!.Text = temp.ToString ();
-			preview_box.Update (NewImageSize);
+			ShowNewSize ();
 		};
 
 		landscape_radio.OnToggled += (o, e) => {
@@ -507,13 +514,19 @@ public sealed class NewImageDialog : Gtk.Dialog
 			int temp = NewImageWidth;
 			width_entry.Buffer!.Text = height_entry.Buffer!.Text;
 			height_entry.Buffer!.Text = temp.ToString ();
-			preview_box.Update (NewImageSize);
+			ShowNewSize ();
 		};
 
 		// Handle background color changes
 		white_background_radio.OnToggled += (o, e) => { if (white_background_radio.Active) preview_box.Update (new Cairo.Color (1, 1, 1)); };
 		secondary_background_radio.OnToggled += (o, e) => { if (secondary_background_radio.Active) preview_box.Update (palette.SecondaryColor); };
 		transparent_background_radio.OnToggled += (o, e) => { if (transparent_background_radio.Active) preview_box.Update (new Cairo.Color (1, 1, 1, 0)); };
+	}
+
+	private void ShowNewSize ()
+	{
+		preview_box.Update (NewImageSize);
+		print_size.PixelSize = NewImageSize;
 	}
 
 	private void UpdateOrientation ()

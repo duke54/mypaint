@@ -25,6 +25,7 @@
 // THE SOFTWARE.
 
 using System;
+using System.IO;
 using Cairo;
 using GdkPixbuf;
 
@@ -54,7 +55,9 @@ public class GdkPixbufFormat : IImageImporter, IImageExporter
 			PintaCore.Workspace,
 			imageSize,
 			file,
-			filetype);
+			filetype) {
+			Resolution = ReadResolution (file) ?? ImageResolution.Default,
+		};
 
 		Layer layer = newDocument.Layers.AddNewLayer (file.GetDisplayName ());
 
@@ -76,6 +79,17 @@ public class GdkPixbufFormat : IImageImporter, IImageExporter
 		}
 	}
 
+	private static ImageResolution? ReadResolution (Gio.File file)
+	{
+		try {
+			using GioStream fileStream = new (file.Read (cancellable: null));
+			using BufferedStream stream = new (fileStream);
+			return ImageFileResolution.Read (stream);
+		} catch (Exception e) when (e is GLib.GException or NotSupportedException) {
+			return null; // The image itself could be loaded, so this is not a problem.
+		}
+	}
+
 	public void Export (
 		Document document,
 		Gio.File file,
@@ -90,6 +104,6 @@ public class GdkPixbufFormat : IImageImporter, IImageExporter
 		// An existing file must not be changed if the image can't be encoded,
 		// e.g. because it is too large for an icon.
 		byte[] data = pb.SaveToBuffer (filetype);
-		ConfigurableExporter.WriteFile (file, data);
+		ConfigurableExporter.WriteFile (file, data, document.Resolution);
 	}
 }

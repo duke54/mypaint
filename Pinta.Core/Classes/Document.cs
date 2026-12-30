@@ -158,7 +158,7 @@ public sealed class Document
 	public SaveOptions? SaveOptions { get; set; }
 
 	/// <summary>
-	/// Additional information in the original file, for example the resolution. The application doesn't use it,
+	/// Additional information in the original file. The application doesn't use it,
 	/// but it is contained in the file again if the document is saved in the same format.
 	/// </summary>
 	internal ImmutableArray<KeyValuePair<string, string>> Metadata { get; set; } = [];
@@ -166,6 +166,22 @@ public sealed class Document
 	public DocumentHistory History => Workspace.History;
 
 	public Size ImageSize { get; set; }
+
+	private ImageResolution resolution = ImageResolution.Default;
+
+	/// <summary>
+	/// The resolution for printing. If it is changed by the user, a history item is needed.
+	/// </summary>
+	public ImageResolution Resolution {
+		get => resolution;
+		set {
+			if (resolution == value) return;
+			resolution = value;
+			ResolutionChanged?.Invoke (this, EventArgs.Empty);
+		}
+	}
+
+	public event EventHandler? ResolutionChanged;
 
 	public bool IsDirty {
 		get => is_dirty;
@@ -342,13 +358,22 @@ public sealed class Document
 	/// Optionally, the history item for resizing the canvas can be added to
 	/// a CompoundHistoryItem if it is part of a larger action (e.g. pasting an image).
 	/// </param>
+	/// <param name="resolution">The new resolution, or null to keep it</param>
 	public void ResizeCanvas (
 		Size newSize,
 		Anchor anchor,
-		CompoundHistoryItem? compoundAction)
+		CompoundHistoryItem? compoundAction,
+		ImageResolution? resolution = null)
 	{
-		if (ImageSize == newSize)
+		if (ImageSize == newSize) {
+			if (ChangeResolution (resolution) is ResolutionHistoryItem resolutionItem) {
+				if (compoundAction is not null)
+					compoundAction.Push (resolutionItem);
+				else
+					Workspace.History.PushNewItem (resolutionItem);
+			}
 			return;
+		}
 
 		tools.Commit ();
 
@@ -368,6 +393,9 @@ public sealed class Document
 
 		hist.FinishSnapshotOfImage ();
 
+		if (ChangeResolution (resolution) is ResolutionHistoryItem item)
+			hist.Push (item);
+
 		if (compoundAction is not null)
 			compoundAction.Push (hist);
 		else
@@ -381,10 +409,14 @@ public sealed class Document
 	public void ResizeImage (
 		Size newSize,
 		ResamplingMode resamplingMode,
-		bool gammaCorrection)
+		bool gammaCorrection,
+		ImageResolution? resolution = null)
 	{
-		if (ImageSize == newSize)
+		if (ImageSize == newSize) {
+			if (ChangeResolution (resolution) is ResolutionHistoryItem resolutionItem)
+				Workspace.History.PushNewItem (resolutionItem);
 			return;
+		}
 
 		tools.Commit ();
 
@@ -401,12 +433,26 @@ public sealed class Document
 
 		hist.FinishSnapshotOfImage ();
 
+		if (ChangeResolution (resolution) is ResolutionHistoryItem item)
+			hist.Push (item);
+
 		Workspace.History.PushNewItem (hist);
 
 		ResetSelectionPaths ();
 
 		Workspace.Scale = scale;
 		actions.View.UpdateCanvasScale ();
+	}
+
+	/// <returns>Null if the resolution stays the same</returns>
+	private ResolutionHistoryItem? ChangeResolution (ImageResolution? newResolution)
+	{
+		if (newResolution is not ImageResolution value || value == Resolution)
+			return null;
+
+		ResolutionHistoryItem result = new (this, Resolution);
+		Resolution = value;
+		return result;
 	}
 
 	// Rotate image 180 degrees (flip H+V)

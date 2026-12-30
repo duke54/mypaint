@@ -5,6 +5,8 @@ internal static class SettingNames
 	internal const string NEW_IMAGE_WIDTH = "new-image-width";
 	internal const string NEW_IMAGE_HEIGHT = "new-image-height";
 	internal const string NEW_IMAGE_BACKGROUND = "new-image-bg";
+	internal const string NEW_IMAGE_RESOLUTION = "new-image-resolution";
+	internal const string NEW_IMAGE_RESOLUTION_UNIT = "new-image-resolution-unit";
 
 	internal const string RULER_METRIC = "ruler-metric";
 	internal const string WINDOW_MAXIMIZED = "window-maximized";

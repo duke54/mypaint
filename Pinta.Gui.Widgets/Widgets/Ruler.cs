@@ -79,6 +79,20 @@ public sealed class Ruler : Gtk.DrawingArea
 		}
 	}
 
+	private ImageResolution resolution = ImageResolution.Default;
+
+	/// <summary>
+	/// The resolution of the image, which is needed for inches and centimeters.
+	/// </summary>
+	public ImageResolution Resolution {
+		get => resolution;
+		set {
+			if (resolution == value) return;
+			resolution = value;
+			QueueFullRedraw ();
+		}
+	}
+
 	/// <summary>
 	/// The position of the mark along the ruler.
 	/// </summary>
@@ -207,8 +221,8 @@ public sealed class Ruler : Gtk.DrawingArea
 
 		double pixels_per_unit = Metric switch {
 			MetricType.Pixels => 1.0,
-			MetricType.Inches => 72,
-			MetricType.Centimeters => 28.35,
+			MetricType.Inches => Resolution.GetPixelsPer (LengthUnit.Inch),
+			MetricType.Centimeters => Resolution.GetPixelsPer (LengthUnit.Centimeter),
 			_ => throw new UnreachableException (),
 		};
 

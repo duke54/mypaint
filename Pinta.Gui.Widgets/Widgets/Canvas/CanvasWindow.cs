@@ -181,6 +181,15 @@ public sealed class CanvasWindow : Gtk.Grid
 		// the canvas widget (e.g. when zoomed out and no scrollbars are required)
 		document.Workspace.ViewSizeChanged += UpdateRulerRange;
 		document.SelectionChanged += UpdateRulerSelection;
+
+		document.ResolutionChanged += (_, _) => UpdateRulerResolution ();
+		UpdateRulerResolution ();
+	}
+
+	private void UpdateRulerResolution ()
+	{
+		horizontal_ruler.Resolution = document.Resolution;
+		vertical_ruler.Resolution = document.Resolution;
 	}
 
 	private void OnPreferencesChanged (object? sender, EventArgs e)

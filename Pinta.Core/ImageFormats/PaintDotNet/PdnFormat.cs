@@ -30,6 +30,7 @@ public sealed class PdnFormat : IImageImporter, IImageExporter
 			file,
 			EXTENSION) {
 			Metadata = image.Metadata,
+			Resolution = PdnResolution.Read (image.Metadata) ?? ImageResolution.Default,
 		};
 
 		foreach (PdnLayer source in image.Layers) {
@@ -64,7 +65,7 @@ public sealed class PdnFormat : IImageImporter, IImageExporter
 		PdnImage image = new (
 			document.ImageSize,
 			[.. document.Layers.UserLayers.Select ((layer, index) => CreateLayer (layer, isBackground: index == 0))],
-			document.Metadata);
+			PdnResolution.Write (document.Metadata, document.Resolution));
 
 		using ImageSurface flattened = document.GetFlattenedImage ();
 		using Pixbuf flattenedPixbuf = flattened.ToPixbuf ();

@@ -35,6 +35,7 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 	private readonly Gtk.SpinButton width_spinner;
 	private readonly Gtk.SpinButton height_spinner;
 	private readonly Gtk.CheckButton aspect_checkbox;
+	private readonly PrintSizeControls print_size;
 	private readonly Gtk.ComboBoxText resampling_combobox;
 	private readonly Gtk.CheckButton gamma_checkbox;
 	private readonly IWorkspaceService workspace;
@@ -66,6 +67,10 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 		heightSpinner.Value = workspace.ImageSize.Height;
 		heightSpinner.OnValueChanged += heightSpinner_ValueChanged;
 		heightSpinner.SetActivatesDefaultImmediate (true);
+
+		PrintSizeControls printSize = new (workspace.ActiveDocument.Resolution) { PixelSize = workspace.ImageSize };
+		printSize.PixelWidthChosen += width => widthSpinner.Value = width;
+		printSize.PixelHeightChosen += height => heightSpinner.Value = height;
 
 		Gtk.CheckButton aspectCheckbox = Gtk.CheckButton.NewWithLabel (Translations.GetString ("Maintain aspect ratio"));
 		aspectCheckbox.Active = true;
@@ -105,6 +110,8 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 		void UpdateGammaCheckbox () => gammaCheckbox.Sensitive = GetResamplingMode (resamplingCombobox) != ResamplingMode.NearestNeighbor;
 		resamplingCombobox.OnChanged += (_, _) => UpdateGammaCheckbox ();
 
+		printSize.BindSensitivity (absoluteRadio);
+
 		Gtk.Box hboxPercent = GtkExtensions.Box (
 			spacedHorizontal,
 			[
@@ -126,14 +133,15 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 		};
 		grid.Attach (widthLabel, 0, 0, 1, 1);
 		grid.Attach (widthSpinner, 1, 0, 1, 1);
-		grid.Attach (Gtk.Label.New (Translations.GetString ("pixels")), 2, 0, 1, 1);
+		grid.Attach (CreatePixelsLabel (), 2, 0, 1, 1);
 		grid.Attach (heightLabel, 0, 1, 1, 1);
 		grid.Attach (heightSpinner, 1, 1, 1, 1);
-		grid.Attach (Gtk.Label.New (Translations.GetString ("pixels")), 2, 1, 1, 1);
-		grid.Attach (aspectCheckbox, 0, 2, 3, 1);
-		grid.Attach (Gtk.Label.New (Translations.GetString ("Resampling:")), 0, 3, 1, 1);
-		grid.Attach (resamplingCombobox, 1, 3, 2, 1);
-		grid.Attach (gammaCheckbox, 1, 4, 2, 1);
+		grid.Attach (CreatePixelsLabel (), 2, 1, 1, 1);
+		printSize.AttachTo (grid, 2);
+		grid.Attach (aspectCheckbox, 0, 5, 3, 1);
+		grid.Attach (Gtk.Label.New (Translations.GetString ("Resampling:")), 0, 6, 1, 1);
+		grid.Attach (resamplingCombobox, 1, 6, 2, 1);
+		grid.Attach (gammaCheckbox, 1, 7, 2, 1);
 
 		Gtk.Box mainVbox = GtkExtensions.Box (
 			spacedVertical,
@@ -170,6 +178,7 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 		// --- References to keep
 
 		percentage_spinner = percentageSpinner;
+		print_size = printSize;
 		width_spinner = widthSpinner;
 		height_spinner = heightSpinner;
 		aspect_checkbox = aspectCheckbox;
@@ -202,7 +211,14 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 		Size newSize = new (
 			Width: width_spinner.GetValueAsInt (),
 			Height: height_spinner.GetValueAsInt ());
-		return new (newSize, GetResamplingMode (resampling_combobox), gamma_checkbox.Active);
+		return new (newSize, GetResamplingMode (resampling_combobox), gamma_checkbox.Active, print_size.Resolution);
+	}
+
+	private static Gtk.Label CreatePixelsLabel ()
+	{
+		Gtk.Label result = Gtk.Label.New (Translations.GetString ("pixels"));
+		result.Halign = Gtk.Align.Start;
+		return result;
 	}
 
 	private void heightSpinner_ValueChanged (object? sender, EventArgs e)
@@ -210,12 +226,10 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 		if (value_changing)
 			return;
 
-		if (!aspect_checkbox.Active)
-			return;
+		if (aspect_checkbox.Active)
+			SetSize (height_spinner.Value * workspace.ImageSize.Width / workspace.ImageSize.Height, height_spinner.Value);
 
-		value_changing = true;
-		width_spinner.Value = (int) (height_spinner.Value * workspace.ImageSize.Width / workspace.ImageSize.Height);
-		value_changing = false;
+		UpdatePrintSize ();
 	}
 
 	private void widthSpinner_ValueChanged (object? sender, EventArgs e)
@@ -223,19 +237,28 @@ public sealed class ResizeImageDialog : Gtk.Dialog
 		if (value_changing)
 			return;
 
-		if (!aspect_checkbox.Active)
-			return;
+		if (aspect_checkbox.Active)
+			SetSize (width_spinner.Value, width_spinner.Value * workspace.ImageSize.Height / workspace.ImageSize.Width);
 
-		value_changing = true;
-		height_spinner.Value = (int) (width_spinner.Value * workspace.ImageSize.Height / workspace.ImageSize.Width);
-		value_changing = false;
+		UpdatePrintSize ();
 	}
 
 	private void percentageSpinner_ValueChanged (object? sender, EventArgs e)
 	{
-		float proportion = percentage_spinner.GetValueAsInt () / 100f;
-		width_spinner.Value = (int) (workspace.ImageSize.Width * proportion);
-		height_spinner.Value = (int) (workspace.ImageSize.Height * proportion);
+		double proportion = percentage_spinner.GetValueAsInt () / 100.0;
+		SetSize (workspace.ImageSize.Width * proportion, workspace.ImageSize.Height * proportion);
+		UpdatePrintSize ();
 	}
+
+	private void SetSize (double width, double height)
+	{
+		value_changing = true;
+		width_spinner.Value = Math.Max (1, Math.Round (width));
+		height_spinner.Value = Math.Max (1, Math.Round (height));
+		value_changing = false;
+	}
+
+	private void UpdatePrintSize ()
+		=> print_size.PixelSize = new Size (width_spinner.GetValueAsInt (), height_spinner.GetValueAsInt ());
 }
 

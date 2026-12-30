@@ -25,6 +25,7 @@
 // THE SOFTWARE.
 
 using System;
+using System.Globalization;
 using System.Threading.Tasks;
 using Pinta.Core;
 
@@ -74,10 +75,13 @@ internal sealed class NewDocumentAction : IActionHandler
 
 		workspace.NewDocument (
 			newImageOptions.NewImageSize,
-			newImageOptions.NewImageBackgroundColor);
+			newImageOptions.NewImageBackgroundColor,
+			newImageOptions.Resolution);
 
 		settings.PutSetting (SettingNames.NEW_IMAGE_WIDTH, newImageOptions.NewImageSize.Width);
 		settings.PutSetting (SettingNames.NEW_IMAGE_HEIGHT, newImageOptions.NewImageSize.Height);
+		settings.PutSetting (SettingNames.NEW_IMAGE_RESOLUTION, newImageOptions.Resolution.Value.ToString (CultureInfo.InvariantCulture));
+		settings.PutSetting (SettingNames.NEW_IMAGE_RESOLUTION_UNIT, (int) newImageOptions.Resolution.Unit);
 		settings.PutSetting (SettingNames.NEW_IMAGE_BACKGROUND, newImageOptions.NewImageBackgroundType);
 	}
 
@@ -97,6 +101,7 @@ internal sealed class NewDocumentAction : IActionHandler
 					Width: clipboardTexture.Width,
 					Height: clipboardTexture.Height),
 
+				Resolution: GetLastResolution (),
 				Background: BackgroundType.White,
 				UsingClipboard: true);
 
@@ -106,10 +111,25 @@ internal sealed class NewDocumentAction : IActionHandler
 			Size: new (
 				Width: settings.GetSetting<int> (SettingNames.NEW_IMAGE_WIDTH, 800),
 				Height: settings.GetSetting<int> (SettingNames.NEW_IMAGE_HEIGHT, 600)),
+			Resolution: GetLastResolution (),
 			Background: settings.GetSetting<BackgroundType> (
 				SettingNames.NEW_IMAGE_BACKGROUND,
 				BackgroundType.White),
 			UsingClipboard: false);
+	}
+
+	private ImageResolution GetLastResolution ()
+	{
+		ImageResolution defaultResolution = ImageResolution.Default;
+
+		string text = settings.GetSetting (SettingNames.NEW_IMAGE_RESOLUTION, "");
+		LengthUnit unit = (LengthUnit) settings.GetSetting (SettingNames.NEW_IMAGE_RESOLUTION_UNIT, (int) defaultResolution.Unit);
+
+		return double.TryParse (text, CultureInfo.InvariantCulture, out double value)
+			&& Enum.IsDefined (unit)
+			&& new ImageResolution (value, unit) is { IsValid: true } result
+			? result
+			: defaultResolution;
 	}
 
 	private async Task<NewImageOptions?> PromptNewImage (NewImageDialogOptions options)
@@ -118,6 +138,7 @@ internal sealed class NewDocumentAction : IActionHandler
 			chrome,
 			palette,
 			options.Size,
+			options.Resolution,
 			options.Background,
 			options.UsingClipboard);
 
@@ -129,6 +150,7 @@ internal sealed class NewDocumentAction : IActionHandler
 
 			return new (
 				dialog.NewImageSize,
+				dialog.Resolution,
 				dialog.NewImageBackground,
 				dialog.NewImageBackgroundType);
 

@@ -68,11 +68,14 @@ public abstract class ConfigurableExporter : IImageExporter
 	public void Export (Document document, Gio.File file, Gtk.Window parent)
 	{
 		using ImageSurface image = document.GetFlattenedImage ();
-		WriteFile (file, Encode (image, GetOptions (document, PintaCore.Settings)).Data);
+		WriteFile (file, Encode (image, GetOptions (document, PintaCore.Settings)).Data, document.Resolution);
 	}
 
-	public static void WriteFile (Gio.File file, byte[] data)
+	/// <param name="resolution">This is added to the file if the format supports it.</param>
+	public static void WriteFile (Gio.File file, byte[] data, ImageResolution resolution)
 	{
+		data = ImageFileResolution.Write (data, resolution);
+
 		using Stream stream = new GioStream (file.Replace ());
 		stream.Write (data);
 	}
