@@ -28,6 +28,8 @@
   <ItemGroup>
     <BinFile Include="$(PublishDir)/*.dll" />
     <BinFile Include="$(PublishDir)/*.json" />
+    <!-- Only self-contained builds have these files, which belong to the .NET runtime -->
+    <BinFile Include="$(PublishDir)/*.so" />
   </ItemGroup>
 
   <!-- Install everything for Peters Paint -->
@@ -38,6 +40,7 @@
     <Exec Command='gzip -f "$(InstallManDir)/man1/peters-paint.1"' />
     <Copy SourceFiles="$(SourceDir)/xdg/io.github.duke54.PetersPaint.metainfo.xml" DestinationFolder="$(InstallDataRootDir)/metainfo" />
     <Copy SourceFiles="$(SourceDir)/xdg/io.github.duke54.PetersPaint.desktop" DestinationFolder="$(InstallDataRootDir)/applications" />
+    <Copy SourceFiles="$(SourceDir)/xdg/io.github.duke54.PetersPaint.xml" DestinationFolder="$(InstallDataRootDir)/mime/packages" />
     <Copy SourceFiles="@(Icon)" DestinationFolder="$(InstallDataRootDir)/icons/%(Icon.RecursiveDir)" />
     <Copy SourceFiles="@(Translation)" DestinationFolder="$(InstallLocaleDir)/%(Translation.RecursiveDir)" />
   </Target>
@@ -51,6 +54,7 @@
     <Delete Files="$(InstallManDir)/man1/peters-paint.1.gz" />
     <Delete Files="$(InstallDataRootDir)/metainfo/io.github.duke54.PetersPaint.metainfo.xml" />
     <Delete Files="$(InstallDataRootDir)/applications/io.github.duke54.PetersPaint.desktop" />
+    <Delete Files="$(InstallDataRootDir)/mime/packages/io.github.duke54.PetersPaint.xml" />
     <Delete Files="$(InstallDataRootDir)/icons/%(Icon.RecursiveDir)/%(Icon.Filename)%(Icon.Extension)" />
     <Delete Files="$(InstallLocaleDir)/%(Translation.RecursiveDir)/pinta.mo" />
   </Target>

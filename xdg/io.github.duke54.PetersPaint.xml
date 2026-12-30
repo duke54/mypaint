@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="image/x-paintnet">
+    <comment>paint.net image</comment>
+    <generic-icon name="image-x-generic"/>
+    <magic priority="50">
+      <match type="string" offset="0" value="PDN3"/>
+    </magic>
+    <glob pattern="*.pdn"/>
+  </mime-type>
+</mime-info>
