@@ -26,162 +26,449 @@
 
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
-using System.Linq;
-using Cairo;
-using Gtk;
 using Pinta.Core;
 
 namespace Pinta.Tools;
 
-public sealed class GradientTool : BaseTool
+/// <summary>
+/// Fills the selection with a gradient. The gradient can be changed until it is finished.
+/// </summary>
+public sealed class GradientTool : BaseTool, IDrawingEditor<GradientDrawing>
 {
+	/// <summary>
+	/// Shorter movements of the mouse are clicks. The distance is independent of the zoom level.
+	/// </summary>
+	private const double MINIMUM_DRAG_DISTANCE = 2;
+
+	private readonly IToolService tools;
+	private readonly IWorkspaceService workspace;
 	private readonly IPaletteService palette;
 
-	private ImageSurface? undo_surface;
-	private GradientData? undo_data;
+	private readonly LineHandle handle;
 
-	private bool is_newly_created = false;
+	/// <summary>
+	/// The gradient that is being edited.
+	/// </summary>
+	private sealed class Editor
+	{
+		public required Document Document { get; init; }
 
-	public bool is_reversed = false;
-	MouseButton drag_button;
+		/// <summary>
+		/// The content of the layer without the gradient.
+		/// </summary>
+		public required Cairo.ImageSurface Original { get; init; }
 
-	public LineHandle handle;
+		/// <summary>
+		/// The original content of the area that is covered by the gradient, for the history.
+		/// </summary>
+		public required LayerBackground? Background { get; init; }
+
+		public required GradientDrawing Drawing { get; set; }
+	}
+
+	private Editor? editor;
+	private DrawingHistoryItem<GradientDrawing>? last_history_item;
+
+	// The state of the current mouse operation.
+	private bool is_dragging;
+	private bool has_moved;
+	private MouseButton drag_button;
+	private PointD drag_start;
+	private GradientDrawing? drawing_before_drag;
+
+	private bool is_updating_toolbar;
 
 	public GradientTool (IServiceProvider services) : base (services)
 	{
+		tools = services.GetService<IToolService> ();
+		workspace = services.GetService<IWorkspaceService> ();
 		palette = services.GetService<IPaletteService> ();
-		IWorkspaceService workspace = services.GetService<IWorkspaceService> ();
 
 		handle = new LineHandle (workspace);
+
+		palette.PrimaryColorChanged += (_, _) => UpdateColors ();
+		palette.SecondaryColorChanged += (_, _) => UpdateColors ();
 	}
 
 	public override string Name => Translations.GetString ("Gradient");
 	public override string Icon => Pinta.Resources.Icons.ToolGradient;
-	public override string StatusBarText => Translations.GetString ("Click and drag to draw gradient from primary to secondary color." +
-									"\nRight click to reverse." +
-									"\nClick on a control point and drag to move it.");
+	public override string StatusBarText => Translations.GetString (
+		"Click and drag to draw a gradient from the primary to the secondary color. Use the right mouse button to swap the colors, and hold Shift to constrain the angle." +
+		"\nDrag a handle to change the gradient, or right-click a handle to swap the colors. Press Enter to finish.");
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_G);
 	public override Gdk.Cursor DefaultCursor => Gdk.Cursor.NewFromTexture (Resources.GetIcon ("Cursor.Gradient.png"), 9, 18, null);
 	public override int Priority => 31;
 	protected override bool ShowAlphaBlendingButton => true;
-	private GradientType SelectedGradientType => GradientDropDown.SelectedItem.GetTagOrDefault (GradientType.Linear);
-	private GradientColorMode SelectedGradientColorMode => ColorModeDropDown.SelectedItem.GetTagOrDefault (GradientColorMode.Color);
 	public override IEnumerable<IToolHandle> Handles => [handle];
+
+	#region Mouse and keyboard
+
+	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)
+	{
+		if (is_dragging || e.MouseButton is not (MouseButton.Left or MouseButton.Right))
+			return;
+
+		if (!handle.BeginDrag (e.PointDouble))
+			FinishEditing ();
+
+		is_dragging = true;
+		has_moved = false;
+		drag_button = e.MouseButton;
+		drag_start = e.PointDouble;
+		drawing_before_drag = editor?.Drawing;
+	}
+
+	protected override void OnMouseMove (Document document, ToolMouseEventArgs e)
+	{
+		if (!is_dragging) {
+			UpdateCursorAndHandle (e.PointDouble, document);
+			return;
+		}
+
+		if (!has_moved) {
+
+			PointD distance = document.Workspace.CanvasPointToView (e.PointDouble) - document.Workspace.CanvasPointToView (drag_start);
+
+			if (distance.X * distance.X + distance.Y * distance.Y < MINIMUM_DRAG_DISTANCE * MINIMUM_DRAG_DISTANCE)
+				return;
+
+			has_moved = true;
+
+			if (editor is null) {
+				editor = CreateEditor (document, CreateDrawing (drag_start));
+				document.Workspace.InvalidateWindowRect (handle.StartNewLine (drag_start));
+			}
+		}
+
+		if (editor is null)
+			return;
+
+		RectangleI dirty = handle.Drag (e.PointDouble, constrainAngle: e.IsShiftPressed);
+		document.Workspace.InvalidateWindowRect (dirty);
+
+		UpdateDrawing (editor, editor.Drawing with { Start = handle.StartPosition, End = handle.EndPosition });
+	}
+
+	protected override void OnMouseUp (Document document, ToolMouseEventArgs e)
+	{
+		if (!is_dragging || e.MouseButton != drag_button)
+			return;
+
+		is_dragging = false;
+		handle.EndDrag ();
+
+		if (editor is not null) {
+			if (has_moved) {
+				string text =
+					drawing_before_drag is null
+					? Name
+					: Translations.GetString ("Move Gradient");
+
+				AddHistoryItem (editor, text, drawing_before_drag, mergeKey: null);
+			} else if (drag_button == MouseButton.Right) {
+				ChangeDrawing (Translations.GetString ("Swap Colors"), null, drawing => drawing with { IsReversed = !drawing.IsReversed });
+			}
+		}
+
+		drawing_before_drag = null;
+		UpdateCursorAndHandle (e.PointDouble, document);
+	}
+
+	protected override bool OnKeyDown (Document document, ToolKeyEventArgs e)
+	{
+		if (is_dragging)
+			return true;
+
+		switch (e.Key.Value) {
+			case Gdk.Constants.KEY_Return:
+			case Gdk.Constants.KEY_KP_Enter:
+			case Gdk.Constants.KEY_Escape:
+				if (editor is null)
+					return false;
+				FinishEditing ();
+				return true;
+		}
+
+		return base.OnKeyDown (document, e);
+	}
+
+	private void UpdateCursorAndHandle (PointD canvasPoint, Document document)
+	{
+		Gdk.Cursor? cursor = handle.UpdateHoverHandle (canvasPoint, out RectangleI dirty);
+		SetCursor (cursor ?? DefaultCursor);
+		document.Workspace.InvalidateWindowRect (dirty);
+	}
+
+	#endregion
+
+	#region Editing
+
+	/// <summary>
+	/// Creates a drawing from the values in the toolbar.
+	/// </summary>
+	private GradientDrawing CreateDrawing (PointD start)
+		=> new () {
+			Type = GradientDropDown.SelectedItem.GetTagOrDefault (GradientType.Linear),
+			RepeatMode = RepeatModeDropDown.SelectedItem.GetTagOrDefault (GradientRepeatMode.None),
+			ColorMode = ColorModeDropDown.SelectedItem.GetTagOrDefault (GradientColorMode.Color),
+			Start = start,
+			End = start,
+			PrimaryColor = palette.PrimaryColor,
+			SecondaryColor = palette.SecondaryColor,
+			IsReversed = drag_button == MouseButton.Right,
+			BlendMode = BlendMode,
+		};
+
+	/// <summary>
+	/// The layer must not contain the gradient yet.
+	/// </summary>
+	private static Editor CreateEditor (Document document, GradientDrawing drawing, LayerBackground? background = null)
+	{
+		Cairo.ImageSurface layer = document.Layers.CurrentUserLayer.Surface;
+		RectangleI area = document.GetSelectedBounds (canvasOnly: true);
+
+		if (background is null && !area.IsEmpty)
+			background = new LayerBackground (layer, area);
+
+		return new Editor {
+			Document = document,
+			Original = layer.Clone (),
+			Background = background,
+			Drawing = drawing,
+		};
+	}
+
+	/// <summary>
+	/// Replaces the drawing on the layer.
+	/// </summary>
+	private static void UpdateDrawing (Editor editor, GradientDrawing drawing)
+	{
+		editor.Drawing = drawing;
+
+		if (editor.Background is not null)
+			drawing.Draw (editor.Document, editor.Original, editor.Background.Area);
+	}
+
+	/// <summary>
+	/// Changes the gradient that is being edited, if there is one.
+	/// </summary>
+	private void ChangeDrawing (string historyText, string? mergeKey, Func<GradientDrawing, GradientDrawing> change)
+	{
+		if (editor is null || is_updating_toolbar || is_dragging)
+			return;
+
+		GradientDrawing before = editor.Drawing;
+		GradientDrawing after = change (before);
+
+		if (before == after)
+			return;
+
+		UpdateDrawing (editor, after);
+		AddHistoryItem (editor, historyText, before, mergeKey);
+	}
+
+	private void AddHistoryItem (Editor editor, string text, GradientDrawing? before, string? mergeKey)
+	{
+		if (editor.Drawing == before)
+			return;
+
+		DocumentHistory history = editor.Document.History;
+
+		if (mergeKey is not null && last_history_item?.MergeKey == mergeKey && history.Current == last_history_item) {
+			last_history_item.After = editor.Drawing;
+			return;
+		}
+
+		last_history_item = new DrawingHistoryItem<GradientDrawing> (
+			Icon,
+			text,
+			this,
+			editor.Document.Layers.CurrentUserLayerIndex,
+			before,
+			editor.Drawing,
+			editor.Background,
+			mergeKey);
+
+		history.PushNewItem (last_history_item);
+	}
+
+	/// <summary>
+	/// Ends the editing of the gradient. It is already part of the layer, so nothing else has to be changed.
+	/// </summary>
+	private void FinishEditing ()
+	{
+		is_dragging = false;
+		drawing_before_drag = null;
+		last_history_item = null;
+		handle.EndDrag ();
+
+		if (editor is null)
+			return;
+
+		Document document = editor.Document;
+		editor = null;
+
+		RectangleI dirty = handle.ComputeInvalidateRect ();
+		handle.Active = false;
+
+		if (workspace.HasOpenDocuments && workspace.ActiveDocument == document)
+			document.Workspace.InvalidateWindowRect (dirty);
+	}
+
+	void IDrawingEditor<GradientDrawing>.Restore (int layerIndex, LayerBackground? background, GradientDrawing? drawing)
+	{
+		Document document = workspace.ActiveDocument;
+
+		FinishEditing ();
+
+		if (drawing is not null) {
+			tools.SetCurrentTool (this);
+
+			if (document.Layers.CurrentUserLayerIndex != layerIndex)
+				document.Layers.SetCurrentUserLayer (layerIndex);
+		}
+
+		if (background is not null) {
+			background.CopyTo (document.Layers[layerIndex].Surface);
+			document.Workspace.Invalidate (background.Area);
+		}
+
+		if (drawing is null)
+			return;
+
+		editor = CreateEditor (document, drawing, background);
+		UpdateDrawing (editor, drawing);
+		ShowInToolBar (drawing);
+
+		RectangleI dirty = handle.ApplyData (drawing.Start, drawing.End, active: true);
+		document.Workspace.InvalidateWindowRect (dirty);
+	}
+
+	protected override void OnCommit (Document? document)
+		=> FinishEditing ();
+
+	protected override void OnDeactivated (Document? document, BaseTool? newTool)
+		=> FinishEditing ();
+
+	#endregion
+
+	#region Toolbar
+
+	private Gtk.Label? gradient_label;
+	private ToolBarDropDownButton? gradient_button;
+	private Gtk.Separator? repeat_mode_separator;
+	private Gtk.Label? repeat_mode_label;
+	private ToolBarDropDownButton? repeat_mode_button;
+	private Gtk.Separator? color_mode_separator;
+	private Gtk.Label? color_mode_label;
+	private ToolBarDropDownButton? color_mode_button;
+
+	private ToolBarDropDownButton GradientDropDown => gradient_button ??= CreateGradientDropDown ();
+	private ToolBarDropDownButton RepeatModeDropDown => repeat_mode_button ??= CreateRepeatModeDropDown ();
+	private ToolBarDropDownButton ColorModeDropDown => color_mode_button ??= CreateColorModeDropDown ();
 
 	protected override void OnBuildToolBar (Gtk.Box tb)
 	{
 		base.OnBuildToolBar (tb);
 
-		tb.Append (GradientLabel);
+		tb.Append (gradient_label ??= CreateLabel (Translations.GetString ("Gradient")));
 		tb.Append (GradientDropDown);
-		tb.Append (GtkExtensions.CreateToolBarSeparator ());
-		tb.Append (ModeLabel);
+		tb.Append (repeat_mode_separator ??= GtkExtensions.CreateToolBarSeparator ());
+		tb.Append (repeat_mode_label ??= CreateLabel (Translations.GetString ("Repeat")));
+		tb.Append (RepeatModeDropDown);
+		tb.Append (color_mode_separator ??= GtkExtensions.CreateToolBarSeparator ());
+		tb.Append (color_mode_label ??= CreateLabel (Translations.GetString ("Mode")));
 		tb.Append (ColorModeDropDown);
 	}
 
-	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)
+	private static Gtk.Label CreateLabel (string text)
+		=> Gtk.Label.New ($" {text}: ");
+
+	private ToolBarDropDownButton CreateGradientDropDown ()
 	{
-		if (handle.IsDragging)
-			return;
+		ToolBarDropDownButton result = new ();
 
-		undo_data = this.Data;
-		undo_surface = document.Layers.CurrentUserLayer.Surface.Clone ();
+		// The settings contain the index, so new types have to be added at the end.
+		result.AddItem (Translations.GetString ("Linear Gradient"), Pinta.Resources.Icons.GradientLinear, GradientType.Linear);
+		result.AddItem (Translations.GetString ("Linear Reflected Gradient"), Pinta.Resources.Icons.GradientLinearReflected, GradientType.LinearReflected);
+		result.AddItem (Translations.GetString ("Linear Diamond Gradient"), Pinta.Resources.Icons.GradientDiamond, GradientType.Diamond);
+		result.AddItem (Translations.GetString ("Radial Gradient"), Pinta.Resources.Icons.GradientRadial, GradientType.Radial);
+		result.AddItem (Translations.GetString ("Conical Gradient"), Pinta.Resources.Icons.GradientConical, GradientType.Conical);
+		result.AddItem (Translations.GetString ("Spiral Gradient (Clockwise)"), Pinta.Resources.Icons.GradientSpiralClockwise, GradientType.SpiralClockwise);
+		result.AddItem (Translations.GetString ("Spiral Gradient (Counterclockwise)"), Pinta.Resources.Icons.GradientSpiralCounterclockwise, GradientType.SpiralCounterclockwise);
 
-		if (handle.BeginDrag (e.PointDouble)) {
-			SetCursor (DefaultCursor);
-			drag_button = e.MouseButton;
-			return;
-		}
+		result.SelectedIndex = Settings.GetSetting (SettingNames.GRADIENT_TYPE, 0);
 
-		RectangleI handleDirtyRegion = handle.StartNewLine (e.PointDouble);
-		document.Workspace.InvalidateWindowRect (handleDirtyRegion);
+		result.SelectedItemChanged += (_, _) => ChangeDrawing (
+			Translations.GetString ("Change Gradient Type"),
+			"type",
+			drawing => drawing with { Type = result.SelectedItem.GetTagOrDefault (GradientType.Linear) });
 
-		is_reversed = e.MouseButton == MouseButton.Right;
-
-		is_newly_created = true;
-		drag_button = e.MouseButton;
+		return result;
 	}
 
-	protected override void OnMouseUp (Document document, ToolMouseEventArgs e)
+	private ToolBarDropDownButton CreateRepeatModeDropDown ()
 	{
-		if (!handle.IsDragging || e.MouseButton != drag_button)
-			return;
+		ToolBarDropDownButton result = new ();
 
-		handle.EndDrag ();
-		UpdateCursorAndHandle (e.PointDouble, document);
+		result.AddItem (Translations.GetString ("No Repeat"), Pinta.Resources.Icons.GradientRepeatNone, GradientRepeatMode.None);
+		result.AddItem (Translations.GetString ("Repeat Wrapped"), Pinta.Resources.Icons.GradientRepeatWrapped, GradientRepeatMode.Wrapped);
+		result.AddItem (Translations.GetString ("Repeat Reflected"), Pinta.Resources.Icons.GradientRepeatReflected, GradientRepeatMode.Reflected);
 
-		document.Layers.ToolLayer.Clear ();
+		result.SelectedIndex = Settings.GetSetting (SettingNames.GRADIENT_REPEAT_MODE, 0);
 
-		if (undo_surface != null) {
-			string name = is_newly_created
-				? Translations.GetString ("Gradient Created")
-				: Translations.GetString ("Gradient Modified");
-			document.History.PushNewItem (new GradientHistoryItem (Icon, name, undo_surface,
-				document.Layers.CurrentUserLayerIndex, undo_data!.Value, this));
-		}
+		result.SelectedItemChanged += (_, _) => ChangeDrawing (
+			Translations.GetString ("Change Repeat Mode"),
+			"repeat",
+			drawing => drawing with { RepeatMode = result.SelectedItem.GetTagOrDefault (GradientRepeatMode.None) });
 
-		is_newly_created = false;
+		return result;
 	}
 
-	protected override void OnMouseMove (Document document, ToolMouseEventArgs e)
+	private ToolBarDropDownButton CreateColorModeDropDown ()
 	{
-		if (!handle.IsDragging) {
-			UpdateCursorAndHandle (e.PointDouble, document);
-			return;
-		}
+		ToolBarDropDownButton result = new ();
 
-		RectangleI handleDirtyRegion = handle.Drag (e.PointDouble);
-		document.Workspace.InvalidateWindowRect (handleDirtyRegion);
+		result.AddItem (Translations.GetString ("Color Mode"), Pinta.Resources.Icons.ColorModeColor, GradientColorMode.Color);
+		result.AddItem (Translations.GetString ("Transparency Mode"), Pinta.Resources.Icons.ColorModeTransparency, GradientColorMode.Transparency);
 
-		var gr = CreateGradientRenderer ();
+		result.SelectedIndex = Settings.GetSetting (SettingNames.GRADIENT_COLOR_MODE, 0);
 
-		if (is_reversed) {
-			gr.StartColor = palette.SecondaryColor.ToColorBgra ();
-			gr.EndColor = palette.PrimaryColor.ToColorBgra ();
-		} else {
-			gr.StartColor = palette.PrimaryColor.ToColorBgra ();
-			gr.EndColor = palette.SecondaryColor.ToColorBgra ();
-		}
+		result.SelectedItemChanged += (_, _) => ChangeDrawing (
+			Translations.GetString ("Change Color Mode"),
+			"mode",
+			drawing => drawing with { ColorMode = result.SelectedItem.GetTagOrDefault (GradientColorMode.Color) });
 
-		gr.StartPoint = handle.StartPosition;
-		gr.EndPoint = handle.EndPosition;
-		gr.AlphaBlending = UseAlphaBlending;
-
-		gr.BeforeRender ();
-
-		var selection_bounds = document.GetSelectedBounds (true);
-		var scratch_layer = document.Layers.ToolLayer.Surface;
-		document.Layers.ToolLayer.Hidden = true;
-
-		// Initialize the scratch layer with the (original) current layer, if any blending is required.
-		if (gr.AlphaOnly || (gr.AlphaBlending && (gr.StartColor.A != 255 || gr.EndColor.A != 255))) {
-			using Context g = new (scratch_layer);
-			document.Selection.Clip (g);
-			g.SetSourceSurface (undo_surface!, 0, 0);
-			g.Operator = Operator.Source;
-			g.Paint ();
-		}
-
-		ReadOnlySpan<RectangleI> selection_bounds_array = [selection_bounds];
-		gr.Render (scratch_layer, selection_bounds_array);
-
-		// Transfer the result back to the current layer.
-		using Context context = document.CreateClippedContext ();
-		context.SetSourceSurface (scratch_layer, 0, 0);
-		context.Operator = Operator.Source;
-		context.Paint ();
-
-		selection_bounds = selection_bounds.Inflated (5, 5);
-		document.Workspace.Invalidate (selection_bounds);
+		return result;
 	}
 
-	protected override bool OnKeyDown (Document document, ToolKeyEventArgs e)
+	protected override void OnBlendModeChanged ()
+		=> ChangeDrawing (Translations.GetString ("Change Blend Mode"), "blending", drawing => drawing with { BlendMode = BlendMode });
+
+	private void UpdateColors ()
 	{
-		if (e.Key.Value == Gdk.Constants.KEY_Return) {
-			Finalize (document);
+		ChangeDrawing (Translations.GetString ("Change Color"), "color", drawing => drawing with {
+			PrimaryColor = palette.PrimaryColor,
+			SecondaryColor = palette.SecondaryColor,
+		});
+	}
+
+	/// <summary>
+	/// Shows the values of a restored gradient in the toolbar.
+	/// </summary>
+	private void ShowInToolBar (GradientDrawing drawing)
+	{
+		is_updating_toolbar = true;
+
+		try {
+			// The order of the items is the same as in the enumerations.
+			GradientDropDown.SelectedIndex = (int) drawing.Type;
+			RepeatModeDropDown.SelectedIndex = (int) drawing.RepeatMode;
+			ColorModeDropDown.SelectedIndex = (int) drawing.ColorMode;
+			BlendMode = drawing.BlendMode;
+		} finally {
+			is_updating_toolbar = false;
 		}
-		return base.OnKeyDown (document, e);
 	}
 
 	protected override void OnSaveSettings (ISettingsService settings)
@@ -190,123 +477,13 @@ public sealed class GradientTool : BaseTool
 
 		if (gradient_button is not null)
 			settings.PutSetting (SettingNames.GRADIENT_TYPE, gradient_button.SelectedIndex);
+
+		if (repeat_mode_button is not null)
+			settings.PutSetting (SettingNames.GRADIENT_REPEAT_MODE, repeat_mode_button.SelectedIndex);
+
 		if (color_mode_button is not null)
 			settings.PutSetting (SettingNames.GRADIENT_COLOR_MODE, color_mode_button.SelectedIndex);
 	}
 
-	protected override void OnCommit (Document? document)
-	{
-		Finalize (document);
-		base.OnCommit (document);
-	}
-
-	protected override void OnDeactivated (Document? document, BaseTool? newTool)
-	{
-		Finalize (document);
-		base.OnDeactivated (document, newTool);
-	}
-
-	private void Finalize (Document? document)
-	{
-		if (!handle.Active) { return; }
-
-		if (document != null) {
-			undo_data = Data;
-			undo_surface = document.Layers.CurrentUserLayer.Surface.Clone ();
-			document.History.PushNewItem (new GradientHistoryItem (Icon, Name + " " + Translations.GetString ("Finalized"), undo_surface,
-						document.Layers.CurrentUserLayerIndex, undo_data!.Value, this));
-		}
-		handle.Active = false;
-	}
-
-	private void UpdateCursorAndHandle (PointD canvasPoint, Document document)
-	{
-		Gdk.Cursor? cursor = handle.UpdateHoverHandle (canvasPoint, out RectangleI handleDirtyRegion);
-		SetCursor (cursor ?? DefaultCursor);
-		document.Workspace.InvalidateWindowRect (handleDirtyRegion);
-	}
-
-	private GradientRenderer CreateGradientRenderer ()
-	{
-		var op = new UserBlendOps.NormalBlendOp ();
-		bool alpha_only = SelectedGradientColorMode == GradientColorMode.Transparency;
-
-		return SelectedGradientType switch {
-			GradientType.Linear => new GradientRenderers.LinearClamped (alpha_only, op),
-			GradientType.LinearReflected => new GradientRenderers.LinearReflected (alpha_only, op),
-			GradientType.Radial => new GradientRenderers.Radial (alpha_only, op),
-			GradientType.Diamond => new GradientRenderers.LinearDiamond (alpha_only, op),
-			GradientType.Conical => new GradientRenderers.Conical (alpha_only, op),
-			_ => throw new InvalidOperationException ("Unknown gradient type."),
-		};
-	}
-
-	public GradientData Data {
-		get {
-			return new GradientData (
-				handle.StartPosition,
-				handle.EndPosition,
-				handle.Active,
-				this.is_reversed
-			);
-		}
-
-		set {
-			this.is_reversed = value.IsReversed;
-			handle.ApplyData (
-				value.StartPosition,
-				value.EndPosition,
-				value.Active
-				);
-		}
-	}
-
-	private Gtk.Label? gradient_label;
-	private ToolBarDropDownButton? gradient_button;
-	private Gtk.Label? color_mode_label;
-	private ToolBarDropDownButton? color_mode_button;
-
-	private Gtk.Label GradientLabel => gradient_label ??= Gtk.Label.New (string.Format (" {0}: ", Translations.GetString ("Gradient")));
-	private ToolBarDropDownButton GradientDropDown {
-		get {
-			if (gradient_button == null) {
-				gradient_button = new ToolBarDropDownButton ();
-
-				gradient_button.AddItem (Translations.GetString ("Linear Gradient"), Pinta.Resources.Icons.GradientLinear, GradientType.Linear);
-				gradient_button.AddItem (Translations.GetString ("Linear Reflected Gradient"), Pinta.Resources.Icons.GradientLinearReflected, GradientType.LinearReflected);
-				gradient_button.AddItem (Translations.GetString ("Linear Diamond Gradient"), Pinta.Resources.Icons.GradientDiamond, GradientType.Diamond);
-				gradient_button.AddItem (Translations.GetString ("Radial Gradient"), Pinta.Resources.Icons.GradientRadial, GradientType.Radial);
-				gradient_button.AddItem (Translations.GetString ("Conical Gradient"), Pinta.Resources.Icons.GradientConical, GradientType.Conical);
-
-				gradient_button.SelectedIndex = Settings.GetSetting (SettingNames.GRADIENT_TYPE, 0);
-			}
-
-			return gradient_button;
-		}
-	}
-
-	private Gtk.Label ModeLabel => color_mode_label ??= Gtk.Label.New (string.Format (" {0}: ", Translations.GetString ("Mode")));
-	private ToolBarDropDownButton ColorModeDropDown {
-		get {
-			if (color_mode_button == null) {
-				color_mode_button = new ToolBarDropDownButton ();
-
-				color_mode_button.AddItem (Translations.GetString ("Color Mode"), Pinta.Resources.Icons.ColorModeColor, GradientColorMode.Color);
-				color_mode_button.AddItem (Translations.GetString ("Transparency Mode"), Pinta.Resources.Icons.ColorModeTransparency, GradientColorMode.Transparency);
-
-				color_mode_button.SelectedIndex = Settings.GetSetting (SettingNames.GRADIENT_COLOR_MODE, 0);
-			}
-
-			return color_mode_button;
-		}
-	}
-
-	enum GradientType
-	{
-		Linear,
-		LinearReflected,
-		Diamond,
-		Radial,
-		Conical
-	}
+	#endregion
 }

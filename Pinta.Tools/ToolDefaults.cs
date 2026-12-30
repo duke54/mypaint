@@ -449,6 +449,14 @@ public static class ToolDefaults
 				SettingKeys = [SettingNames.TEXT_UNDERLINE],
 			},
 			new () {
+				Id = "text-strikethrough",
+				Section = ToolOptionSection.Text,
+				Kind = ToolOptionKind.Switch,
+				Label = Translations.GetString ("Strikethrough"),
+				FactoryDefault = false,
+				SettingKeys = [SettingNames.TEXT_STRIKETHROUGH],
+			},
+			new () {
 				Id = "text-alignment",
 				Section = ToolOptionSection.Text,
 				Kind = ToolOptionKind.Choice,
@@ -499,7 +507,21 @@ public static class ToolDefaults
 					Translations.GetString ("Linear Reflected Gradient"),
 					Translations.GetString ("Linear Diamond Gradient"),
 					Translations.GetString ("Radial Gradient"),
-					Translations.GetString ("Conical Gradient")),
+					Translations.GetString ("Conical Gradient"),
+					Translations.GetString ("Spiral Gradient (Clockwise)"),
+					Translations.GetString ("Spiral Gradient (Counterclockwise)")),
+			},
+			new () {
+				Id = "gradient-repeat-mode",
+				Section = ToolOptionSection.Gradient,
+				Kind = ToolOptionKind.Choice,
+				Label = Translations.GetString ("Repeat"),
+				FactoryDefault = 0,
+				SettingKeys = [SettingNames.GRADIENT_REPEAT_MODE],
+				Choices = CreateChoices (
+					Translations.GetString ("No Repeat"),
+					Translations.GetString ("Repeat Wrapped"),
+					Translations.GetString ("Repeat Reflected")),
 			},
 			new () {
 				Id = "gradient-color-mode",

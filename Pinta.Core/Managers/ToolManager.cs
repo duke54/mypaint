@@ -217,6 +217,9 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 
 		workspace_manager.Invalidate ();
 		chrome_manager.SetStatusBarText ($" {tool.Name}: {tool.StatusBarText}");
+
+		// Otherwise, a widget in the toolbar of the new tool could receive the focus from the previous toolbar.
+		workspace_manager.ActiveDocumentOrDefault?.Workspace.GrabFocusToCanvas ();
 	}
 
 	public bool SetCurrentTool (string tool)

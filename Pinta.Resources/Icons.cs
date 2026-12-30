@@ -44,6 +44,7 @@ public static class StandardIcons
 	public const string FormatJustifyRight = "format-justify-right-symbolic";
 	public const string FormatTextBold = "format-text-bold-symbolic";
 	public const string FormatTextItalic = "format-text-italic-symbolic";
+	public const string FormatTextStrikethrough = "format-text-strikethrough-symbolic";
 	public const string FormatTextUnderline = "format-text-underline-symbolic";
 
 	public const string EditCopy = "edit-copy-symbolic";
@@ -159,6 +160,11 @@ public static class Icons
 	public const string GradientLinear = "tool-gradient-linear-symbolic";
 	public const string GradientLinearReflected = "tool-gradient-linear-reflected-symbolic";
 	public const string GradientRadial = "tool-gradient-radial-symbolic";
+	public const string GradientRepeatNone = "tool-gradient-repeat-none-symbolic";
+	public const string GradientRepeatReflected = "tool-gradient-repeat-reflected-symbolic";
+	public const string GradientRepeatWrapped = "tool-gradient-repeat-wrapped-symbolic";
+	public const string GradientSpiralClockwise = "tool-gradient-spiral-clockwise-symbolic";
+	public const string GradientSpiralCounterclockwise = "tool-gradient-spiral-counterclockwise-symbolic";
 
 	public const string FillStyleBackground = "tool-fillstyle-background-symbolic";
 	public const string FillStyleFill = "tool-fillstyle-fill-symbolic";

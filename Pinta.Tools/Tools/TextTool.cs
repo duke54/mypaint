@@ -128,6 +128,7 @@ public sealed class TextTool : BaseTool
 	private Gtk.ToggleButton bold_btn = null!;
 	private Gtk.ToggleButton italic_btn = null!;
 	private Gtk.ToggleButton underscore_btn = null!;
+	private Gtk.ToggleButton strikethrough_btn = null!;
 	private Gtk.ToggleButton left_alignment_btn = null!;
 	private Gtk.ToggleButton center_alignment_btn = null!;
 	private Gtk.ToggleButton right_alignment_btn = null!;
@@ -207,6 +208,18 @@ public sealed class TextTool : BaseTool
 		}
 
 		tb.Append (underscore_btn);
+
+		if (strikethrough_btn == null) {
+			strikethrough_btn = new Gtk.ToggleButton {
+				IconName = Pinta.Resources.StandardIcons.FormatTextStrikethrough,
+				TooltipText = Translations.GetString ("Strikethrough"),
+				CanFocus = false,
+				Active = Settings.GetSetting (SettingNames.TEXT_STRIKETHROUGH, false),
+			};
+			strikethrough_btn.OnToggled += (_, _) => UpdateFont ();
+		}
+
+		tb.Append (strikethrough_btn);
 
 		tb.Append (GtkExtensions.CreateToolBarSeparator ());
 
@@ -316,6 +329,9 @@ public sealed class TextTool : BaseTool
 		if (underscore_btn is not null)
 			settings.PutSetting (SettingNames.TEXT_UNDERLINE, underscore_btn.Active);
 
+		if (strikethrough_btn is not null)
+			settings.PutSetting (SettingNames.TEXT_STRIKETHROUGH, strikethrough_btn.Active);
+
 		if (left_alignment_btn is not null)
 			settings.PutSetting (SettingNames.TEXT_ALIGNMENT, (int) Alignment);
 
@@ -423,7 +439,7 @@ public sealed class TextTool : BaseTool
 			font.SetWeight (bold_btn.Active ? Pango.Weight.Bold : Pango.Weight.Normal);
 			font.SetStyle (italic_btn.Active ? Pango.Style.Italic : Pango.Style.Normal);
 
-			CurrentTextEngine.SetFont (font, Alignment, underscore_btn.Active);
+			CurrentTextEngine.SetFont (font, Alignment, underscore_btn.Active, strikethrough_btn.Active);
 		}
 
 		if (is_editing || (workspace.HasOpenDocuments && CurrentTextEngine.State == TextMode.NotFinalized))

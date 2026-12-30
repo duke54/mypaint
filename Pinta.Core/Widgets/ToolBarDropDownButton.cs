@@ -44,7 +44,10 @@ public sealed class ToolBarDropDownButton : Gtk.MenuButton
 		dropdown.AppendItem (Gio.MenuItem.New (text, $"{ACTION_PREFIX}.{item.Action.Name}"));
 
 		items.Add (item);
-		item.Action.OnActivate += delegate { SetSelectedItem (item); };
+		item.Action.OnActivate += delegate {
+			SetSelectedItem (item);
+			FocusCanvas ();
+		};
 
 		if (selected_item == null)
 			SetSelectedItem (item);
@@ -74,6 +77,19 @@ public sealed class ToolBarDropDownButton : Gtk.MenuButton
 			if (item != selected_item)
 				SetSelectedItem (item);
 		}
+	}
+
+	/// <summary>
+	/// After the user has chosen an item, tools should be able to handle the keyboard again.
+	/// The menu returns the focus to this button when it is closed, so this has to be done afterwards.
+	/// </summary>
+	private static void FocusCanvas ()
+	{
+		GLib.Functions.IdleAdd (GLib.Constants.PRIORITY_DEFAULT_IDLE, () => {
+			if (PintaCore.Workspace.HasOpenDocuments)
+				PintaCore.Workspace.ActiveWorkspace.GrabFocusToCanvas ();
+			return false;
+		});
 	}
 
 	private void SetSelectedItem (ToolBarItem item)

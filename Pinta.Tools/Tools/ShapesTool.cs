@@ -11,7 +11,7 @@ namespace Pinta.Tools;
 /// <summary>
 /// Draws a shape from a catalog. The shape can be moved, resized, rotated, and changed until it is finished.
 /// </summary>
-public sealed class ShapesTool : BaseTool
+public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 {
 	internal const int DEFAULT_CORNER_SIZE = 10;
 
@@ -47,11 +47,11 @@ public sealed class ShapesTool : BaseTool
 		/// <summary>
 		/// The part of the original content that was needed for the last history item.
 		/// </summary>
-		public ShapeBackground? Background { get; set; }
+		public LayerBackground? Background { get; set; }
 	}
 
 	private Editor? editor;
-	private ShapeHistoryItem? last_history_item;
+	private DrawingHistoryItem<ShapeDrawing>? last_history_item;
 
 	// The state of the current mouse operation.
 	private ShapeHandlePart drag_part;
@@ -419,13 +419,13 @@ public sealed class ShapesTool : BaseTool
 		if (before is not null)
 			area = UnionAreas (area, GetVisibleArea (editor.Document, before.GetArea (before.CreatePath ())));
 
-		if (mergeKey is not null && history.Current is ShapeHistoryItem last && last == last_history_item && last.MergeKey == mergeKey) {
+		if (mergeKey is not null && history.Current is DrawingHistoryItem<ShapeDrawing> last && last == last_history_item && last.MergeKey == mergeKey) {
 			last.After = editor.Drawing;
 			last.Background = GetBackground (editor, UnionAreas (area, last.Background?.Area ?? RectangleI.Zero));
 			return;
 		}
 
-		last_history_item = new ShapeHistoryItem (
+		last_history_item = new DrawingHistoryItem<ShapeDrawing> (
 			Icon,
 			text,
 			this,
@@ -441,12 +441,12 @@ public sealed class ShapesTool : BaseTool
 	/// <summary>
 	/// Gets the original content of an area. History items share their copies as far as possible.
 	/// </summary>
-	private static ShapeBackground? GetBackground (Editor editor, RectangleI area)
+	private static LayerBackground? GetBackground (Editor editor, RectangleI area)
 	{
 		if (area.IsEmpty)
 			return null;
 
-		if (editor.Background is ShapeBackground current) {
+		if (editor.Background is LayerBackground current) {
 
 			area = area.Union (current.Area);
 
@@ -454,14 +454,14 @@ public sealed class ShapesTool : BaseTool
 				return current;
 		}
 
-		return editor.Background = new ShapeBackground (editor.Original, area);
+		return editor.Background = new LayerBackground (editor.Original, area);
 	}
 
 	private void RemoveShape (Editor editor)
 	{
 		Document document = editor.Document;
 		ShapeDrawing before = editor.Drawing;
-		ShapeBackground? background = GetBackground (editor, editor.DrawnArea);
+		LayerBackground? background = GetBackground (editor, editor.DrawnArea);
 
 		FinishEditing ();
 
@@ -470,7 +470,7 @@ public sealed class ShapesTool : BaseTool
 			document.Workspace.Invalidate (background.Area);
 		}
 
-		document.History.PushNewItem (new ShapeHistoryItem (
+		document.History.PushNewItem (new DrawingHistoryItem<ShapeDrawing> (
 			Icon,
 			Translations.GetString ("Delete Shape"),
 			this,
@@ -504,11 +504,7 @@ public sealed class ShapesTool : BaseTool
 			document.Workspace.InvalidateWindowRect (windowArea);
 	}
 
-	/// <summary>
-	/// Replaces the shape on a layer by the state before or after a history item.
-	/// </summary>
-	/// <param name="drawing">The shape that can be edited afterwards, or null if there is no shape.</param>
-	internal void Restore (int layerIndex, ShapeBackground? background, ShapeDrawing? drawing)
+	void IDrawingEditor<ShapeDrawing>.Restore (int layerIndex, LayerBackground? background, ShapeDrawing? drawing)
 	{
 		Document document = workspace.ActiveDocument;
 

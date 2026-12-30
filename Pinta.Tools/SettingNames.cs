@@ -12,6 +12,7 @@ internal static class SettingNames
 	internal const string TEXT_BOLD = "text-bold";
 	internal const string TEXT_ITALIC = "text-italic";
 	internal const string TEXT_UNDERLINE = "text-underline";
+	internal const string TEXT_STRIKETHROUGH = "text-strikethrough";
 	internal const string TEXT_ALIGNMENT = "text-alignment";
 	internal const string TEXT_STYLE = "text-style";
 	internal const string TEXT_OUTLINE_WIDTH = "text-outline-width";
@@ -20,6 +21,7 @@ internal static class SettingNames
 
 	internal const string GRADIENT_TYPE = "gradient-type";
 	internal const string GRADIENT_COLOR_MODE = "gradient-color-mode";
+	internal const string GRADIENT_REPEAT_MODE = "gradient-repeat-mode";
 
 	internal const string FREEFORM_SHAPE_FILL_TYPE = "freeform-shape-fill-type";
 	internal const string FREEFORM_SHAPE_DASH_PATTERN = "freeform-shape-dash_pattern";

@@ -1,170 +1,275 @@
-/////////////////////////////////////////////////////////////////////////////////
-// Paint.NET                                                                   //
-// Copyright (C) dotPDN LLC, Rick Brewster, Tom Jackson, and contributors.     //
-// Portions Copyright (C) Microsoft Corporation. All Rights Reserved.          //
-// See license-pdn.txt for full licensing and attribution details.             //
-/////////////////////////////////////////////////////////////////////////////////
-
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Cairo;
 
 namespace Pinta.Core;
 
-public abstract class GradientRenderer
+/// <summary>
+/// Calculates the pixels of a gradient between two points.
+/// </summary>
+public sealed class GradientRenderer
 {
-	private readonly BinaryPixelOp normal_blend_op;
-	private ColorBgra start_color;
-	private ColorBgra end_color;
-	private bool lerp_cache_is_valid = false;
-	private readonly byte[] lerp_alphas;
-	private readonly ColorBgra[] lerp_colors;
+	private const int COLOR_STEPS = 1024;
 
-	protected internal GradientRenderer (
-		bool alphaOnly,
-		BinaryPixelOp normalBlendOp)
+	/// <summary>
+	/// Pixels at hard edges are the average of this number of samples in each direction.
+	/// </summary>
+	private const int SAMPLES = 4;
+
+	/// <summary>
+	/// Distance between the center and the corner of a pixel.
+	/// </summary>
+	private const double PIXEL_RADIUS = 0.7072;
+
+	private readonly GradientType type;
+	private readonly GradientRepeatMode repeat_mode;
+	private readonly PointD start;
+
+	/// <summary>
+	/// The direction of the gradient, divided by its length.
+	/// </summary>
+	private readonly PointD direction;
+	private readonly double inverse_length;
+
+	public GradientRenderer (
+		GradientType type,
+		GradientRepeatMode repeatMode,
+		PointD start,
+		PointD end)
 	{
-		normal_blend_op = normalBlendOp;
-		AlphaOnly = alphaOnly;
-		lerp_alphas = new byte[256];
-		lerp_colors = new ColorBgra[256];
-	}
+		this.type = type;
+		this.start = start;
 
-	public ColorBgra StartColor {
-		get => start_color;
-		set {
-			if (start_color == value) return;
-			start_color = value;
-			lerp_cache_is_valid = false;
-		}
-	}
+		// A conical gradient already covers all pixels.
+		repeat_mode = type == GradientType.Conical ? GradientRepeatMode.None : repeatMode;
 
-	public ColorBgra EndColor {
-		get => end_color;
-		set {
-			if (end_color == value) return;
-			end_color = value;
-			lerp_cache_is_valid = false;
-		}
-	}
+		PointD vector = end - start;
+		double length = Math.Sqrt (vector.X * vector.X + vector.Y * vector.Y);
 
-	public PointD StartPoint { get; set; }
-	public PointD EndPoint { get; set; }
-	public bool AlphaBlending { get; set; }
-	public bool AlphaOnly { get; set; }
-
-	private readonly record struct AlphaBounds (
-		byte StartAlpha,
-		byte EndAlpha);
-
-	public virtual void BeforeRender ()
-	{
-		if (lerp_cache_is_valid)
+		if (length == 0)
 			return;
 
-		AlphaBounds bounds =
-			AlphaOnly
-			? ComputeAlphaOnlyValuesFromColors (start_color, end_color)
-			: new (StartAlpha: start_color.A, EndAlpha: end_color.A);
+		inverse_length = 1 / length;
+		direction = vector.Scaled (inverse_length);
+	}
 
-		for (int i = 0; i < 256; ++i) {
-			byte a = (byte) i;
-			lerp_colors[a] = ColorBgra.Lerp (start_color, end_color, a);
-			lerp_alphas[a] = Mathematics.LerpByte (bounds.StartAlpha, bounds.EndAlpha, a);
+	private bool IsSpiral
+		=> type is GradientType.SpiralClockwise or GradientType.SpiralCounterclockwise;
+
+	/// <returns>A value from 0 (start color) to 1 (end color).</returns>
+	public double GetPosition (PointD point)
+		=> GetPosition (point.X, point.Y, out _);
+
+	/// <param name="needsSamples">Whether the color can change abruptly inside of the pixel around the given point.</param>
+	private double GetPosition (double pointX, double pointY, out bool needsSamples)
+	{
+		needsSamples = false;
+
+		// If the start and end point are the same, use the end color everywhere.
+		if (inverse_length == 0)
+			return 1;
+
+		// Coordinates relative to the start, where the end is located at (1, 0).
+		double offsetX = (pointX - start.X) * inverse_length;
+		double offsetY = (pointY - start.Y) * inverse_length;
+		double x = offsetX * direction.X + offsetY * direction.Y;
+		double y = offsetY * direction.X - offsetX * direction.Y;
+
+		double pixelRadius = PIXEL_RADIUS * inverse_length;
+		double distance = Math.Sqrt (x * x + y * y);
+
+		// The largest possible change of the position between the center and the corner of a pixel.
+		double change = pixelRadius;
+		double position;
+
+		switch (type) {
+
+			case GradientType.Linear:
+				position = x;
+				break;
+
+			case GradientType.LinearReflected:
+				position = Math.Abs (x);
+				break;
+
+			case GradientType.Diamond:
+				position = Math.Abs (x) + Math.Abs (y);
+				change *= Math.Sqrt (2);
+				break;
+
+			case GradientType.Radial:
+				position = distance;
+				break;
+
+			case GradientType.Conical:
+				return Math.Abs (Math.Atan2 (y, x)) / Math.PI;
+
+			case GradientType.SpiralClockwise:
+			case GradientType.SpiralCounterclockwise:
+
+				// The y axis points down, so positive angles are clockwise.
+				double turn = Math.Atan2 (y, x) / (2 * Math.PI);
+
+				if (type == GradientType.SpiralClockwise)
+					turn = -turn;
+
+				turn -= Math.Floor (turn);
+
+				double turnChange = distance <= pixelRadius ? 1 : pixelRadius / (2 * Math.PI * distance);
+
+				// There is an edge between the last and the first turn if the gradient isn't repeated.
+				needsSamples = repeat_mode == GradientRepeatMode.None && (turn < turnChange || turn > 1 - turnChange);
+
+				// Two turns are needed for a mirrored gradient. Otherwise, the turns wouldn't fit together.
+				int repetitions = repeat_mode == GradientRepeatMode.Reflected ? 2 : 1;
+
+				position = distance + turn * repetitions;
+				change += turnChange * repetitions;
+				break;
+
+			default:
+				throw new InvalidOperationException ($"Unknown gradient type: {type}");
 		}
 
-		lerp_cache_is_valid = true;
+		switch (repeat_mode) {
+
+			case GradientRepeatMode.Wrapped:
+				position -= Math.Floor (position);
+				needsSamples = position < change || position > 1 - change;
+				return position;
+
+			case GradientRepeatMode.Reflected:
+				needsSamples = change > 0.25;
+				position -= 2 * Math.Floor (position / 2);
+				return position > 1 ? 2 - position : position;
+
+			default:
+				return Math.Clamp (position, 0, 1);
+		}
 	}
 
-	public abstract byte ComputeByteLerp (int x, int y);
-
-	private static AlphaBounds ComputeAlphaOnlyValuesFromColors (
-		ColorBgra startColor,
-		ColorBgra endColor)
+	/// <summary>
+	/// Replaces the pixels of the surface by the gradient.
+	/// </summary>
+	/// <param name="location">The position of the surface in the image.</param>
+	/// <param name="startColor">Color with premultiplied alpha</param>
+	/// <param name="endColor">Color with premultiplied alpha</param>
+	public void Render (ImageSurface surface, PointI location, ColorBgra startColor, ColorBgra endColor)
 	{
-		return new (
-			StartAlpha: startColor.A,
-			EndAlpha: (byte) (255 - endColor.A));
-	}
-
-	public void Render (
-		ImageSurface surface,
-		ReadOnlySpan<RectangleI> rois)
-	{
-		AlphaBounds bounds =
-			AlphaOnly
-			? ComputeAlphaOnlyValuesFromColors (start_color, end_color)
-			: new (StartAlpha: start_color.A, EndAlpha: end_color.A);
+		ColorBgra[] colors = CreateColors (startColor, endColor);
 
 		surface.Flush ();
 
-		Span<ColorBgra> src_data = surface.GetPixelData ();
-		int src_width = surface.Width;
+		Parallel.For (0, surface.Height, row => {
 
-		for (int ri = 0; ri < rois.Length; ++ri) {
+			Span<ColorBgra> pixels = surface.GetPixelData ().Slice (row * surface.Width, surface.Width);
+			double y = location.Y + row + 0.5;
 
-			RectangleI rect = rois[ri];
-			Parallel.ForEach (
-				Enumerable.Range (rect.Top, rect.Height),
-				y => ProcessGradientLine (
-					bounds.StartAlpha,
-					bounds.EndAlpha,
-					y,
-					rect,
-					surface.GetPixelData (),
-					src_width)
-			);
-		}
+			for (int column = 0; column < pixels.Length; column++) {
+
+				double x = location.X + column + 0.5;
+				double position = GetPosition (x, y, out bool needsSamples);
+
+				pixels[column] =
+					needsSamples
+					? GetAverageColor (x, y, colors)
+					: colors[GetStep (position)];
+			}
+		});
 
 		surface.MarkDirty ();
 	}
 
-	private bool ProcessGradientLine (
-		byte startAlpha,
-		byte endAlpha,
-		int y,
-		RectangleI rect,
-		Span<ColorBgra> surface_data,
-		int src_width)
+	/// <summary>
+	/// Changes the transparency of the pixels of the surface.
+	/// </summary>
+	/// <param name="location">The position of the surface in the image.</param>
+	/// <param name="replaceAlpha">
+	/// Whether the gradient replaces the alpha values. Otherwise, the existing values are multiplied by the gradient.
+	/// </param>
+	public void RenderTransparency (ImageSurface surface, PointI location, byte startAlpha, byte endAlpha, bool replaceAlpha)
 	{
-		var row = surface_data.Slice (y * src_width, src_width);
-		int right = rect.Right;
+		ColorBgra[] colors = CreateColors (
+			ColorBgra.FromBgra (0, 0, 0, startAlpha),
+			ColorBgra.FromBgra (0, 0, 0, endAlpha));
 
-		// Note that Cairo uses premultiplied alpha.
-		if (AlphaOnly && AlphaBlending) {
-			for (var x = rect.Left; x <= right; ++x) {
-				byte lerpByte = ComputeByteLerp (x, y);
-				byte lerpAlpha = lerp_alphas[lerpByte];
-				ColorBgra originalPixel = row[x];
-				row[x] = ColorBgra.FromBgra (
-					b: Utility.FastScaleByteByByte (originalPixel.B, lerpAlpha),
-					g: Utility.FastScaleByteByByte (originalPixel.G, lerpAlpha),
-					r: Utility.FastScaleByteByByte (originalPixel.R, lerpAlpha),
-					a: Utility.FastScaleByteByByte (originalPixel.A, lerpAlpha));
+		surface.Flush ();
+
+		Parallel.For (0, surface.Height, row => {
+
+			Span<ColorBgra> pixels = surface.GetPixelData ().Slice (row * surface.Width, surface.Width);
+			double y = location.Y + row + 0.5;
+
+			for (int column = 0; column < pixels.Length; column++) {
+
+				double x = location.X + column + 0.5;
+				double position = GetPosition (x, y, out bool needsSamples);
+
+				byte alpha = needsSamples ? GetAverageColor (x, y, colors).A : colors[GetStep (position)].A;
+				ColorBgra pixel = pixels[column];
+
+				pixels[column] =
+					replaceAlpha
+					? pixel.NewAlpha (alpha)
+					: ColorBgra.FromBgra (
+						b: Utility.FastScaleByteByByte (pixel.B, alpha),
+						g: Utility.FastScaleByteByByte (pixel.G, alpha),
+						r: Utility.FastScaleByteByByte (pixel.R, alpha),
+						a: Utility.FastScaleByteByByte (pixel.A, alpha));
 			}
-		} else if (AlphaOnly && !AlphaBlending) {
-			for (var x = rect.Left; x <= right; ++x) {
-				byte lerpByte = ComputeByteLerp (x, y);
-				byte lerpAlpha = lerp_alphas[lerpByte];
-				ColorBgra original = row[x];
-				row[x] = original.NewAlpha (lerpAlpha);
-			}
-		} else if (!AlphaOnly && (AlphaBlending && (startAlpha != 255 || endAlpha != 255))) {
-			// If we're doing all color channels, and we're doing alpha blending, and if alpha blending is necessary
-			for (var x = rect.Left; x <= right; ++x) {
-				byte lerpByte = ComputeByteLerp (x, y);
-				ColorBgra lerpColor = lerp_colors[lerpByte];
-				ColorBgra originalPixel = row[x];
-				row[x] = normal_blend_op.Apply (originalPixel, lerpColor);
-			}
-		} else {
-			for (int x = rect.Left; x <= right; ++x) {
-				byte lerpByte = ComputeByteLerp (x, y);
-				ColorBgra lerpColor = lerp_colors[lerpByte];
-				row[x] = lerpColor;
+		});
+
+		surface.MarkDirty ();
+	}
+
+	private ColorBgra GetAverageColor (double centerX, double centerY, ReadOnlySpan<ColorBgra> colors)
+	{
+		int b = 0;
+		int g = 0;
+		int r = 0;
+		int a = 0;
+
+		for (int row = 0; row < SAMPLES; row++) {
+			for (int column = 0; column < SAMPLES; column++) {
+
+				double x = centerX - 0.5 + (column + 0.5) / SAMPLES;
+				double y = centerY - 0.5 + (row + 0.5) / SAMPLES;
+
+				ColorBgra color = colors[GetStep (GetPosition (x, y, out _))];
+
+				b += color.B;
+				g += color.G;
+				r += color.R;
+				a += color.A;
 			}
 		}
-		return true;
+
+		const int COUNT = SAMPLES * SAMPLES;
+
+		return ColorBgra.FromBgra (
+			b: (byte) ((b + COUNT / 2) / COUNT),
+			g: (byte) ((g + COUNT / 2) / COUNT),
+			r: (byte) ((r + COUNT / 2) / COUNT),
+			a: (byte) ((a + COUNT / 2) / COUNT));
 	}
+
+	private static int GetStep (double position)
+		=> (int) (position * COLOR_STEPS + 0.5);
+
+	private static ColorBgra[] CreateColors (ColorBgra start, ColorBgra end)
+	{
+		ColorBgra[] result = new ColorBgra[COLOR_STEPS + 1];
+
+		for (int i = 0; i <= COLOR_STEPS; i++)
+			result[i] = ColorBgra.FromBgra (
+				b: Interpolate (start.B, end.B, i),
+				g: Interpolate (start.G, end.G, i),
+				r: Interpolate (start.R, end.R, i),
+				a: Interpolate (start.A, end.A, i));
+
+		return result;
+	}
+
+	private static byte Interpolate (byte from, byte to, int step)
+		=> (byte) ((from * (COLOR_STEPS - step) + to * step + COLOR_STEPS / 2) / COLOR_STEPS);
 }

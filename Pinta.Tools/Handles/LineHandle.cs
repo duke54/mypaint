@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Immutable;
 using System.Linq;
 using Gtk;
@@ -7,6 +8,8 @@ namespace Pinta.Tools;
 
 public class LineHandle : IToolHandle
 {
+	private const double ANGLE_STEP = Math.PI / 12;
+
 	private readonly IWorkspaceService workspace;
 	private readonly ImmutableArray<MoveHandle> handles;
 
@@ -87,17 +90,27 @@ public class LineHandle : IToolHandle
 		return dirty;
 	}
 
-
-
-	public RectangleI Drag (PointD canvasPos)
+	/// <param name="constrainAngle">Whether only certain directions of the line are allowed.</param>
+	public RectangleI Drag (PointD canvasPos, bool constrainAngle = false)
 	{
-		if (active_handle == StartHandle) {
-			start_position = canvasPos;
-		} else {
-			end_position = canvasPos;
-		}
-		return UpdateHandles ();
+		if (active_handle == StartHandle)
+			start_position = constrainAngle ? ConstrainAngle (end_position, canvasPos) : canvasPos;
+		else
+			end_position = constrainAngle ? ConstrainAngle (start_position, canvasPos) : canvasPos;
 
+		return UpdateHandles ();
+	}
+
+	/// <summary>
+	/// Moves a point to the nearest line through the origin with a multiple of the angle step.
+	/// </summary>
+	private static PointD ConstrainAngle (PointD origin, PointD point)
+	{
+		PointD offset = point - origin;
+		double angle = Math.Round (Math.Atan2 (offset.Y, offset.X) / ANGLE_STEP) * ANGLE_STEP;
+		PointD direction = new (Math.Cos (angle), Math.Sin (angle));
+
+		return origin + direction.Scaled (offset.X * direction.X + offset.Y * direction.Y);
 	}
 
 	public void EndDrag ()
@@ -105,15 +118,14 @@ public class LineHandle : IToolHandle
 		active_handle = null;
 	}
 
-	private RectangleI ComputeInvalidateRect ()
+	public RectangleI ComputeInvalidateRect ()
 		=> MoveHandle.UnionInvalidateRects (handles);
 
-	public void ApplyData (PointD startPosition, PointD endPosition, bool active)
+	public RectangleI ApplyData (PointD startPosition, PointD endPosition, bool active)
 	{
 		this.start_position = startPosition;
 		this.end_position = endPosition;
 		this.Active = active;
-		UpdateHandles ();
+		return UpdateHandles ();
 	}
-
 }
