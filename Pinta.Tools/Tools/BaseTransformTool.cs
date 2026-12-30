@@ -42,6 +42,11 @@ public abstract class BaseTransformTool : BaseTool
 	private bool using_mouse = false;
 
 	/// <summary>
+	/// Whether the mouse has been moved since the button was pressed. A click must not change anything.
+	/// </summary>
+	private bool has_moved = false;
+
+	/// <summary>
 	/// Initializes a new instance of the <see cref="BaseTransformTool"/> class.
 	/// </summary>
 	public BaseTransformTool (IServiceProvider services) : base (services)
@@ -68,8 +73,7 @@ public abstract class BaseTransformTool : BaseTool
 			is_dragging = true;
 
 		using_mouse = true;
-
-		OnStartTransform (document);
+		has_moved = false;
 	}
 
 	protected override void OnMouseMove (
@@ -78,6 +82,15 @@ public abstract class BaseTransformTool : BaseTool
 	{
 		if (!IsActive || !using_mouse)
 			return;
+
+		if (!has_moved) {
+
+			if (e.PointDouble == original_point)
+				return;
+
+			has_moved = true;
+			OnStartTransform (document);
+		}
 
 		bool constrain = e.IsShiftPressed;
 
@@ -136,7 +149,10 @@ public abstract class BaseTransformTool : BaseTool
 		if (!IsActive || !using_mouse)
 			return;
 
-		OnFinishTransform (document, transform);
+		if (has_moved)
+			OnFinishTransform (document, transform);
+		else
+			ResetState ();
 	}
 
 	protected override bool OnKeyDown (
@@ -204,6 +220,11 @@ public abstract class BaseTransformTool : BaseTool
 	protected virtual void OnFinishTransform (
 		Document document,
 		Matrix transform)
+	{
+		ResetState ();
+	}
+
+	private void ResetState ()
 	{
 		is_dragging = false;
 		is_rotating = false;

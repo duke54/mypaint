@@ -110,7 +110,7 @@ public class RectangleHandle : IToolHandle
 	/// Updates the rectangle as the mouse is moved.
 	/// </summary>
 	/// <returns>The region to redraw with InvalidateWindowRect()</returns>
-	public RectangleI UpdateDrag (PointD canvasPos, bool shiftPressed)
+	public RectangleI UpdateDrag (PointD canvasPos, RectangleConstraint constraint)
 	{
 		if (!IsDragging || active_handle is null)
 			throw new InvalidOperationException ("Drag operation has not been started!");
@@ -123,7 +123,7 @@ public class RectangleHandle : IToolHandle
 		RectangleI dirty = ComputeInvalidateRect ();
 
 		HandlePoint activeHandlePoint = handles.First (kvp => kvp.Value == active_handle).Key;
-		MoveActiveHandle (activeHandlePoint, canvasPos.X, canvasPos.Y, shiftPressed);
+		MoveActiveHandle (activeHandlePoint, canvasPos, constraint);
 		UpdateHandlePositions ();
 
 		dirty = dirty.Union (ComputeInvalidateRect ());
@@ -193,115 +193,61 @@ public class RectangleHandle : IToolHandle
 			active_handle = handles[HandlePoint.LowerRight];
 	}
 
-	private bool IsHigherThanWide ()
+	/// <returns>Which sides are moved by a handle: -1 for left or top, 1 for right or bottom, and 0 for none.</returns>
+	private static (int Horizontal, int Vertical) GetDirection (HandlePoint handle) => handle switch {
+		HandlePoint.UpperLeft => (-1, -1),
+		HandlePoint.LowerLeft => (-1, 1),
+		HandlePoint.UpperRight => (1, -1),
+		HandlePoint.LowerRight => (1, 1),
+		HandlePoint.Left => (-1, 0),
+		HandlePoint.Up => (0, -1),
+		HandlePoint.Right => (1, 0),
+		HandlePoint.Down => (0, 1),
+		_ => throw new ArgumentOutOfRangeException (nameof (handle)),
+	};
+
+	/// <summary>
+	/// Updates the size of the rectangle depending on which handle was dragged.
+	/// </summary>
+	private void MoveActiveHandle (HandlePoint handle, PointD position, RectangleConstraint constraint)
 	{
-		return end_pt.X - start_pt.X <= end_pt.Y - start_pt.Y;
-	}
+		(int horizontal, int vertical) = GetDirection (handle);
 
-	private void ExpandUniformlyX ()
-	{
-		double x_average = (start_pt.X + end_pt.X) / 2;
-		double y_distance = (end_pt.Y - start_pt.Y) / 2;
+		if (constraint.Mode == RectangleConstraintMode.FixedSize) {
 
-		start_pt = start_pt with { X = x_average - y_distance };
-		end_pt = end_pt with { X = x_average + y_distance };
-	}
+			start_pt = new (
+				horizontal switch { 0 => start_pt.X, < 0 => position.X, _ => position.X - constraint.Width },
+				vertical switch { 0 => start_pt.Y, < 0 => position.Y, _ => position.Y - constraint.Height });
 
-	private void ExpandUniformlyY ()
-	{
-		double y_average = (start_pt.Y + end_pt.Y) / 2;
-		double x_distance = (end_pt.X - start_pt.X) / 2;
+			end_pt = start_pt + new PointD (constraint.Width, constraint.Height);
+			return;
+		}
 
-		start_pt = start_pt with { Y = y_average - x_distance };
-		end_pt = end_pt with { Y = y_average + x_distance };
-	}
+		double? aspectRatio = constraint.Mode == RectangleConstraintMode.FixedRatio ? constraint.Width / constraint.Height : null;
 
-	private void MoveActiveHandle (HandlePoint handle, double x, double y, bool shiftPressed)
-	{
-		// Update the rectangle's size depending on which handle was dragged.
+		ShapeBox box = new (Utility.Lerp (start_pt, end_pt, 0.5f), end_pt.X - start_pt.X, end_pt.Y - start_pt.Y, 0);
+		box = box.Resize (horizontal, vertical, position, aspectRatio, isCentered: false);
 
-		switch (handle) {
-			case HandlePoint.UpperLeft:
-				start_pt = new (x, y);
+		(double left, double right) = MoveSide (horizontal, start_pt.X, end_pt.X, box.Center.X, box.Width);
+		(double top, double bottom) = MoveSide (vertical, start_pt.Y, end_pt.Y, box.Center.Y, box.Height);
 
-				if (shiftPressed) {
-					if (IsHigherThanWide ()) {
-						start_pt = start_pt with { X = end_pt.X - end_pt.Y + start_pt.Y };
-					} else {
-						start_pt = start_pt with { Y = end_pt.Y - end_pt.X + start_pt.X };
-					}
-				}
-				return;
+		start_pt = new (left, top);
+		end_pt = new (right, bottom);
 
-			case HandlePoint.LowerLeft:
-				start_pt = start_pt with { X = x };
-				end_pt = end_pt with { Y = y };
+		// Makes sure that the size consists of whole pixels, and that the opposite side stays exactly in its place.
+		static (double Start, double End) MoveSide (int direction, double start, double end, double center, double size)
+		{
+			size = Math.Round (size);
 
-				if (shiftPressed) {
-					if (IsHigherThanWide ())
-						start_pt = start_pt with { X = end_pt.X - end_pt.Y + start_pt.Y };
-					else
-						end_pt = end_pt with { Y = start_pt.Y + end_pt.X - start_pt.X };
-				}
-				return;
-
-			case HandlePoint.UpperRight:
-				end_pt = end_pt with { X = x };
-				start_pt = start_pt with { Y = y };
-
-				if (shiftPressed) {
-					if (IsHigherThanWide ())
-						end_pt = end_pt with { X = start_pt.X + end_pt.Y - start_pt.Y };
-					else
-						start_pt = start_pt with { Y = end_pt.Y - end_pt.X + start_pt.X };
-				}
-				return;
-
-			case HandlePoint.LowerRight:
-				end_pt = new (x, y);
-
-				if (shiftPressed) {
-					if (IsHigherThanWide ())
-						end_pt = end_pt with { X = start_pt.X + end_pt.Y - start_pt.Y };
-					else
-						end_pt = end_pt with { Y = start_pt.Y + end_pt.X - start_pt.X };
-				}
-				return;
-
-			case HandlePoint.Left:
-				start_pt = start_pt with { X = x };
-
-				if (shiftPressed) {
-					ExpandUniformlyY ();
-				}
-				return;
-
-			case HandlePoint.Up:
-				start_pt = start_pt with { Y = y };
-
-				if (shiftPressed) {
-					ExpandUniformlyX ();
-				}
-				return;
-
-			case HandlePoint.Right:
-				end_pt = end_pt with { X = x };
-
-				if (shiftPressed) {
-					ExpandUniformlyY ();
-				}
-				return;
-
-			case HandlePoint.Down:
-				end_pt = end_pt with { Y = y };
-
-				if (shiftPressed) {
-					ExpandUniformlyX ();
-				}
-				return;
-
-			default:
-				throw new ArgumentOutOfRangeException (nameof (handle));
+			switch (direction) {
+				case < 0:
+					return (end - size, end);
+				case > 0:
+					return (start, start + size);
+				default:
+					start = Math.Round (center - size / 2);
+					return (start, start + size);
+			}
 		}
 	}
 

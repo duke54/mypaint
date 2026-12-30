@@ -33,12 +33,27 @@ namespace Pinta.Core;
 
 public sealed class DocumentSelection
 {
+	/// <summary>
+	/// The coordinates in <see cref="SelectionPolygons"/> are whole numbers, because Clipper doesn't support
+	/// anything else. Therefore, each pixel is divided into this number of steps.
+	/// </summary>
+	public const int StepsPerPixel = 256;
+
 	internal DocumentSelection ()
 	{
 	}
 
+	/// <summary>
+	/// Whether pixels at the edge of a selection can be partially selected.
+	/// Otherwise, each pixel is either completely selected or not selected at all.
+	/// </summary>
+	public static bool UseAntialiasing { get; set; } = true;
+
 	private Path? selection_path;
 
+	/// <summary>
+	/// The outlines of the selected areas. See <see cref="CreatePolygonPoint"/> for the coordinates.
+	/// </summary>
 	public List<List<IntPoint>> SelectionPolygons { get; set; } = [];
 	public Clipper SelectionClipper { get; } = new ();
 
@@ -67,7 +82,8 @@ public sealed class DocumentSelection
 		get {
 			if (selection_path == null) {
 				using Context g = CairoExtensions.CreatePathContext ();
-				selection_path = g.CreatePolygonPath (ConvertToPolygonSet (SelectionPolygons));
+				AppendPolygons (g);
+				selection_path = g.CopyPath ();
 			}
 
 			return selection_path;
@@ -87,12 +103,51 @@ public sealed class DocumentSelection
 		SelectionModified?.Invoke (this, EventArgs.Empty);
 	}
 
+	/// <summary>
+	/// Limits the following drawing operations to the selected area.
+	/// </summary>
 	public void Clip (Context g)
 	{
-		g.AppendPath (SelectionPath);
+		Antialias antialias = g.Antialias;
+
+		// Cairo stores this value together with the clip region.
+		g.Antialias = UseAntialiasing ? Antialias.Default : Antialias.None;
 		g.FillRule = FillRule.EvenOdd;
+		g.AppendPath (SelectionPath);
 		g.Clip ();
+
+		g.Antialias = antialias;
 	}
+
+	private void AppendPolygons (Context g)
+	{
+		foreach (List<IntPoint> polygon in SelectionPolygons) {
+
+			if (polygon.Count == 0)
+				continue;
+
+			g.NewSubPath ();
+
+			foreach (IntPoint point in polygon) {
+				PointD position = GetPosition (point);
+				g.LineTo (position.X, position.Y);
+			}
+
+			g.ClosePath ();
+		}
+	}
+
+	/// <summary>
+	/// Converts a position on the canvas to a point of <see cref="SelectionPolygons"/>.
+	/// </summary>
+	public static IntPoint CreatePolygonPoint (double x, double y)
+		=> new ((long) Math.Round (x * StepsPerPixel), (long) Math.Round (y * StepsPerPixel));
+
+	/// <summary>
+	/// Converts a point of <see cref="SelectionPolygons"/> to a position on the canvas.
+	/// </summary>
+	public static PointD GetPosition (IntPoint point)
+		=> new ((double) point.X / StepsPerPixel, (double) point.Y / StepsPerPixel);
 
 	/// <summary>
 	/// Makes a copy of the Selection.
@@ -117,39 +172,11 @@ public sealed class DocumentSelection
 		foreach (var pA in pintaPolygonSet) {
 			List<IntPoint> newPolygon = new (pA.Count);
 			foreach (PointI p in pA) {
-				newPolygon.Add (new IntPoint (p.X, p.Y));
+				newPolygon.Add (CreatePolygonPoint (p.X, p.Y));
 			}
 			newPolygons.Add (newPolygon);
 		}
 		return newPolygons;
-	}
-
-	/// <summary>
-	/// Convert a Clipper Polygon collection (List[List[IntPoint]]) to a Pinta Polygon set (Point[][]).
-	/// </summary>
-	/// <param name="clipperPolygons">A Clipper Polygon collection.</param>
-	/// <returns>A Pinta Polygon set.</returns>
-	private static IReadOnlyList<IReadOnlyList<PointI>> ConvertToPolygonSet (IReadOnlyList<IReadOnlyList<IntPoint>> clipperPolygons)
-	{
-		var resultingPolygonSet = new PointI[clipperPolygons.Count][];
-
-		int polygonNumber = 0;
-
-		foreach (var ipL in clipperPolygons) {
-			resultingPolygonSet[polygonNumber] = new PointI[ipL.Count];
-
-			int pointNumber = 0;
-
-			foreach (var ip in ipL) {
-				resultingPolygonSet[polygonNumber][pointNumber] = new PointI ((int) ip.X, (int) ip.Y);
-
-				++pointNumber;
-			}
-
-			++polygonNumber;
-		}
-
-		return resultingPolygonSet;
 	}
 
 	/// <summary>
@@ -163,10 +190,9 @@ public sealed class DocumentSelection
 			var newPolygon = new List<IntPoint> ();
 
 			foreach (IntPoint ip in ipL) {
-				double x = ip.X;
-				double y = ip.Y;
+				(double x, double y) = GetPosition (ip);
 				transform.TransformPoint (ref x, ref y);
-				newPolygon.Add (new IntPoint ((long) x, (long) y));
+				newPolygon.Add (CreatePolygonPoint (x, y));
 			}
 
 			newPolygons.Add (newPolygon);
@@ -191,125 +217,32 @@ public sealed class DocumentSelection
 	/// <param name="r">The bounding Rectangle surrounding the ellipse.</param>
 	public void CreateEllipseSelection (RectangleD r)
 	{
-		//These values were calculated in the static CreateEllipsePath method
-		//in Pinta.Core.CairoExtensions, so they were used here as well.
-		double rx = r.Width / 2; //1/2 of the bounding Rectangle Width.
-		double ry = r.Height / 2; //1/2 of the bounding Rectangle Height.
-		double cx = r.X + rx; //The middle of the bounding Rectangle, horizontally speaking.
-		double cy = r.Y + ry; //The middle of the bounding Rectangle, vertically speaking.
-		double c1 = 0.552285; //A constant factor used to give the least approximation error.
+		// The distance between the sides of the polygon and the ellipse is less than a hundredth of a pixel.
+		const double SMALLEST_DISTANCE = 0.01;
 
-		//Clear the Selection Polygons collection to start from a clean slate.
-		SelectionPolygons.Clear ();
+		double radiusX = r.Width / 2;
+		double radiusY = r.Height / 2;
+		PointD center = r.GetCenter ();
 
-		//Calculate an appropriate interval at which to increment t based on
-		//the bounding Rectangle's Width and Height properties. The increment
-		//for t determines how many intermediate Points to calculate for the
-		//ellipse. For each curve, t will go from tInterval to 1. The lower
-		//the value of tInterval, the higher number of intermediate Points
-		//that will be calculated and stored into the Polygon collection.
-		double tInterval = 1d / (r.Width + r.Height);
+		// The distance between a circle and a side of a polygon is r * (1 - cos (angle / 2)), which is about r * angle^2 / 8.
+		double largestAngle = Math.Sqrt (8 * SMALLEST_DISTANCE / Math.Max (1, Math.Max (radiusX, radiusY)));
 
-		//Create a new Polygon to store the upcoming ellipse.
-		List<IntPoint> newPolygon = new List<IntPoint> ((int) (4d / tInterval)) {
-			//These values were also calculated in the CreateEllipsePath method. This is where
-			//the ellipse's 4 curves (and all of the Points on each curve) are determined.
-			//Note: each curve is consecutive to the previous one, but they *do not* overlap,
-			//other than the first/last Point (which is how it is supposed to work).
+		// All four quarters have the same number of points, so that the polygon is symmetrical.
+		int count = 4 * (int) Math.Ceiling (Math.PI / 2 / largestAngle);
 
-			//The starting Point.
-			new IntPoint ((long) (cx + rx), (long) cy)
-		};
+		List<IntPoint> polygon = new (count + 1);
 
-		//Curve 1.
-		newPolygon.AddRange (CalculateCurvePoints (tInterval,
-			cx + rx, cy,
-			cx + rx, cy - c1 * ry,
-			cx + c1 * rx, cy - ry,
-			cx, cy - ry));
-
-		//Curve 2.
-		newPolygon.AddRange (CalculateCurvePoints (tInterval,
-			cx, cy - ry,
-			cx - c1 * rx, cy - ry,
-			cx - rx, cy - c1 * ry,
-			cx - rx, cy));
-
-		//Curve 3.
-		newPolygon.AddRange (CalculateCurvePoints (tInterval,
-			cx - rx, cy,
-			cx - rx, cy + c1 * ry,
-			cx - c1 * rx, cy + ry,
-			cx, cy + ry));
-
-		//Curve 4.
-		newPolygon.AddRange (CalculateCurvePoints (tInterval,
-			cx, cy + ry,
-			cx + c1 * rx, cy + ry,
-			cx + rx, cy + c1 * ry,
-			cx + rx, cy));
-
-		//Add the newly calculated elliptical Polygon.
-		SelectionPolygons.Add (newPolygon);
-		MarkDirty ();
-	}
-
-	/// <summary>
-	/// Calculate each intermediate Point in the specified curve, returning Math.Round(1d / tInterval - 1d) number of Points.
-	/// </summary>
-	/// <param name="tInterval">The increment value for t (should be between 0-1).</param>
-	/// <param name="x0">Starting point X (not included in the returned Point(s)).</param>
-	/// <param name="y0">Starting point Y (not included in the returned Point(s)).</param>
-	/// <param name="x1">Control point 1 X.</param>
-	/// <param name="y1">Control point 1 Y.</param>
-	/// <param name="x2">Control point 2 X.</param>
-	/// <param name="y2">Control point 2 Y.</param>
-	/// <param name="x3">Ending point X (included in the returned Point(s)).</param>
-	/// <param name="y3">Ending point Y (included in the returned Point(s)).</param>
-	/// <returns>Iterator for points of partial polygon</returns>
-	private static IEnumerable<IntPoint> CalculateCurvePoints (
-		double tInterval,
-		double x0,
-		double y0,
-		double x1,
-		double y1,
-		double x2,
-		double y2,
-		double x3,
-		double y3)
-	{
-		//t will go from tInterval to 1d at the interval of tInterval. t starts
-		//at tInterval instead of 0d because the first Point in the curve is
-		//skipped. This is needed because multiple curves will be placed
-		//sequentially after each other and we don't want to have the same
-		//Point be added to the Polygon twice.
-		for (double t = tInterval; t < 1d; t += tInterval) {
-			//There are 3 "layers" in a cubic Bezier curve's calculation. These "layers"
-			//must be calculated for each intermediate Point (for each value of t from
-			//tInterval to 1d). The Points in each "layer" store [the distance between
-			//two consecutive Points from the previous "layer" multiplied by the value
-			//of t (which is between 0d-1d)] plus [the position of the first Point of
-			//the two consecutive Points from the previous "layer"]. This must be
-			//calculated for the X and Y of every consecutive Point in every layer
-			//until the last Point possible is reached, which is the Point on the curve.
-
-			//Note: the code below is an optimized version of the commented explanation above.
-
-			double oneMinusT = 1d - t;
-			double oneMinusTSquared = oneMinusT * oneMinusT;
-			double oneMinusTCubed = oneMinusTSquared * oneMinusT;
-
-			double tSquared = t * t;
-			double tCubed = tSquared * t;
-
-			double oneMinusTSquaredTimesTTimesThree = oneMinusTSquared * t * 3d;
-			double oneMinusTTimesTSquaredTimesThree = oneMinusT * tSquared * 3d;
-
-			yield return new (
-				x: (long) (oneMinusTCubed * x0 + oneMinusTSquaredTimesTTimesThree * x1 + oneMinusTTimesTSquaredTimesThree * x2 + tCubed * x3),
-				y: (long) (oneMinusTCubed * y0 + oneMinusTSquaredTimesTTimesThree * y1 + oneMinusTTimesTSquaredTimesThree * y2 + tCubed * y3)
-			);
+		for (int i = 0; i < count; i++) {
+			(double sin, double cos) = Math.SinCos (2 * Math.PI * i / count);
+			polygon.Add (CreatePolygonPoint (center.X + radiusX * cos, center.Y - radiusY * sin));
 		}
+
+		// The first point is repeated at the end of all polygons.
+		polygon.Add (polygon[0]);
+
+		SelectionPolygons.Clear ();
+		SelectionPolygons.Add (polygon);
+		MarkDirty ();
 	}
 
 	/// <summary>
@@ -390,7 +323,7 @@ public sealed class DocumentSelection
 
 		ClipperOffset clipperOffset = new ();
 		clipperOffset.AddPaths (simplePolygons, JoinType.jtMiter, EndType.etClosedPolygon);
-		clipperOffset.Execute (ref offsetPolygons, delta);
+		clipperOffset.Execute (ref offsetPolygons, delta * StepsPerPixel);
 
 		SelectionPolygons = offsetPolygons;
 		MarkDirty ();
@@ -409,11 +342,11 @@ public sealed class DocumentSelection
 		// corners being added (clockwise) and the first/last Point being the same
 		// should be kept this way; otherwise, problems could result.
 		List<IntPoint> newPolygon = [
-			new (corner1X, corner1Y),
-			new (corner2X, corner1Y),
-			new (corner2X, corner2Y),
-			new (corner1X, corner2Y),
-			new (corner1X, corner1Y)
+			CreatePolygonPoint (corner1X, corner1Y),
+			CreatePolygonPoint (corner2X, corner1Y),
+			CreatePolygonPoint (corner2X, corner2Y),
+			CreatePolygonPoint (corner1X, corner2Y),
+			CreatePolygonPoint (corner1X, corner1Y)
 		];
 
 		return newPolygon;
@@ -430,6 +363,19 @@ public sealed class DocumentSelection
 	}
 
 	/// <summary>
+	/// Returns the smallest rectangle that contains all pixels which are at least partially selected.
+	/// </summary>
+	public RectangleI GetPixelBounds ()
+	{
+		RectangleD bounds = GetBounds ();
+		int left = (int) Math.Floor (bounds.X);
+		int top = (int) Math.Floor (bounds.Y);
+		int right = (int) Math.Ceiling (bounds.X + bounds.Width);
+		int bottom = (int) Math.Ceiling (bounds.Y + bounds.Height);
+		return new (left, top, right - left, bottom - top);
+	}
+
+	/// <summary>
 	/// Returns a rectangle that encloses the entire selection.
 	/// </summary>
 	public RectangleD GetBounds ()
@@ -442,10 +388,11 @@ public sealed class DocumentSelection
 		// Calculate the minimum rectangular bounds that surround the current selection.
 		foreach (List<IntPoint> li in SelectionPolygons) {
 			foreach (IntPoint ip in li) {
-				minX = Math.Min (minX, ip.X);
-				minY = Math.Min (minY, ip.Y);
-				maxX = Math.Max (maxX, ip.X);
-				maxY = Math.Max (maxY, ip.Y);
+				(double x, double y) = GetPosition (ip);
+				minX = Math.Min (minX, x);
+				minY = Math.Min (minY, y);
+				maxX = Math.Max (maxX, x);
+				maxY = Math.Max (maxY, y);
 			}
 		}
 

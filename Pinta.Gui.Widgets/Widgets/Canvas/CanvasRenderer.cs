@@ -99,12 +99,22 @@ public sealed class CanvasRenderer
 				g.Scale (inv_scale, inv_scale);
 			}
 
-			g.Transform (layer.Transform);
+			layer.Clip?.Invoke (g);
 
-			// Use nearest-neighbor interpolation when zoomed in so that there isn't any smoothing.
-			ResamplingMode filter = (scale_ratio <= 1) ? ResamplingMode.NearestNeighbor : ResamplingMode.Bilinear;
+			// A small preview doesn't need an accurate transformation.
+			PointI location = PointI.Zero;
+			using Cairo.ImageSurface? transformed = is_one_to_one ? layer.CreateTransformedSurface (g, surface, out location) : null;
 
-			g.SetSourceSurface (surface, filter);
+			if (transformed is not null) {
+				g.SetSourceSurface (transformed, location.X, location.Y);
+			} else {
+				g.Transform (layer.Transform);
+
+				// Use nearest-neighbor interpolation when zoomed in so that there isn't any smoothing.
+				ResamplingMode filter = (scale_ratio <= 1) ? ResamplingMode.NearestNeighbor : ResamplingMode.Bilinear;
+
+				g.SetSourceSurface (surface, filter);
+			}
 
 			g.PaintWithBlendMode (layer.BlendMode, layer.Opacity);
 			g.Restore ();

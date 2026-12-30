@@ -95,7 +95,7 @@ public sealed class LassoSelectTool : BaseTool
 		if (IsPolygonMode) {
 			PointD p = document.ClampToImageSize (e.PointDouble);
 
-			lasso_polygon.Add (new IntPoint ((long) p.X, (long) p.Y));
+			lasso_polygon.Add (DocumentSelection.CreatePolygonPoint (p.X, p.Y));
 
 			ApplySelection (document);
 		}
@@ -121,7 +121,7 @@ public sealed class LassoSelectTool : BaseTool
 		PointD p = document.ClampToImageSize (e.PointDouble);
 
 		if (IsFreeformMode) {
-			lasso_polygon.Add (new IntPoint ((long) p.X, (long) p.Y));
+			lasso_polygon.Add (DocumentSelection.CreatePolygonPoint (p.X, p.Y));
 
 			ApplySelection (document);
 			return;
@@ -130,7 +130,7 @@ public sealed class LassoSelectTool : BaseTool
 		if (lasso_polygon.Count == 0)
 			return;
 
-		lasso_polygon[lasso_polygon.Count - 1] = new IntPoint (p.X, p.Y);
+		lasso_polygon[lasso_polygon.Count - 1] = DocumentSelection.CreatePolygonPoint (p.X, p.Y);
 
 		ApplySelection (document);
 	}

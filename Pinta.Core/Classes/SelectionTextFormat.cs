@@ -44,7 +44,11 @@ public static class SelectionTextFormat
 		if (polygon[0] != polygon[^1])
 			points = points.Append (polygon[0]);
 
-		return string.Join (',', points.Select (p => string.Create (CultureInfo.InvariantCulture, $"{p.X},{p.Y}")));
+		return string.Join (
+			',',
+			points
+			.Select (DocumentSelection.GetPosition)
+			.Select (p => string.Create (CultureInfo.InvariantCulture, $"{p.X:0.####},{p.Y:0.####}")));
 	}
 
 	/// <returns>The polygons, or null if the text does not describe a selection.</returns>
@@ -88,21 +92,21 @@ public static class SelectionTextFormat
 		List<IntPoint> polygon = new (values.Length / 2);
 
 		for (int i = 0; i < values.Length; i += 2) {
-			if (ParseCoordinate (values[i]) is not long x || ParseCoordinate (values[i + 1]) is not long y)
+			if (ParseCoordinate (values[i]) is not double x || ParseCoordinate (values[i + 1]) is not double y)
 				return null;
 
-			polygon.Add (new IntPoint (x, y));
+			polygon.Add (DocumentSelection.CreatePolygonPoint (x, y));
 		}
 
 		return polygon;
 	}
 
-	private static long? ParseCoordinate (string text)
+	private static double? ParseCoordinate (string text)
 	{
 		if (!double.TryParse (text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
 			return null;
 
 		// The comparison is also false for values that are not a number.
-		return Math.Abs (value) <= MaximumCoordinate ? (long) Math.Round (value) : null;
+		return Math.Abs (value) <= MaximumCoordinate ? value : null;
 	}
 }

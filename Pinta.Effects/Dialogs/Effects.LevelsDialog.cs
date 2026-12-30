@@ -317,7 +317,7 @@ public partial class LevelsDialog : Gtk.Dialog
 		Document doc = workspace.ActiveDocument;
 
 		ImageSurface surface = doc.Layers.CurrentUserLayer.Surface;
-		RectangleI rect = doc.Selection.GetBounds ().ToInt ();
+		RectangleI rect = doc.GetSelectedBounds (canvasOnly: true);
 		histogram_input.Histogram.UpdateHistogram (surface, rect);
 		UpdateOutputHistogram ();
 	}

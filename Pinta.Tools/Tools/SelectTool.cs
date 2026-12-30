@@ -38,6 +38,11 @@ public abstract class SelectTool : BaseTool
 	private readonly IWorkspaceService workspace;
 
 	private SelectionHistoryItem? hist = default;
+
+	/// <summary>
+	/// Whether a rectangle with a fixed size is being placed. In this case, a click is sufficient.
+	/// </summary>
+	private bool is_placing_fixed_size = false;
 	private CombineMode combine_mode = default;
 
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_S);
@@ -62,6 +67,22 @@ public abstract class SelectTool : BaseTool
 	{
 		base.OnBuildToolBar (tb);
 		workspace.SelectionHandler.BuildToolbar (tb, Settings);
+		ConstraintBox.AddTo (tb);
+	}
+
+	private SelectionConstraintBox? constraint_box;
+	private SelectionConstraintBox ConstraintBox => constraint_box ??= new (Settings, GetType ().Name.ToLowerInvariant ());
+
+	/// <summary>
+	/// Shift has the same effect as the fixed ratio 1:1, unless a different limitation is selected.
+	/// </summary>
+	private RectangleConstraint GetConstraint (ToolMouseEventArgs e)
+	{
+		RectangleConstraint constraint = ConstraintBox.Constraint;
+
+		return constraint.Mode == RectangleConstraintMode.None && e.IsShiftPressed
+			? RectangleConstraint.Square
+			: constraint;
 	}
 
 	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)
@@ -84,8 +105,18 @@ public abstract class SelectTool : BaseTool
 			document.PreviousSelection = document.Selection.Clone ();
 			document.Selection.SelectionPolygons.Clear ();
 
+			RectangleConstraint constraint = ConstraintBox.Constraint;
+			is_placing_fixed_size = constraint.Mode == RectangleConstraintMode.FixedSize;
+
+			// The upper left corner follows the mouse if the size is fixed.
+			if (is_placing_fixed_size)
+				handle.Rectangle = new (x, y, constraint.Width, constraint.Height);
+
 			if (!handle.BeginDrag (new PointD (x, y), document.ImageSize))
 				throw new InvalidOperationException ("Should be able to start drawing a new rectangle!");
+
+			if (is_placing_fixed_size)
+				UpdateSelection (document);
 		}
 	}
 
@@ -96,8 +127,13 @@ public abstract class SelectTool : BaseTool
 			return;
 		}
 
-		handle.UpdateDrag (e.PointDouble, e.IsShiftPressed);
+		handle.UpdateDrag (e.PointDouble, GetConstraint (e));
 
+		UpdateSelection (document);
+	}
+
+	private void UpdateSelection (Document document)
+	{
 		ReDraw (document);
 
 		SelectionModeHandler.PerformSelectionMode (document, combine_mode, document.Selection.SelectionPolygons);
@@ -105,10 +141,11 @@ public abstract class SelectTool : BaseTool
 
 	protected override void OnMouseUp (Document document, ToolMouseEventArgs e)
 	{
-		if (handle.HasDragged (e.PointDouble)) {
-			ReDraw (document);
+		if (!handle.IsDragging)
+			return;
 
-			SelectionModeHandler.PerformSelectionMode (document, combine_mode, document.Selection.SelectionPolygons);
+		if (is_placing_fixed_size || handle.HasDragged (e.PointDouble)) {
+			UpdateSelection (document);
 
 			document.Selection.HandleBounds = handle.Rectangle;
 
@@ -135,6 +172,8 @@ public abstract class SelectTool : BaseTool
 			PintaCore.Actions.Edit.Deselect.Activate ();
 		}
 
+		is_placing_fixed_size = false;
+
 		// Update the mouse cursor.
 		UpdateCursor (e.WindowPoint);
 	}
@@ -155,6 +194,7 @@ public abstract class SelectTool : BaseTool
 		base.OnSaveSettings (settings);
 
 		workspace.SelectionHandler.OnSaveSettings (settings);
+		constraint_box?.OnSaveSettings (settings);
 	}
 
 	private void ReDraw (Document document)

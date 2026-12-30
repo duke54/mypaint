@@ -103,16 +103,17 @@ public sealed class ToolBarItem
 
 	public ToolBarItem (string text, string imageId, object? tag)
 	{
-		var actionName = AdjustName (text);
-
 		Text = text;
 		ImageId = imageId;
-		Action = Gio.SimpleAction.New (actionName, null);
+		Action = Gio.SimpleAction.New (CreateActionName (text), null);
 		Tag = tag;
 	}
 
-	private static string AdjustName (string baseName)
-		=> string.Concat (baseName.Where (c => !char.IsWhiteSpace (c)));
+	/// <summary>
+	/// Some characters have a special meaning in the names of actions, for example parentheses.
+	/// </summary>
+	private static string CreateActionName (string text)
+		=> string.Concat (text.Select (c => char.IsAsciiLetterOrDigit (c) ? c.ToString () : c == ' ' ? "" : $"-{(int) c:x}"));
 
 	public string ImageId { get; }
 	public object? Tag { get; }

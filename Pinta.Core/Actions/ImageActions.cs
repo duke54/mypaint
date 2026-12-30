@@ -268,7 +268,7 @@ public sealed class ImageActions
 
 		RectangleI rect = doc.GetSelectedBounds (true);
 
-		CropImageToRectangle (doc, rect, doc.Selection.SelectionPath);
+		CropImageToRectangle (doc, rect, doc.Selection);
 	}
 
 	private void HandlePintaCoreActionsImageAutoCropActivated (object sender, EventArgs e)
@@ -285,7 +285,7 @@ public sealed class ImageActions
 		CropImageToRectangle (doc, rect, /*selection*/ null);
 	}
 
-	void CropImageToRectangle (Document doc, RectangleI rect, Path? selection)
+	void CropImageToRectangle (Document doc, RectangleI rect, DocumentSelection? selection)
 	{
 		if (rect.Width <= 0 || rect.Height <= 0)
 			return;

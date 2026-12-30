@@ -60,8 +60,6 @@ public sealed partial class LayersListViewItem
 		if (document is null || UserLayer is null)
 			throw new InvalidOperationException ($"{nameof (LayersListViewItem)} is not initialized");
 
-		ImageSurface surface = CairoExtensions.CreateImageSurface (Format.Argb32, widthRequest, heightRequest);
-
 		List<Layer> layers = UserLayer.GetLayersToPaint ().ToList ();
 		// For the current layer, show the selection layer too (e.g. when moving the selection's contents).
 		if (UserLayer == document.Layers.CurrentUserLayer && document.Layers.ShowSelectionLayer)
@@ -76,7 +74,16 @@ public sealed partial class LayersListViewItem
 			PintaCore.Workspace,
 			enableLivePreview: false,
 			enableBackgroundPattern: true);
-		canvas_renderer.Initialize (document.ImageSize, new Size (widthRequest, heightRequest));
+
+		// The renderer uses the same scale in both directions.
+		double scale = Math.Min (widthRequest / (double) document.ImageSize.Width, heightRequest / (double) document.ImageSize.Height);
+		Size size = new (
+			Math.Max (1, (int) (document.ImageSize.Width * scale)),
+			Math.Max (1, (int) (document.ImageSize.Height * scale)));
+
+		ImageSurface surface = CairoExtensions.CreateImageSurface (Format.Argb32, size.Width, size.Height);
+
+		canvas_renderer.Initialize (document.ImageSize, size);
 		canvas_renderer.Render (layers, surface, PointI.Zero);
 
 		return surface;

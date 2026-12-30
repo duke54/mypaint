@@ -1204,9 +1204,7 @@ public abstract class BaseEditEngine
 		if (overwrite)
 			g.Operator = Operator.Source;
 
-		g.AppendPath (doc.Selection.SelectionPath);
-		g.FillRule = FillRule.EvenOdd;
-		g.Clip ();
+		doc.Selection.Clip (g);
 
 		g.Antialias = activeEngine.AntiAliasing ? Antialias.Subpixel : Antialias.None;
 

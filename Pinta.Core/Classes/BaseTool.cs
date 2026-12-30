@@ -152,6 +152,12 @@ public abstract class BaseTool
 		=> false;
 
 	/// <summary>
+	/// Specifies if the toolbar button for the quality of the selection should be shown for this tool.
+	/// </summary>
+	protected virtual bool ShowSelectionQualityButton
+		=> ShowAlphaBlendingButton || IsSelectionTool;
+
+	/// <summary>
 	/// Specifies if the tool should use anti-aliasing.
 	/// </summary>
 	public virtual bool UseAntialiasing {
@@ -321,6 +327,9 @@ public abstract class BaseTool
 
 		if (antialiasing_button is not null)
 			settings.PutSetting (SettingNames.ToolAntialias (this), antialiasing_button.SelectedIndex);
+
+		if (ShowSelectionQualityButton)
+			workspace.SelectionHandler.OnSaveSettings (settings);
 	}
 
 	/// <summary>
@@ -427,13 +436,15 @@ public abstract class BaseTool
 		OnBuildToolBar (toolbar);
 
 		// Add alpha-blending and anti-aliasing dropdowns if needed
-		if (ShowAlphaBlendingButton || ShowAntialiasingButton)
+		if (ShowAlphaBlendingButton || ShowAntialiasingButton || ShowSelectionQualityButton)
 			toolbar.Append (Separator);
 
 		if (ShowAntialiasingButton)
 			toolbar.Append (AntialiasingDropDown);
 		if (ShowAlphaBlendingButton)
 			toolbar.Append (AlphaBlendingDropDown);
+		if (ShowSelectionQualityButton)
+			workspace.SelectionHandler.BuildQualityToolbar (toolbar);
 	}
 
 	internal void DoCommit (Document? document) => OnCommit (document);

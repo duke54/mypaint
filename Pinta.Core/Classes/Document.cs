@@ -229,8 +229,7 @@ public sealed class Document
 		Layer layer = Layers.SelectionLayer;
 
 		using Context g = new (Layers.CurrentUserLayer.Surface);
-		selection.Clip (g);
-		layer.DrawWithOperator (g, Operator.Source, opacity: 1.0, transform: true);
+		layer.DrawWithOperator (g, Operator.Over, opacity: 1.0, transform: true);
 
 		Layers.DestroySelectionLayer ();
 		Workspace.Invalidate ();
@@ -284,7 +283,7 @@ public sealed class Document
 	/// <param name="canvasOnly">false for the whole selection, true for the part only on our canvas</param>
 	public RectangleI GetSelectedBounds (bool canvasOnly)
 	{
-		RectangleI bounds = Selection.GetBounds ().ToInt ();
+		RectangleI bounds = Selection.GetPixelBounds ();
 
 		if (canvasOnly)
 			bounds = ClampToImageSize (bounds);

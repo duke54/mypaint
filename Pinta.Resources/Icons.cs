@@ -235,6 +235,12 @@ public static class Icons
 	public const string ToolRectangle = "tool-rectangle-symbolic";
 	public const string ToolShapes = "tool-shapes-symbolic";
 	public const string ToolRectangleRounded = "tool-rectangle-rounded-symbolic";
+	public const string SelectionAntialiased = "selection-antialiased-symbolic";
+	public const string SelectionPixelated = "selection-pixelated-symbolic";
+	public const string SelectionSizeAny = "selection-size-any-symbolic";
+	public const string SelectionSizeFixed = "selection-size-fixed-symbolic";
+	public const string SelectionSizeRatio = "selection-size-ratio-symbolic";
+	public const string SelectionSwapSize = "selection-swap-size-symbolic";
 	public const string ToolSelectEllipse = "tool-select-ellipse-symbolic";
 	public const string ToolSelectLasso = "tool-select-lasso-symbolic";
 	public const string ToolSelectMagicWand = "tool-select-magicwand-symbolic";

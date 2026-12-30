@@ -145,9 +145,7 @@ public sealed class DocumentLayers
 	/// </summary>
 	[MemberNotNull (nameof (selection_layer))]
 	public void CreateSelectionLayer ()
-	{
-		selection_layer = CreateLayer ();
-	}
+		=> CreateSelectionLayer (document.ImageSize.Width, document.ImageSize.Height);
 
 	/// <summary>
 	/// Creates a new SelectionLayer with the specified dimensions.
@@ -156,6 +154,31 @@ public sealed class DocumentLayers
 	public void CreateSelectionLayer (int width, int height)
 	{
 		selection_layer = CreateLayer (null, width, height);
+		selection_layer.Sampling = SelectionSampling;
+		selection_layer.Clip = g => document.Selection.Clip (g);
+	}
+
+	private TransformSampling selection_sampling = TransformSampling.Bicubic;
+
+	/// <summary>
+	/// The method for calculating the pixels when the content of the selection is stretched or rotated.
+	/// </summary>
+	public TransformSampling SelectionSampling {
+		get => selection_sampling;
+		set {
+			if (selection_sampling == value)
+				return;
+
+			selection_sampling = value;
+
+			if (selection_layer is null)
+				return;
+
+			selection_layer.Sampling = value;
+
+			if (ShowSelectionLayer)
+				document.Workspace.Invalidate ();
+		}
 	}
 
 	/// <summary>

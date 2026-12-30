@@ -24,6 +24,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
+using System;
 using System.Collections.Generic;
 using ClipperLib;
 
@@ -71,6 +72,40 @@ public sealed class SelectionModeHandler
 		}
 
 		tb.Append (selection_combo_box);
+	}
+
+	private ToolBarDropDownButton? quality_button;
+
+	/// <summary>
+	/// The user has chosen a different quality for the edges of the selection.
+	/// </summary>
+	public event EventHandler? QualityChanged;
+
+	/// <summary>
+	/// Loads the quality of the selection, which affects all tools.
+	/// </summary>
+	public static void LoadQuality (ISettingsService settings)
+		=> DocumentSelection.UseAntialiasing = settings.GetSetting (SettingNames.SELECTION_QUALITY, 0) == 0;
+
+	/// <summary>
+	/// Adds the button for the quality of the selection.
+	/// </summary>
+	public void BuildQualityToolbar (Gtk.Box tb)
+	{
+		if (quality_button is null) {
+
+			quality_button = new ToolBarDropDownButton ();
+			quality_button.AddItem (Translations.GetString ("Antialiased Selection Quality"), Resources.Icons.SelectionAntialiased);
+			quality_button.AddItem (Translations.GetString ("Pixelated Selection Quality"), Resources.Icons.SelectionPixelated);
+			quality_button.SelectedIndex = DocumentSelection.UseAntialiasing ? 0 : 1;
+
+			quality_button.SelectedItemChanged += (_, _) => {
+				DocumentSelection.UseAntialiasing = quality_button.SelectedIndex == 0;
+				QualityChanged?.Invoke (this, EventArgs.Empty);
+			};
+		}
+
+		tb.Append (quality_button);
 	}
 
 	/// <summary>
@@ -167,6 +202,8 @@ public sealed class SelectionModeHandler
 	{
 		if (selection_combo_box is not null)
 			settings.PutSetting (SettingNames.SELECTION_COMBINE_MODE, selection_combo_box.ComboBox.Active);
+
+		settings.PutSetting (SettingNames.SELECTION_QUALITY, DocumentSelection.UseAntialiasing ? 0 : 1);
 	}
 }
 

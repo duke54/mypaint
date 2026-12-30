@@ -103,7 +103,7 @@ public sealed class ShapePicker : Gtk.MenuButton
 	{
 		Gtk.Label result = Gtk.Label.New (text);
 		result.Halign = Gtk.Align.Start;
-		result.AddCssClass ("heading");
+		result.AddCssClass (AdwaitaStyles.Heading);
 		return result;
 	}
 
@@ -115,7 +115,7 @@ public sealed class ShapePicker : Gtk.MenuButton
 		foreach (ShapeDefinition shape in shapes) {
 
 			Gtk.Button button = Gtk.Button.New ();
-			button.AddCssClass ("flat");
+			button.AddCssClass (AdwaitaStyles.Flat);
 			button.TooltipText = shape.Name;
 			button.SetChild (CreatePreview (() => shape, PREVIEW_SIZE));
 			button.OnClicked += (_, _) => {

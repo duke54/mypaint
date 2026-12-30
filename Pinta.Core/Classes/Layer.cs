@@ -60,6 +60,16 @@ public class Layer : ObservableObject
 	public ImageSurface Surface { get; set; }
 	public Matrix Transform { get; set; }
 
+	/// <summary>
+	/// The method that is used for <see cref="Transform"/>. If this is null, Cairo applies the transformation.
+	/// </summary>
+	public TransformSampling? Sampling { get; set; }
+
+	/// <summary>
+	/// Limits the area in which the layer is visible. This uses the coordinates of the canvas.
+	/// </summary>
+	public Action<Context>? Clip { get; set; }
+
 	public static string OpacityProperty { get; } = nameof (Opacity);
 	public static string HiddenProperty { get; } = nameof (Hidden);
 	public static string NameProperty { get; } = nameof (Name);
@@ -137,12 +147,45 @@ public class Layer : ObservableObject
 	{
 		ctx.Save ();
 
-		if (transform)
-			ctx.Transform (Transform);
+		Clip?.Invoke (ctx);
 
-		ctx.BlendSurface (surface, BlendMode, opacity);
+		PointI location = PointI.Zero;
+		using ImageSurface? transformed = transform ? CreateTransformedSurface (ctx, surface, out location) : null;
+
+		if (transformed is not null) {
+			ctx.BlendSurface (transformed, (PointD) location, BlendMode, opacity);
+		} else {
+			if (transform)
+				ctx.Transform (Transform);
+
+			ctx.BlendSurface (surface, BlendMode, opacity);
+		}
 
 		ctx.Restore ();
+	}
+
+	/// <summary>
+	/// Applies the transformation to the part of a surface that is visible in the context.
+	/// </summary>
+	/// <param name="ctx">The coordinates of the context have to be the coordinates of the canvas.</param>
+	/// <param name="location">The position of the result on the canvas.</param>
+	/// <returns>The transformed part, or null if Cairo has to apply the transformation.</returns>
+	public ImageSurface? CreateTransformedSurface (Context ctx, ImageSurface surface, out PointI location)
+	{
+		location = PointI.Zero;
+
+		if (Sampling is not TransformSampling sampling)
+			return null;
+
+		ctx.ClipExtents (out double left, out double top, out double right, out double bottom);
+
+		location = new ((int) Math.Floor (left), (int) Math.Floor (top));
+
+		RectangleI area = new (
+			location,
+			new Size (Math.Max (1, (int) Math.Ceiling (right) - location.X), Math.Max (1, (int) Math.Ceiling (bottom) - location.Y)));
+
+		return ImageTransformer.Transform (surface, Transform, area, sampling);
 	}
 
 	public void DrawWithOperator (Context ctx, Operator op, double opacity = 1.0, bool transform = true)
@@ -159,11 +202,21 @@ public class Layer : ObservableObject
 	{
 		ctx.Save ();
 
-		if (transform)
-			ctx.Transform (Transform);
+		Clip?.Invoke (ctx);
+
+		PointI location = PointI.Zero;
+		using ImageSurface? transformed = transform ? CreateTransformedSurface (ctx, surface, out location) : null;
+
+		if (transformed is not null) {
+			ctx.SetSourceSurface (transformed, location.X, location.Y);
+		} else {
+			if (transform)
+				ctx.Transform (Transform);
+
+			ctx.SetSourceSurface (surface, 0, 0);
+		}
 
 		ctx.Operator = op;
-		ctx.SetSourceSurface (surface, 0, 0);
 
 		if (opacity >= 1.0)
 			ctx.Paint ();
@@ -248,7 +301,7 @@ public class Layer : ObservableObject
 			_ => throw new InvalidEnumArgumentException (nameof (anchor), (int) anchor, typeof (Anchor)),
 		};
 
-	public virtual void Crop (RectangleI rect, Path? selection)
+	public virtual void Crop (RectangleI rect, DocumentSelection? selection)
 	{
 		ImageSurface dest = CairoExtensions.CreateImageSurface (
 			Format.Argb32,
@@ -259,14 +312,9 @@ public class Layer : ObservableObject
 
 		// Move the selected content to the upper left
 		g.Translate (-rect.X, -rect.Y);
-		g.Antialias = Antialias.None;
 
-		// Optionally, respect the given path.
-		if (selection != null) {
-			g.AppendPath (selection);
-			g.FillRule = Cairo.FillRule.EvenOdd;
-			g.Clip ();
-		}
+		// Optionally, only keep the selected content.
+		selection?.Clip (g);
 
 		g.SetSourceSurface (Surface, 0, 0);
 		g.Paint ();

@@ -93,7 +93,7 @@ public sealed class UserLayer : Layer
 		ApplyTransform (xform, old_size, new_size);
 	}
 
-	public override void Crop (RectangleI rect, Path? selection)
+	public override void Crop (RectangleI rect, DocumentSelection? selection)
 	{
 		base.Crop (rect, selection);
 

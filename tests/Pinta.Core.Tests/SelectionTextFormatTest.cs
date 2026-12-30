@@ -7,6 +7,9 @@ namespace Pinta.Core.Tests;
 [TestFixture]
 internal sealed class SelectionTextFormatTest
 {
+	private static IntPoint P (double x, double y)
+		=> DocumentSelection.CreatePolygonPoint (x, y);
+
 	[Test]
 	public void ParsesDocumentedExample ()
 	{
@@ -14,15 +17,15 @@ internal sealed class SelectionTextFormatTest
 
 		Assert.That (polygons, Is.Not.Null);
 		Assert.That (polygons, Has.Count.EqualTo (1));
-		Assert.That (polygons![0], Is.EqualTo (new IntPoint[] { new (3, 4), new (9, 4), new (9, 19), new (3, 19), new (3, 4) }));
+		Assert.That (polygons![0], Is.EqualTo (new[] { P (3, 4), P (9, 4), P (9, 19), P (3, 19), P (3, 4) }));
 	}
 
 	[Test]
 	public void RoundTrip ()
 	{
 		List<List<IntPoint>> polygons = [
-			[new (0, 0), new (10, 0), new (10, 10), new (0, 0)],
-			[new (20, 20), new (30, 20), new (30, 30), new (20, 30), new (20, 20)],
+			[P (0, 0), P (10, 0), P (10, 10), P (0, 0)],
+			[P (20.25, 20), P (30, 20.7), P (30, 30), P (20, 30.123), P (20.25, 20)],
 		];
 
 		Assert.That (SelectionTextFormat.Parse (SelectionTextFormat.Serialize (polygons)), Is.EqualTo (polygons));
@@ -31,18 +34,20 @@ internal sealed class SelectionTextFormatTest
 	[Test]
 	public void ClosesOpenPolygons ()
 	{
-		string text = SelectionTextFormat.Serialize ([[new (1, 2), new (3, 4), new (5, 6)]]);
+		string text = SelectionTextFormat.Serialize ([[P (1, 2), P (3, 4.5), P (5, 6)]]);
 
-		Assert.That (text, Does.Contain ("\"1,2,3,4,5,6,1,2\""));
+		Assert.That (text, Does.Contain ("\"1,2,3,4.5,5,6,1,2\""));
 	}
 
 	[Test]
 	[SetCulture ("de-DE")]
 	public void DoesNotDependOnCulture ()
 	{
+		Assert.That (SelectionTextFormat.Serialize ([[P (0.5, 0), P (3, 0), P (3, 3)]]), Does.Contain ("\"0.5,0,3,0,3,3,0.5,0\""));
+
 		var polygons = SelectionTextFormat.Parse ("""{ "polygonList": [ "1.6,2,3,4,5,6" ] }""");
 
-		Assert.That (polygons![0][0], Is.EqualTo (new IntPoint (2, 2)));
+		Assert.That (polygons![0][0], Is.EqualTo (P (1.6, 2)));
 	}
 
 	[TestCase (null)]

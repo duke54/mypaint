@@ -158,6 +158,7 @@ public sealed class WorkspaceManager : IWorkspaceService
 		open_documents = [];
 		OpenDocuments = new ReadOnlyCollection<Document> (open_documents);
 		SelectionHandler = new SelectionModeHandler (systemManager);
+		SelectionHandler.QualityChanged += (_, _) => this.Invalidate ();
 
 		chrome_manager = chromeManager;
 		image_formats = imageFormats;

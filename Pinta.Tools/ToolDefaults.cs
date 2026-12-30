@@ -111,6 +111,14 @@ public static class ToolDefaults
 		Prefix<PaintBucketTool> (),
 	];
 
+	/// <summary>
+	/// The selection tools that can have a fixed ratio or a fixed size.
+	/// </summary>
+	private static readonly ImmutableArray<string> constrained_selection_tools = [
+		Prefix<RectangleSelectTool> (),
+		Prefix<EllipseSelectTool> (),
+	];
+
 	private static readonly Lazy<ImmutableArray<ToolOption>> options = new (CreateOptions);
 
 	/// <summary>
@@ -375,6 +383,37 @@ public static class ToolDefaults
 					Translations.GetString ("Polygon")),
 			},
 
+			new () {
+				Id = "selection-quality",
+				Section = ToolOptionSection.Selection,
+				Kind = ToolOptionKind.Choice,
+				Label = Translations.GetString ("Selection quality"),
+				FactoryDefault = 0,
+				SettingKeys = [SELECTION_QUALITY],
+				Choices = CreateChoices (
+					Translations.GetString ("Antialiased"),
+					Translations.GetString ("Pixelated")),
+			},
+			new () {
+				Id = "selection-size",
+				Section = ToolOptionSection.Selection,
+				Kind = ToolOptionKind.Choice,
+				Label = Translations.GetString ("Selection size"),
+				FactoryDefault = 0,
+				SettingKeys = [.. constrained_selection_tools.Select (SettingNames.SelectionConstraintMode)],
+				Choices = CreateChoices ([.. SelectionConstraintBox.ModeLabels]),
+			},
+			.. CreateConstraintOptions (),
+			new () {
+				Id = "move-pixels-sampling",
+				Section = ToolOptionSection.Selection,
+				Kind = ToolOptionKind.Choice,
+				Label = Translations.GetString ("Sampling of moved pixels"),
+				FactoryDefault = TransformSamplingExtensions.All.IndexOf (TransformSampling.Bicubic),
+				SettingKeys = [SettingNames.MOVE_PIXELS_SAMPLING],
+				Choices = CreateChoices ([.. TransformSamplingExtensions.All.Select (sampling => sampling.GetLabel ())]),
+			},
+
 			// --- Text
 
 			new () {
@@ -567,6 +606,26 @@ public static class ToolDefaults
 		];
 	}
 
-	// This belongs to SelectionModeHandler in Pinta.Core
+	private static IEnumerable<ToolOption> CreateConstraintOptions ()
+	{
+		yield return Create ("selection-ratio-width", Translations.GetString ("Width of the fixed ratio"), SelectionConstraintBox.DEFAULT_RATIO_WIDTH, tool => SettingNames.SelectionConstraintRatio (tool, "width"));
+		yield return Create ("selection-ratio-height", Translations.GetString ("Height of the fixed ratio"), SelectionConstraintBox.DEFAULT_RATIO_HEIGHT, tool => SettingNames.SelectionConstraintRatio (tool, "height"));
+		yield return Create ("selection-size-width", Translations.GetString ("Width of the fixed size"), SelectionConstraintBox.DEFAULT_SIZE, tool => SettingNames.SelectionConstraintSize (tool, "width"));
+		yield return Create ("selection-size-height", Translations.GetString ("Height of the fixed size"), SelectionConstraintBox.DEFAULT_SIZE, tool => SettingNames.SelectionConstraintSize (tool, "height"));
+
+		static ToolOption Create (string id, string label, int factoryDefault, Func<string, string> getKey) => new () {
+			Id = id,
+			Section = ToolOptionSection.Selection,
+			Kind = ToolOptionKind.Number,
+			Label = label,
+			FactoryDefault = factoryDefault,
+			SettingKeys = [.. constrained_selection_tools.Select (getKey)],
+			Minimum = 1,
+			Maximum = SelectionConstraintBox.MAXIMUM,
+		};
+	}
+
+	// These belong to SelectionModeHandler in Pinta.Core
 	private const string SELECTION_COMBINE_MODE = "selection-combine-mode";
+	private const string SELECTION_QUALITY = "selection-quality";
 }

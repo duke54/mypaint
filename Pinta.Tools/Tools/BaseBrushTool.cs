@@ -58,6 +58,7 @@ public abstract class BaseBrushTool : BaseTool
 	}
 
 	protected override bool ShowAntialiasingButton => true;
+	protected override bool ShowSelectionQualityButton => true;
 
 	/// <summary>
 	/// Whether the tool draws strokes with a brush tip that has a hardness and a spacing.

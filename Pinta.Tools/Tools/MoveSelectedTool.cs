@@ -25,6 +25,7 @@
 // THE SOFTWARE.
 
 using System;
+using System.Threading.Tasks;
 using Cairo;
 using Pinta.Core;
 
@@ -37,9 +38,12 @@ public sealed class MoveSelectedTool : BaseTransformTool
 	private readonly Matrix original_transform = CairoExtensions.CreateIdentityMatrix ();
 
 	private readonly SystemManager system_manager;
+	private readonly IWorkspaceService workspace;
+
 	public MoveSelectedTool (IServiceProvider services) : base (services)
 	{
 		system_manager = services.GetService<SystemManager> ();
+		workspace = services.GetService<IWorkspaceService> ();
 	}
 
 	public override string Name => Translations.GetString ("Move Selected Pixels");
@@ -57,12 +61,71 @@ public sealed class MoveSelectedTool : BaseTransformTool
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_M);
 	public override int Priority => 5;
 
+	protected override bool ShowSelectionQualityButton => true;
+
+	#region Toolbar
+
+	private Gtk.Label? sampling_label;
+	private ToolBarDropDownButton? sampling_drop_down;
+
+	private ToolBarDropDownButton SamplingDropDown => sampling_drop_down ??= CreateSamplingDropDown ();
+
+	private TransformSampling Sampling => TransformSamplingExtensions.All[SamplingDropDown.SelectedIndex];
+
+	private ToolBarDropDownButton CreateSamplingDropDown ()
+	{
+		ToolBarDropDownButton result = new (showLabel: true);
+
+		foreach (TransformSampling sampling in TransformSamplingExtensions.All)
+			result.AddItem (sampling.GetLabel (), Pinta.Resources.Icons.ToolMove);
+
+		result.SelectedIndex = Settings.GetSetting (
+			SettingNames.MOVE_PIXELS_SAMPLING,
+			TransformSamplingExtensions.All.IndexOf (TransformSampling.Bicubic));
+
+		result.SelectedItemChanged += (_, _) => {
+			if (workspace.HasOpenDocuments)
+				workspace.ActiveDocument.Layers.SelectionSampling = Sampling;
+		};
+
+		return result;
+	}
+
+	protected override void OnBuildToolBar (Gtk.Box tb)
+	{
+		base.OnBuildToolBar (tb);
+
+		tb.Append (sampling_label ??= Gtk.Label.New ($" {Translations.GetString ("Sampling")}: "));
+		tb.Append (SamplingDropDown);
+	}
+
+	protected override void OnSaveSettings (ISettingsService settings)
+	{
+		base.OnSaveSettings (settings);
+
+		if (sampling_drop_down is not null)
+			settings.PutSetting (SettingNames.MOVE_PIXELS_SAMPLING, sampling_drop_down.SelectedIndex);
+	}
+
+	#endregion
+
 	protected override RectangleD GetSourceRectangle (Document document)
 		=> document.Selection.GetBounds ();
+
+	protected override void OnActivated (Document? document)
+	{
+		base.OnActivated (document);
+
+		if (document is not null)
+			document.Layers.SelectionSampling = Sampling;
+	}
 
 	protected override void OnStartTransform (Document document)
 	{
 		base.OnStartTransform (document);
+
+		// The document could have been opened after the tool was selected.
+		document.Layers.SelectionSampling = Sampling;
 
 		// If there is no selection, select the whole image.
 		if (document.Selection.SelectionPolygons.Count == 0) {
@@ -85,23 +148,54 @@ public sealed class MoveSelectedTool : BaseTransformTool
 			document.Layers.SelectionLayer.Opacity = document.Layers.CurrentUserLayer.Opacity;
 			document.Layers.SelectionLayer.Hidden = document.Layers.CurrentUserLayer.Hidden;
 
-			using Context selection_ctx = new (document.Layers.SelectionLayer.Surface);
-			selection_ctx.AppendPath (document.Selection.SelectionPath);
-			selection_ctx.FillRule = FillRule.EvenOdd;
-			selection_ctx.SetSourceSurface (document.Layers.CurrentUserLayer.Surface, 0, 0);
-			selection_ctx.Clip ();
-			selection_ctx.Paint ();
-
-			var surf = document.Layers.CurrentUserLayer.Surface;
+			ImageSurface surf = document.Layers.CurrentUserLayer.Surface;
+			CopySelectedPixels (document, surf, document.Layers.SelectionLayer.Surface);
 
 			using Context surf_ctx = new (surf);
-			surf_ctx.AppendPath (document.Selection.SelectionPath);
-			surf_ctx.FillRule = FillRule.EvenOdd;
+			document.Selection.Clip (surf_ctx);
 			surf_ctx.Operator = Cairo.Operator.Clear;
-			surf_ctx.Fill ();
+			surf_ctx.Paint ();
 		}
 
 		document.Workspace.Invalidate ();
+	}
+
+	/// <summary>
+	/// Copies all pixels that are at least partially selected. The pixels at the edge are copied completely,
+	/// because the selection layer is always limited to the selection when it is drawn.
+	/// </summary>
+	private static void CopySelectedPixels (Document document, ImageSurface source, ImageSurface destination)
+	{
+		RectangleI bounds = document.GetSelectedBounds (canvasOnly: true);
+
+		if (bounds.IsEmpty)
+			return;
+
+		using ImageSurface mask = new (Format.A8, source.Width, source.Height);
+
+		using (Context g = new (mask)) {
+			document.Selection.Clip (g);
+			g.Paint ();
+		}
+
+		mask.Flush ();
+		source.Flush ();
+		destination.Flush ();
+
+		int stride = mask.Stride;
+
+		Parallel.For (bounds.Top, bounds.Bottom + 1, y => {
+
+			ReadOnlySpan<byte> maskRow = mask.GetData ().Slice (y * stride, source.Width);
+			ReadOnlySpan<ColorBgra> sourceRow = source.GetReadOnlyPixelData ().Slice (y * source.Width, source.Width);
+			Span<ColorBgra> destinationRow = destination.GetPixelData ().Slice (y * destination.Width, destination.Width);
+
+			for (int x = bounds.Left; x <= bounds.Right; x++)
+				if (maskRow[x] != 0)
+					destinationRow[x] = sourceRow[x];
+		});
+
+		destination.MarkDirty ();
 	}
 
 	protected override void OnUpdateTransform (Document document, Matrix transform)

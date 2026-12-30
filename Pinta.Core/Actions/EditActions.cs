@@ -372,11 +372,10 @@ public sealed class EditActions
 
 		using Context g = new (doc.Layers.CurrentUserLayer.Surface);
 
-		g.AppendPath (doc.Selection.SelectionPath);
-		g.FillRule = FillRule.EvenOdd;
+		doc.Selection.Clip (g);
 
 		g.SetSourceColor (palette.PrimaryColor);
-		g.Fill ();
+		g.Paint ();
 
 		doc.Workspace.Invalidate ();
 		doc.History.PushNewItem (
@@ -419,11 +418,10 @@ public sealed class EditActions
 
 		using Context g = new (doc.Layers.CurrentUserLayer.Surface);
 
-		g.AppendPath (doc.Selection.SelectionPath);
-		g.FillRule = FillRule.EvenOdd;
+		doc.Selection.Clip (g);
 
 		g.Operator = Cairo.Operator.Clear;
-		g.Fill ();
+		g.Paint ();
 
 		doc.Workspace.Invalidate ();
 

@@ -165,7 +165,7 @@ public sealed class ActionManager
 		statusbar.Append (selection_size);
 
 		workspaceManager.SelectionChanged += delegate {
-			var bounds = workspaceManager.HasOpenDocuments ? workspaceManager.ActiveDocument.Selection.GetBounds () : new RectangleD ();
+			var bounds = workspaceManager.HasOpenDocuments ? workspaceManager.ActiveDocument.Selection.GetPixelBounds () : RectangleI.Zero;
 			selection_size.SetText ($"{bounds.Width}, {bounds.Height}");
 		};
 

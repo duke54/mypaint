@@ -28,6 +28,17 @@ internal static class SettingNames
 
 	internal const string SHAPES_SHAPE = "shapes-shape";
 
+	internal const string MOVE_PIXELS_SAMPLING = "move-pixels-sampling";
+
+	internal static string SelectionConstraintMode (string prefix)
+		=> $"{prefix}-constraint-mode";
+
+	internal static string SelectionConstraintRatio (string prefix, string side)
+		=> $"{prefix}-constraint-ratio-{side}";
+
+	internal static string SelectionConstraintSize (string prefix, string side)
+		=> $"{prefix}-constraint-size-{side}";
+
 	internal static string Arrow1 (string prefix)
 		=> $"{prefix}-arrow1";
 

@@ -91,6 +91,7 @@ internal sealed class MainWindow
 		// The tools read their settings when they are created or first shown, so the
 		// defaults need to be in place before the extensions are initialized.
 		ToolDefaults.Apply (PintaCore.Settings);
+		SelectionModeHandler.LoadQuality (PintaCore.Settings);
 
 		// Initialize extensions
 		string addins_dir = System.IO.Path.Combine (PintaCore.Settings.GetUserSettingsDirectory (), "addins");
