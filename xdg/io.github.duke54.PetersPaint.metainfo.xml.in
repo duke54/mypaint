@@ -22,6 +22,17 @@
     <binary>peters-paint</binary>
   </provides>
   <releases>
+    <release version="0.2.1" date="2026-12-30">
+      <description>
+        <p>Functions of the plugins for paint.net</p>
+        <ul>
+          <li>Align Object can move objects only horizontally or only vertically</li>
+          <li>Cube maps, dithering and further options for DDS files</li>
+          <li>Lossless and premultiplied alpha for AVIF files</li>
+          <li>Auto Crop and Align Object find the exact edges of objects</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-30">
       <description>
         <p>New effects, fill patterns, smooth brush strokes, resolution and more file formats.</p>
