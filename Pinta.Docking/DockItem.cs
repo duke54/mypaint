@@ -50,6 +50,12 @@ public sealed class DockItem : Gtk.Box
 	public string IconName { get; }
 
 	/// <summary>
+	/// Whether the other items receive the space that isn't needed by this item.
+	/// This has to be set before the item is added to a panel.
+	/// </summary>
+	public bool KeepsNaturalHeight { get; init; }
+
+	/// <summary>
 	/// Visible label for the dock item.
 	/// </summary>
 	public string Label {

@@ -33,6 +33,11 @@ public sealed class DockPanel : Gtk.Box
 {
 	internal sealed class DockPanelItem
 	{
+		/// <summary>
+		/// Lists can be very small if there are many items in the panel, but a popover doesn't have this restriction.
+		/// </summary>
+		private const int POPOVER_HEIGHT = 280;
+
 		public DockItem Item { get; }
 		public Gtk.Paned Pane { get; }
 		public Gtk.ToggleButton ReopenButton { get; }
@@ -83,6 +88,7 @@ public sealed class DockPanel : Gtk.Box
 
 			popover.Popdown ();
 			popover.Child = null;
+			Item.HeightRequest = -1;
 
 			Pane.StartChild = Item;
 			Pane.ResizeStartChild = true;
@@ -93,6 +99,9 @@ public sealed class DockPanel : Gtk.Box
 		{
 			Pane.StartChild = null;
 			popover.Child = Item;
+
+			if (!Item.KeepsNaturalHeight)
+				Item.HeightRequest = POPOVER_HEIGHT;
 
 			dock_bar.Append (ReopenButton);
 			ReopenButton.Active = false;
@@ -123,6 +132,8 @@ public sealed class DockPanel : Gtk.Box
 		if (items.Count > 0) {
 			Gtk.Paned pane = items.Last ().Pane;
 			pane.EndChild = panelItem.Pane;
+			pane.ResizeEndChild = !item.KeepsNaturalHeight;
+			pane.ShrinkEndChild = false;
 		} else {
 			panelItem.Pane.Hexpand = true;
 			panelItem.Pane.Halign = Gtk.Align.Fill;

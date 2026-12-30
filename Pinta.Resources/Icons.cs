@@ -53,6 +53,7 @@ public static class StandardIcons
 	public const string EditRedo = "edit-redo-symbolic";
 	public const string EditSelectAll = "edit-select-all-symbolic";
 	public const string EditUndo = "edit-undo-symbolic";
+	public const string ListAdd = "list-add-symbolic";
 	public const string EditSwap = "edit-swap-vert-symbolic";
 
 	public const string GoPrevious = "go-previous-symbolic";
@@ -106,6 +107,8 @@ public static class Icons
 
 	public const string BlendingNormal = "tool-blending-normal-symbolic";
 	public const string BlendingOverwrite = "tool-blending-overwrite-symbolic";
+
+	public const string ColorPanel = "ui-color-panel-symbolic";
 
 	public const string ColorModeColor = "tool-gradient-colormode-color-symbolic";
 	public const string ColorModeTransparency = "tool-gradient-colormode-transparency-symbolic";

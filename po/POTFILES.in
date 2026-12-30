@@ -68,6 +68,7 @@ Pinta.Core/Classes/DocumentHistory.cs
 Pinta.Core/Classes/DocumentLayers.cs
 Pinta.Core/Classes/DocumentSelection.cs
 Pinta.Core/Classes/DocumentWorkspace.cs
+Pinta.Core/Classes/EditableColor.cs
 Pinta.Core/Classes/Fraction.cs
 Pinta.Core/Classes/HsvColor.cs
 Pinta.Core/Classes/IColor.cs
@@ -313,6 +314,12 @@ Pinta.Gui.Widgets/Widgets/ColorPanelWidget.cs
 Pinta.Gui.Widgets/Widgets/ColorPick.cs
 Pinta.Gui.Widgets/Widgets/ColorPickerDialog.cs
 Pinta.Gui.Widgets/Widgets/ColorPickerSlider.cs
+Pinta.Gui.Widgets/Widgets/Colors/ColorDrawing.cs
+Pinta.Gui.Widgets/Widgets/Colors/ColorPanelFocus.cs
+Pinta.Gui.Widgets/Widgets/Colors/ColorSlider.cs
+Pinta.Gui.Widgets/Widgets/Colors/ColorTargetSelector.cs
+Pinta.Gui.Widgets/Widgets/Colors/ColorWheel.cs
+Pinta.Gui.Widgets/Widgets/Colors/ColorsPanel.cs
 Pinta.Gui.Widgets/Widgets/ComboBoxWidget.cs
 Pinta.Gui.Widgets/Widgets/HScaleSpinButtonWidget.cs
 Pinta.Gui.Widgets/Widgets/HistogramWidget.cs
@@ -467,6 +474,7 @@ Pinta/Main.cs
 Pinta/MainWindow.cs
 Pinta/Messages/ActionOptions.cs
 Pinta/Pads/CanvasPad.cs
+Pinta/Pads/ColorsPad.cs
 Pinta/Pads/HistoryPad.cs
 Pinta/Pads/IDockPad.cs
 Pinta/Pads/LayersPad.cs

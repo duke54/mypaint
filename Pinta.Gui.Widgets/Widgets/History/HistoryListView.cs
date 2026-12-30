@@ -62,7 +62,7 @@ public sealed class HistoryListView : Gtk.ScrolledWindow
 		// --- Initialization (Gtk.Widget)
 
 		CanFocus = false;
-		SetSizeRequest (200, 200);
+		SetSizeRequest (200, 60);
 
 		// --- Initialization (Gtk.ScrolledWindow)
 

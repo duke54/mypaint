@@ -566,6 +566,10 @@ internal sealed class MainWindow
 		HistoryPad history_pad = new (PintaCore.Actions.Edit);
 		history_pad.Initialize (dock);
 
+		// Colors pad
+		ColorsPad colors_pad = new (PintaCore.Palette, PintaCore.Settings);
+		colors_pad.Initialize (dock);
+
 		container.Append (dock);
 	}
 
