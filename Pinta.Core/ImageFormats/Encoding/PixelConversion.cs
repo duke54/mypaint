@@ -81,22 +81,56 @@ internal static class PixelConversion
 	}
 
 	/// <summary>
-	/// Loads the pixels from the data of an image file without transparency.
+	/// Loads the pixels from the data of an image file.
 	/// </summary>
-	public static ColorBgra[] DecodeOpaquePixels (byte[] file)
+	/// <returns>Colors with premultiplied alpha</returns>
+	public static ColorBgra[] DecodePixels (byte[] file)
 	{
 		using GLib.Bytes bytes = GLib.Bytes.New (file);
 		using Gio.MemoryInputStream stream = Gio.MemoryInputStream.NewFromBytes (bytes);
 		using Pixbuf pixbuf = Pixbuf.NewFromStream (stream, cancellable: null)!; // NRT: only nullable when an error is thrown
 
+		int channels = pixbuf.NChannels;
 		ColorBgra[] result = new ColorBgra[pixbuf.Width * pixbuf.Height];
-		ReadOnlySpan<byte> data = pixbuf.ReadPixelBytes ().GetRegionSpan<byte> (0, (nuint) (pixbuf.Rowstride * (pixbuf.Height - 1) + pixbuf.NChannels * pixbuf.Width));
+		ReadOnlySpan<byte> data = pixbuf.ReadPixelBytes ().GetRegionSpan<byte> (0, (nuint) (pixbuf.Rowstride * (pixbuf.Height - 1) + channels * pixbuf.Width));
 
 		for (int y = 0; y < pixbuf.Height; y++) {
 			for (int x = 0; x < pixbuf.Width; x++) {
-				ReadOnlySpan<byte> pixel = data.Slice (y * pixbuf.Rowstride + x * pixbuf.NChannels, 3);
-				result[y * pixbuf.Width + x] = ColorBgra.FromBgra (pixel[2], pixel[1], pixel[0], 255);
+				ReadOnlySpan<byte> pixel = data.Slice (y * pixbuf.Rowstride + x * channels, channels);
+				byte alpha = channels == 4 ? pixel[3] : (byte) 255;
+				result[y * pixbuf.Width + x] = ColorBgra.FromBgra (pixel[2], pixel[1], pixel[0], alpha).ToPremultipliedAlpha ();
 			}
+		}
+
+		return result;
+	}
+
+	/// <returns>The bytes of the pixels with straight alpha, in the order red, green, blue, alpha</returns>
+	public static byte[] ToRgba (ImageSurface image)
+	{
+		byte[] result = new byte[image.Width * image.Height * 4];
+
+		ColorBgra[] pixels = ToStraightAlpha (image);
+		for (int i = 0; i < pixels.Length; i++) {
+			result[4 * i] = pixels[i].R;
+			result[4 * i + 1] = pixels[i].G;
+			result[4 * i + 2] = pixels[i].B;
+			result[4 * i + 3] = pixels[i].A;
+		}
+
+		return result;
+	}
+
+	/// <returns>The bytes of the pixels in the order red, green, blue. Transparent parts are white.</returns>
+	public static byte[] ToRgb (ImageSurface image)
+	{
+		byte[] result = new byte[image.Width * image.Height * 3];
+
+		ColorBgra[] pixels = ToOpaque (image);
+		for (int i = 0; i < pixels.Length; i++) {
+			result[3 * i] = pixels[i].R;
+			result[3 * i + 1] = pixels[i].G;
+			result[3 * i + 2] = pixels[i].B;
 		}
 
 		return result;

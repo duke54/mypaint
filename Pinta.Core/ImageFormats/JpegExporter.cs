@@ -33,6 +33,6 @@ public sealed class JpegExporter : ConfigurableExporter
 
 		cancellation.ThrowIfCancellationRequested ();
 
-		return new EncodedImage (data, PixelConversion.DecodeOpaquePixels (data));
+		return new EncodedImage (data, PixelConversion.DecodePixels (data));
 	}
 }

@@ -44,8 +44,8 @@ public sealed class ImageConverterManager
 
 	private static IEnumerable<FormatDescriptor> GetInitialFormats ()
 	{
-		// All the formats supported by Gdk
-		foreach (var format in GdkPixbufExtensions.GetFormats ())
+		// All the formats supported by Gdk. Several libraries can support the same format.
+		foreach (var format in GdkPixbufExtensions.GetFormats ().DistinctBy (GetName).Where (format => GetName (format) is not (HEIF_AND_AVIF or DDS)))
 			yield return CreateFormatDescriptor (format);
 
 		// Create all the formats we have our own importers/exporters for
@@ -69,6 +69,14 @@ public sealed class ImageConverterManager
 			exporter: pdnHandler,
 			supportsLayers: true);
 
+		DdsFormat ddsHandler = new ();
+		yield return new FormatDescriptor (
+			displayPrefix: "DirectDraw Surface",
+			extensions: ["dds", "DDS"],
+			mimes: ["image/x-dds", "image/vnd-ms.dds"],
+			importer: ddsHandler,
+			exporter: ddsHandler);
+
 		NetpbmPortablePixmap netpbmPortablePixmap = new ();
 		FormatDescriptor netpbmPortablePixmapDescriptor = new (
 			displayPrefix: "Netpbm Portable Pixmap",
@@ -81,23 +89,41 @@ public sealed class ImageConverterManager
 		yield return netpbmPortablePixmapDescriptor;
 	}
 
+	/// <summary>
+	/// The name of a library for two formats, which are also supported separately.
+	/// </summary>
+	private const string HEIF_AND_AVIF = "heif/avif";
+
+	/// <summary>
+	/// The own importer supports more variants of this format.
+	/// </summary>
+	private const string DDS = "dds";
+
+	private static string GetName (PixbufFormat format)
+		=> format.GetName ()?.ToLowerInvariant () ??
+			throw new ArgumentException ($"{nameof (format)} has an empty name");
+
 	private static FormatDescriptor CreateFormatDescriptor (PixbufFormat format)
 	{
-		string formatName = format.GetName ()?.ToLowerInvariant () ??
-				throw new ArgumentException ($"{nameof (format)} has an empty name");
-
+		string formatName = GetName (format);
 		string formatNameUpperCase = formatName.ToUpperInvariant ();
 		string[] extensions = formatName switch {
 			"jpeg" => ["jpg", "jpeg", "JPG", "JPEG"],
 			"tiff" => ["tif", "tiff", "TIF", "TIFF"],
+			"heic" => ["heic", "heif", "HEIC", "HEIF"],
 			_ => [formatName, formatNameUpperCase],
 		};
 		GdkPixbufFormat importer = new (formatName);
 		IImageExporter? exporter = formatName switch {
+			"avif" when HeifExporter.IsAvailable => HeifExporter.CreateAvif (),
 			"bmp" => new BmpExporter (),
+			"gif" => new GifExporter (),
+			"heic" when HeifExporter.IsAvailable => HeifExporter.CreateHeic (),
 			"jpeg" when format.IsWritable () => new JpegExporter (),
+			"jxl" when JpegXlExporter.IsAvailable => new JpegXlExporter (),
 			"png" => new PngExporter (),
 			"tga" => new TgaExporter (),
+			"webp" when WebPExporter.IsAvailable => new WebPExporter (),
 			_ when format.IsWritable () => importer,
 			_ => null,
 		};

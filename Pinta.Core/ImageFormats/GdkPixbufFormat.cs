@@ -49,6 +49,8 @@ public class GdkPixbufFormat : IImageImporter, IImageExporter
 
 		Size imageSize = new (effectiveBuffer.Width, effectiveBuffer.Height);
 
+		var (resolution, colorProfile) = ReadMetadata (file);
+
 		Document newDocument = new (
 			PintaCore.Actions,
 			PintaCore.Tools,
@@ -56,7 +58,7 @@ public class GdkPixbufFormat : IImageImporter, IImageExporter
 			imageSize,
 			file,
 			filetype) {
-			Resolution = ReadResolution (file) ?? ImageResolution.Default,
+			Resolution = resolution ?? ImageResolution.Default,
 		};
 
 		Layer layer = newDocument.Layers.AddNewLayer (file.GetDisplayName ());
@@ -64,6 +66,9 @@ public class GdkPixbufFormat : IImageImporter, IImageExporter
 		using Context g = new (layer.Surface);
 
 		g.DrawPixbuf (effectiveBuffer, PointD.Zero);
+
+		if (colorProfile is not null)
+			TiffColorProfile.ConvertToSrgb (layer.Surface, colorProfile);
 
 		return newDocument;
 	}
@@ -79,14 +84,14 @@ public class GdkPixbufFormat : IImageImporter, IImageExporter
 		}
 	}
 
-	private static ImageResolution? ReadResolution (Gio.File file)
+	private static (ImageResolution? Resolution, byte[]? ColorProfile) ReadMetadata (Gio.File file)
 	{
 		try {
 			using GioStream fileStream = new (file.Read (cancellable: null));
 			using BufferedStream stream = new (fileStream);
-			return ImageFileResolution.Read (stream);
+			return (ImageFileResolution.Read (stream), TiffColorProfile.Read (stream));
 		} catch (Exception e) when (e is GLib.GException or NotSupportedException) {
-			return null; // The image itself could be loaded, so this is not a problem.
+			return default; // The image itself could be loaded, so this is not a problem.
 		}
 	}
 

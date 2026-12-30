@@ -76,6 +76,19 @@ internal static class NativeImportResolver
 		return libraryInfo.LibraryPointer;
 	}
 
+	/// <summary>
+	/// Tries to load a library that was registered before.
+	/// </summary>
+	public static bool IsAvailable (string library)
+	{
+		LibraryInfo info = library_infos[library];
+
+		if (info.LibraryPointer == IntPtr.Zero && NativeLibrary.TryLoad (GetOsDependentLibraryName (info), out IntPtr pointer))
+			info.LibraryPointer = pointer;
+
+		return info.LibraryPointer != IntPtr.Zero;
+	}
+
 	private static string GetOsDependentLibraryName (LibraryInfo libraryInfo)
 	{
 		if (RuntimeInformation.IsOSPlatform (OSPlatform.Windows))
