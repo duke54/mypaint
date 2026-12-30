@@ -59,7 +59,29 @@ internal sealed class NewEffectsTest
 		yield return new SquareBlurEffect (services);
 		yield return new SurfaceBlurEffect (services);
 		yield return new SketchBlurEffect (services);
+		yield return new CrystalizeEffect (services);
+		yield return new MorphologyEffect (services);
+		yield return new SpherizeEffect (services);
+		yield return new WavesEffect (services);
 	}
+
+	private static T Create<T> (Action<T> setUp) where T : BaseEffect
+	{
+		T effect = (T) Activator.CreateInstance (typeof (T), services)!;
+		setUp (effect);
+		return effect;
+	}
+
+	private static double GetMeanRed (ImageSurface image)
+	{
+		double sum = 0;
+		foreach (ColorBgra color in image.GetReadOnlyPixelData ())
+			sum += color.R;
+		return sum / (image.Width * image.Height);
+	}
+
+	private static void AssertSamePixels (ImageSurface actual, ImageSurface expected, string message)
+		=> Assert.That (actual.GetReadOnlyPixelData ().SequenceEqual (expected.GetReadOnlyPixelData ()), message);
 
 	// All of these leave an area with a single color unchanged unless other settings are chosen.
 	[TestCaseSource (nameof (CreateAllEffects))]
@@ -72,9 +94,17 @@ internal sealed class NewEffectsTest
 	[Test]
 	public void OnlyTheGivenAreaIsChanged ()
 	{
+		// The cells of the Crystalize effect start in the corner of the area.
 		using ImageSurface source = CreateImage (40, 30, (x, y) => ColorBgra.FromBgr ((byte) (x * 6), (byte) (y * 8), 90));
 		RectangleI area = new (10, 5, 12, 9);
-		IEnumerable<BaseEffect> effects = CreateAllEffects ().Append (new DropShadowEffect (services)).Append (new InvertAlphaEffect (services));
+		IEnumerable<BaseEffect> effects = CreateAllEffects ().Where (effect => effect is not CrystalizeEffect).Concat ([
+			new DropShadowEffect (services),
+			new HalftoneEffect (services),
+			new InvertAlphaEffect (services),
+			new LinocutEffect (services),
+			new OrderedDitherEffect (services),
+			new TurbulenceEffect (services),
+		]);
 
 		foreach (BaseEffect effect in effects) {
 			using ImageSurface full = Render (effect, source);
@@ -266,5 +296,241 @@ internal sealed class NewEffectsTest
 		Assert.That (alpha, Is.Ordered.Descending);
 		Assert.That (alpha[0], Is.InRange (90, 127));
 		Assert.That (alpha[6], Is.Zero);
+	}
+
+	/// <summary>
+	/// A gap between the tiles or a missing tile would show the color of the grout.
+	/// </summary>
+	[Test]
+	public void MosaicTilesCoverTheImage ([Values] MosaicTileShape shape, [Values (5, 24)] int size)
+	{
+		// The corners of cobblestones are round.
+		if (shape == MosaicTileShape.Cobblestone)
+			Assert.Pass ();
+
+		MosaicEffect effect = Create<MosaicEffect> (effect => {
+			effect.Data.TileShape = shape;
+			effect.Data.TileSize = size;
+			effect.Data.GroutWidth = 0;
+			effect.Data.BevelDepth = 0;
+			effect.Data.GroutColor = new Color (0, 1, 0);
+		});
+
+		foreach (ColorBgra color in new[] { gray, half_red }) {
+			using ImageSurface source = CreateImage (97, 64, (_, _) => color);
+			using ImageSurface result = Render (effect, source);
+			for (int y = 0; y < source.Height; y++)
+				for (int x = 0; x < source.Width; x++)
+					Assert.That (ColorBgra.ColorsWithinTolerance (result.GetColorBgra (new PointI (x, y)), color, 2), $"{x}, {y}: {result.GetColorBgra (new PointI (x, y))}");
+		}
+	}
+
+	[Test]
+	public void MosaicSquareTilesShowTheAverageColor ()
+	{
+		MosaicEffect effect = Create<MosaicEffect> (effect => {
+			effect.Data.TileSize = 10;
+			effect.Data.GroutWidth = 0;
+			effect.Data.BevelDepth = 0;
+		});
+
+		using ImageSurface source = CreateImage (40, 40, (x, y) => (x + y) % 2 == 0 ? ColorBgra.Black : ColorBgra.White);
+		using ImageSurface result = Render (effect, source);
+
+		foreach (ColorBgra color in result.GetReadOnlyPixelData ())
+			Assert.That (ColorBgra.ColorsWithinTolerance (color, gray, 2), color.ToString ());
+	}
+
+	[Test]
+	public void MorphologyChangesTheSizeOfShapes ()
+	{
+		using ImageSurface source = CreateImage (20, 20, (x, y) => x == 9 && y == 8 ? ColorBgra.White : ColorBgra.Black);
+
+		MorphologyEffect effect = Create<MorphologyEffect> (effect => {
+			effect.Data.Mode = MorphologyEffect.MorphologyMode.Dilate;
+			effect.Data.Linked = false;
+			effect.Data.Width = 5;
+			effect.Data.Height = 3;
+		});
+
+		using ImageSurface dilated = Render (effect, source);
+		using ImageSurface expected = CreateImage (20, 20, (x, y) => x is >= 7 and <= 11 && y is >= 7 and <= 9 ? ColorBgra.White : ColorBgra.Black);
+		AssertSamePixels (dilated, expected, "Dilate");
+
+		effect.Data.Mode = MorphologyEffect.MorphologyMode.Erode;
+		using ImageSurface eroded = Render (effect, dilated);
+		AssertSamePixels (eroded, source, "Erode");
+	}
+
+	[Test]
+	public void SpherizeOnlyChangesTheSphere ()
+	{
+		// The mock services use an image with this size.
+		using ImageSurface source = CreateImage (250, 250, (x, y) => ColorBgra.FromBgr ((byte) x, (byte) y, 0));
+		SpherizeEffect effect = Create<SpherizeEffect> (effect => effect.Data.Radius = 50);
+		using ImageSurface result = Render (effect, source);
+
+		Assert.That (result.GetColorBgra (new PointI (125, 60)), Is.EqualTo (source.GetColorBgra (new PointI (125, 60))));
+
+		// The center is enlarged, so that a position on the right shows a pixel that is closer to the center.
+		Assert.That (result.GetColorBgra (new PointI (155, 125)).B, Is.InRange (135, 153));
+
+		effect.Data.Amount = -100;
+		using ImageSurface inverse = Render (effect, source);
+		Assert.That (inverse.GetColorBgra (new PointI (155, 125)).B, Is.GreaterThan (157));
+	}
+
+	[Test]
+	public void SquareWavesMoveColumns ()
+	{
+		using ImageSurface source = CreateImage (250, 250, (_, y) => ColorBgra.FromBgr ((byte) y, (byte) y, (byte) y));
+		WavesEffect effect = Create<WavesEffect> (effect => {
+			effect.Data.Waveform = WavesEffect.WavesWaveform.Square;
+			effect.Data.Wavelength = 40;
+			effect.Data.Amplitude = 7;
+		});
+		using ImageSurface result = Render (effect, source);
+
+		int first = result.GetColorBgra (new PointI (125 + 10, 100)).R;
+		int second = result.GetColorBgra (new PointI (125 + 30, 100)).R;
+		Assert.That (new[] { first, second }, Is.EquivalentTo (new[] { 93, 107 }));
+	}
+
+	[Test]
+	public void WavesWithoutAmplitudeChangeNothing ([Values] WavesEffect.WavesPattern pattern)
+	{
+		using ImageSurface source = CreateImage (250, 250, (x, y) => ColorBgra.FromBgr ((byte) x, (byte) y, 0));
+		WavesEffect effect = Create<WavesEffect> (effect => {
+			effect.Data.Pattern = pattern;
+			effect.Data.Amplitude = 0;
+			effect.Data.Quality = 1;
+		});
+		using ImageSurface result = Render (effect, source);
+		AssertSamePixels (result, source, pattern.ToString ());
+	}
+
+	[Test]
+	public void OrderedDitherKeepsTheAverage ([Values] DitherMatrixType matrix, [Values (2, 3, 5)] int levels)
+	{
+		OrderedDitherEffect effect = Create<OrderedDitherEffect> (effect => {
+			effect.Data.Matrix = matrix;
+			effect.Data.Levels = levels;
+		});
+
+		foreach (int value in new[] { 0, 64, 128, 200, 255 }) {
+			using ImageSurface source = CreateImage (64, 64, (_, _) => ColorBgra.FromBgr (0, 0, (byte) value));
+			using ImageSurface result = Render (effect, source);
+
+			// A matrix with 2x2 pixels has only four different thresholds.
+			double tolerance = matrix == DitherMatrixType.Bayer2x2 ? 33 : 9;
+			Assert.That (GetMeanRed (result), Is.EqualTo (value).Within (value is 0 or 255 ? 0 : tolerance));
+
+			foreach (ColorBgra color in result.GetReadOnlyPixelData ())
+				Assert.That (Enumerable.Range (0, levels).Any (level => Math.Abs (color.R - level * 255d / (levels - 1)) <= 0.5));
+		}
+	}
+
+	[Test]
+	public void HalftoneKeepsTheAverage ([Values] HalftoneEffect.HalftonePattern pattern, [Values] bool isMonochrome)
+	{
+		HalftoneEffect effect = Create<HalftoneEffect> (effect => {
+			effect.Data.Pattern = pattern;
+			effect.Data.Monochrome = isMonochrome;
+			effect.Data.Softness = 0;
+			effect.Data.Quality = 4;
+			effect.Data.BlackGeneration = 100;
+		});
+
+		foreach (int value in new[] { 0, 50, 128, 200, 255 }) {
+			using ImageSurface source = CreateImage (160, 160, (_, _) => ColorBgra.FromBgr ((byte) value, (byte) value, (byte) value));
+			using ImageSurface result = Render (effect, source);
+			Assert.That (GetMeanRed (result), Is.EqualTo (value).Within (4));
+		}
+	}
+
+	[Test]
+	public void TurbulenceDependsOnTheSeed ()
+	{
+		using ImageSurface source = CreateImage (60, 60, (_, _) => ColorBgra.Zero);
+		TurbulenceEffect effect = new (services);
+		using ImageSurface first = Render (effect, source);
+		using ImageSurface second = Render (effect, source);
+		effect.Data.Seed = new (1);
+		using ImageSurface third = Render (effect, source);
+
+		AssertSamePixels (second, first, "The same settings must have the same result.");
+		Assert.That (third.GetReadOnlyPixelData ().SequenceEqual (first.GetReadOnlyPixelData ()), Is.False);
+		foreach (ColorBgra color in first.GetReadOnlyPixelData ())
+			Assert.That (color.A, Is.EqualTo (255));
+
+		// White does not change with this mode, and the pattern does not change on white.
+		effect.Data.Seed = new (0);
+		effect.Data.BlendMode = UserBlendOps.GetBlendModeName (BlendMode.Multiply);
+		using ImageSurface white = CreateImage (60, 60, (_, _) => ColorBgra.White);
+		using ImageSurface multiplied = Render (effect, white);
+		AssertSamePixels (multiplied, first, "Multiply");
+	}
+
+	[Test]
+	public void StraightenRotatesTheImage ([Values] StraightenEffect.StraightenSampling sampling)
+	{
+		// A line that falls by 10 degrees
+		double slope = Math.Tan (10 * Math.PI / 180);
+		using ImageSurface source = CreateImage (250, 250, (x, y) => y - 125 > (x - 125) * slope ? ColorBgra.White : ColorBgra.Black);
+		StraightenEffect effect = Create<StraightenEffect> (effect => {
+			effect.Data.Angle = 10;
+			effect.Data.Sampling = sampling;
+		});
+		using ImageSurface result = Render (effect, source);
+
+		foreach (ColorBgra color in result.GetReadOnlyPixelData ())
+			Assert.That (color.A, Is.EqualTo (255));
+
+		foreach (int x in new[] { 0, 60, 125, 190, 249 }) {
+			Assert.That (result.GetColorBgra (new PointI (x, 121)), Is.EqualTo (ColorBgra.Black), $"{x}");
+			Assert.That (result.GetColorBgra (new PointI (x, 129)), Is.EqualTo (ColorBgra.White), $"{x}");
+		}
+	}
+
+	[Test]
+	public void LinocutLinesAreWiderInDarkAreas ([Values] LinocutEffect.LinocutLineMode mode)
+	{
+		LinocutEffect effect = Create<LinocutEffect> (effect => {
+			effect.Data.LineMode = mode;
+			effect.Data.Contrast = 0;
+		});
+
+		foreach (int value in new[] { 0, 60, 128, 190, 255 }) {
+			using ImageSurface source = CreateImage (120, 120, (_, _) => ColorBgra.FromBgr ((byte) value, (byte) value, (byte) value));
+			using ImageSurface result = Render (effect, source);
+			Assert.That (GetMeanRed (result), Is.EqualTo (value).Within (value is 0 or 255 ? 0 : 20));
+		}
+	}
+
+	[Test]
+	public void PointillismDotsHaveTheColorOfTheImage ()
+	{
+		PointillismEffect effect = Create<PointillismEffect> (effect => effect.Data.ColorJitter = 0);
+		using ImageSurface source = CreateImage (60, 60, (_, _) => gray);
+		using ImageSurface result = Render (effect, source);
+
+		int dots = 0;
+		foreach (ColorBgra color in result.GetReadOnlyPixelData ()) {
+			Assert.That (color.R, Is.InRange (127, 255));
+			dots += color == gray ? 1 : 0;
+		}
+		Assert.That (dots, Is.GreaterThan (60 * 60 / 3));
+	}
+
+	[Test]
+	public void StainedGlassHasCellsAndLead ()
+	{
+		StainedGlassEffect effect = Create<StainedGlassEffect> (effect => effect.Data.BevelDepth = 0);
+		using ImageSurface source = CreateImage (90, 90, (_, _) => gray);
+		using ImageSurface result = Render (effect, source);
+		ReadOnlySpan<ColorBgra> pixels = result.GetReadOnlyPixelData ();
+
+		Assert.That (pixels.Count (gray), Is.GreaterThan (90 * 90 / 2));
+		Assert.That (pixels.Count (ColorBgra.Black), Is.GreaterThan (90 * 90 / 50));
 	}
 }

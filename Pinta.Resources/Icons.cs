@@ -123,8 +123,12 @@ public static class Icons
 
 	public const string EffectsAlignObject = "tool-move-symbolic";
 	public const string EffectsArtisticInkSketch = "effects-artistic-inksketch";
+	public const string EffectsArtisticLinocut = "effects-artistic-linocut";
+	public const string EffectsArtisticMosaic = "effects-artistic-mosaic";
 	public const string EffectsArtisticOilPainting = "effects-artistic-oilpainting";
 	public const string EffectsArtisticPencilSketch = "effects-artistic-pencilsketch";
+	public const string EffectsArtisticPointillism = "effects-artistic-pointillism";
+	public const string EffectsArtisticStainedGlass = "effects-artistic-stainedglass";
 	public const string EffectsBlursFragment = "effects-blurs-fragment";
 	public const string EffectsBlursGaussianBlur = "effects-blurs-gaussianblur";
 	public const string EffectsBlursMotionBlur = "effects-blurs-motionblur";
@@ -132,14 +136,19 @@ public static class Icons
 	public const string EffectsBlursUnfocus = "effects-blurs-unfocus";
 	public const string EffectsBlursZoomBlur = "effects-blurs-zoomblur";
 	public const string EffectsColorDithering = "effects-color-dithering";
+	public const string EffectsColorOrderedDither = "effects-color-ordereddither";
 	public const string EffectsDefault = "effects-default-symbolic";
 	public const string EffectsDistortBulge = "effects-distort-bulge";
+	public const string EffectsDistortCrystalize = "effects-distort-crystalize";
 	public const string EffectsDistortDents = "effects-distort-dents";
 	public const string EffectsDistortFrostedGlass = "effects-distort-frostedglass";
+	public const string EffectsDistortMorphology = "effects-distort-morphology";
 	public const string EffectsDistortPixelate = "effects-distort-pixelate";
 	public const string EffectsDistortPolarInversion = "effects-distort-polarinversion";
+	public const string EffectsDistortSpherize = "effects-distort-spherize";
 	public const string EffectsDistortTile = "effects-distort-tile";
 	public const string EffectsDistortTwist = "effects-distort-twist";
+	public const string EffectsDistortWaves = "effects-distort-waves";
 	public const string EffectsNoiseAddNoise = "effects-noise-addnoise";
 	public const string EffectsNoiseMedian = "effects-noise-median";
 	public const string EffectsNoiseReduceNoise = "effects-noise-reducenoise";
@@ -147,14 +156,17 @@ public static class Icons
 	public const string EffectsPhotoRedEyeRemove = "effects-photo-redeyeremove";
 	public const string EffectsPhotoSharpen = "effects-photo-sharpen";
 	public const string EffectsPhotoSoftenPortrait = "effects-photo-softenportrait";
+	public const string EffectsPhotoStraighten = "effects-photo-straighten";
 	public const string EffectsPhotoVignette = "effects-photo-vignette";
 	public const string EffectsRenderCells = "effects-render-cells";
 	public const string EffectsRenderClouds = "effects-render-clouds";
 	public const string EffectsRenderJuliaFractal = "effects-render-juliafractal";
 	public const string EffectsRenderMandelbrotFractal = "effects-render-mandelbrotfractal";
+	public const string EffectsRenderTurbulence = "effects-render-turbulence";
 	public const string EffectsRenderVoronoiDiagram = "effects-render-voronoidiagram";
 	public const string EffectsStylizeEdgeDetect = "effects-stylize-edgedetect";
 	public const string EffectsStylizeEmboss = "effects-stylize-emboss";
+	public const string EffectsStylizeHalftone = "effects-stylize-halftone";
 	public const string EffectsStylizeOutline = "effects-stylize-outline";
 	public const string EffectsStylizeRelief = "effects-stylize-relief";
 

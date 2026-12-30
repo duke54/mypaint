@@ -75,13 +75,44 @@ public sealed class SimpleEffectDialog : Gtk.Dialog
 
 		// --- Initialization
 
-		Gtk.Box contentAreaBox = this.GetContentAreaBox ();
-		contentAreaBox.Spacing = 12;
-		contentAreaBox.SetAllMargins (6);
+		Gtk.Box settingsBox = Gtk.Box.New (Gtk.Orientation.Vertical, 12);
 		foreach (var widget in GenerateDialogWidgets (effectData, localizer, workspace))
-			contentAreaBox.Append (widget);
+			settingsBox.Append (widget);
+
+		// Some effects have more settings than fit on a small screen.
+		Gtk.ScrolledWindow scrolledSettings = Gtk.ScrolledWindow.New ();
+		scrolledSettings.HscrollbarPolicy = Gtk.PolicyType.Never;
+		scrolledSettings.OverlayScrolling = false;
+		scrolledSettings.PropagateNaturalHeight = true;
+		scrolledSettings.MaxContentHeight = GetScreenHeight (parent) - RESERVED_HEIGHT;
+		scrolledSettings.Child = settingsBox;
+
+		Gtk.Box contentAreaBox = this.GetContentAreaBox ();
+		contentAreaBox.SetAllMargins (6);
+		contentAreaBox.Append (scrolledSettings);
+
+		// The enter key would open the list instead of closing the dialog.
+		if (settingsBox.GetFirstChild () is ComboBoxWidget)
+			GetWidgetForResponse ((int) Gtk.ResponseType.Ok)?.GrabFocus ();
 
 		OnClose += (_, _) => HandleClose ();
+	}
+
+	// Enough for the title, the buttons, and the panel of the desktop
+	private const int RESERVED_HEIGHT = 200;
+
+	private static int GetScreenHeight (Gtk.Window window)
+	{
+		const int FALLBACK = 800;
+
+		if (((Gtk.Native) window).GetSurface () is not Gdk.Surface surface)
+			return FALLBACK;
+
+		if (surface.GetDisplay ().GetMonitorAtSurface (surface) is not Gdk.Monitor monitor)
+			return FALLBACK;
+
+		monitor.GetGeometry (out Gdk.Rectangle geometry);
+		return Math.Max (FALLBACK / 2, geometry.Height);
 	}
 
 	/// <summary>
