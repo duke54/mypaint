@@ -42,10 +42,19 @@ public sealed class EffectsManager
 	private readonly ActionManager action_manager;
 	private readonly ChromeManager chrome_manager;
 	private readonly LivePreviewManager live_preview_manager;
+	private readonly WorkspaceManager workspace_manager;
+
+	/// <summary>
+	/// The effect that was applied most recently, with the settings that were used.
+	/// </summary>
+	private BaseEffect? last_effect;
+	private Type? last_effect_type;
+
 	internal EffectsManager (
 		ActionManager actionManager,
 		ChromeManager chromeManager,
-		LivePreviewManager livePreviewManager)
+		LivePreviewManager livePreviewManager,
+		WorkspaceManager workspaceManager)
 	{
 		adjustments = [];
 		effects = [];
@@ -54,6 +63,9 @@ public sealed class EffectsManager
 		action_manager = actionManager;
 		chrome_manager = chromeManager;
 		live_preview_manager = livePreviewManager;
+		workspace_manager = workspaceManager;
+
+		action_manager.Effects.RepeatEffect.Activated += (_, _) => RepeatLastEffect ();
 	}
 
 	/// <summary>
@@ -118,12 +130,33 @@ public sealed class EffectsManager
 			effect.Icon);
 
 		chrome_manager.Application.AddCommand (action);
-		action.Activated += (o, args) => live_preview_manager.Start (effect);
+		action.Activated += (_, _) => ApplyEffect (effect, effectType);
 
 		action_manager.Effects.AddEffect (effect.EffectMenuCategory, action);
 
 		effects.Add (effectType, action);
 		effects_categories.Add (effectType, effect.EffectMenuCategory);
+	}
+
+	private async void ApplyEffect (BaseEffect effect, Type effectType)
+	{
+		if (!await live_preview_manager.RunAsync (effect, configure: true))
+			return;
+
+		// Store a copy, because the settings of the effect can be changed and then
+		// cancelled the next time that its dialog is opened.
+		last_effect = effect.Clone ();
+		last_effect_type = effectType;
+
+		action_manager.Effects.ShowRepeatEffect (effect.Name);
+	}
+
+	private async void RepeatLastEffect ()
+	{
+		if (last_effect is null || live_preview_manager.IsEnabled || !workspace_manager.HasOpenDocuments)
+			return;
+
+		await live_preview_manager.RunAsync (last_effect, configure: false);
 	}
 
 	/// <summary>
@@ -142,6 +175,12 @@ public sealed class EffectsManager
 		effects.Remove (effectType);
 		action_manager.Effects.RemoveEffect (category, action);
 		effects_categories.Remove (effectType);
+
+		if (last_effect_type == effectType) {
+			last_effect = null;
+			last_effect_type = null;
+			action_manager.Effects.HideRepeatEffect ();
+		}
 	}
 
 	/// <summary>

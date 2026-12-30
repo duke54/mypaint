@@ -41,6 +41,12 @@ public sealed class EditActions
 	public Command Paste { get; }
 	public Command PasteIntoNewLayer { get; }
 	public Command PasteIntoNewImage { get; }
+	public Command CopySelection { get; }
+	public Command PasteSelection { get; }
+	public Command PasteSelectionUnion { get; }
+	public Command PasteSelectionExclude { get; }
+	public Command PasteSelectionIntersect { get; }
+	public Command PasteSelectionXor { get; }
 	public Command EraseSelection { get; }
 	public Command FillSelection { get; }
 	public Command InvertSelection { get; }
@@ -122,6 +128,44 @@ public sealed class EditActions
 			null,
 			Resources.StandardIcons.EditPaste,
 			shortcuts: ["<Shift>V", "<Primary><Alt>V"]);
+
+		CopySelection = new Command (
+			"copyselection",
+			Translations.GetString ("Copy Selection"),
+			null,
+			Resources.StandardIcons.EditCopy,
+			shortcuts: ["<Primary><Alt><Shift>C"]);
+
+		PasteSelection = new Command (
+			"pasteselection",
+			Translations.GetString ("Replace"),
+			null,
+			Resources.StandardIcons.EditPaste,
+			shortcuts: ["<Primary><Alt><Shift>V"]);
+
+		PasteSelectionUnion = new Command (
+			"pasteselectionunion",
+			Translations.GetString ("Add (Union)"),
+			null,
+			Resources.StandardIcons.EditPaste);
+
+		PasteSelectionExclude = new Command (
+			"pasteselectionexclude",
+			Translations.GetString ("Exclude"),
+			null,
+			Resources.StandardIcons.EditPaste);
+
+		PasteSelectionIntersect = new Command (
+			"pasteselectionintersect",
+			Translations.GetString ("Intersect"),
+			null,
+			Resources.StandardIcons.EditPaste);
+
+		PasteSelectionXor = new Command (
+			"pasteselectionxor",
+			Translations.GetString ("Invert (Xor)"),
+			null,
+			Resources.StandardIcons.EditPaste);
 
 		EraseSelection = new Command (
 			"eraseselection",
@@ -209,6 +253,17 @@ public sealed class EditActions
 		paste_section.AppendItem (PasteIntoNewLayer.CreateMenuItem ());
 		paste_section.AppendItem (PasteIntoNewImage.CreateMenuItem ());
 
+		Gio.Menu paste_selection_menu = Gio.Menu.New ();
+		paste_selection_menu.AppendItem (PasteSelection.CreateMenuItem ());
+		paste_selection_menu.AppendItem (PasteSelectionUnion.CreateMenuItem ());
+		paste_selection_menu.AppendItem (PasteSelectionExclude.CreateMenuItem ());
+		paste_selection_menu.AppendItem (PasteSelectionIntersect.CreateMenuItem ());
+		paste_selection_menu.AppendItem (PasteSelectionXor.CreateMenuItem ());
+
+		Gio.Menu copy_selection_section = Gio.Menu.New ();
+		copy_selection_section.AppendItem (CopySelection.CreateMenuItem ());
+		copy_selection_section.AppendSubmenu (Translations.GetString ("Paste Selection"), paste_selection_menu);
+
 		Gio.Menu sel_section = Gio.Menu.New ();
 		sel_section.AppendItem (SelectAll.CreateMenuItem ());
 		sel_section.AppendItem (Deselect.CreateMenuItem ());
@@ -230,6 +285,7 @@ public sealed class EditActions
 		menu.AppendItem (Undo.CreateMenuItem ());
 		menu.AppendItem (Redo.CreateMenuItem ());
 		menu.AppendSection (null, paste_section);
+		menu.AppendSection (null, copy_selection_section);
 		menu.AppendSection (null, sel_section);
 		menu.AppendSection (null, edit_sel_section);
 		menu.AppendSection (null, palette_section);
@@ -246,6 +302,13 @@ public sealed class EditActions
 			Paste,
 			PasteIntoNewLayer,
 			PasteIntoNewImage,
+
+			CopySelection,
+			PasteSelection,
+			PasteSelectionUnion,
+			PasteSelectionExclude,
+			PasteSelectionIntersect,
+			PasteSelectionXor,
 
 			SelectAll,
 			Deselect,
@@ -289,6 +352,7 @@ public sealed class EditActions
 			if (workspace.HasOpenDocuments)
 				visible = workspace.ActiveDocument.Selection.Visible;
 
+			CopySelection.Sensitive = visible;
 			Deselect.Sensitive = visible;
 			EraseSelection.Sensitive = visible;
 			FillSelection.Sensitive = visible;

@@ -94,9 +94,9 @@ public static class PintaCore
 		WorkspaceManager workspace = new (system, chrome, imageFormats);
 		ToolManager tools = new (workspace, chrome);
 		PaletteManager palette = new (settings, paletteFormats);
-		ActionManager actions = new (chrome, imageFormats, paletteFormats, palette, recentFiles, system, tools, workspace);
+		ActionManager actions = new (chrome, imageFormats, paletteFormats, palette, preferences, recentFiles, system, tools, workspace);
 		LivePreviewManager livePreview = new (workspace, tools, system, chrome);
-		EffectsManager effects = new (actions, chrome, livePreview);
+		EffectsManager effects = new (actions, chrome, livePreview, workspace);
 		CanvasGridManager canvasGrid = new (workspace, settings);
 
 		// --- Service manager

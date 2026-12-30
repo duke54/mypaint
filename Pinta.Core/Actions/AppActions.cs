@@ -54,7 +54,7 @@ public sealed class AppActions
 			Translations.GetString ("Settings..."),
 			Translations.GetString ("Settings"),
 			Resources.StandardIcons.EmblemSystem,
-			shortcuts: ["<Primary>comma"]);
+			shortcuts: ["<Alt>X"]);
 	}
 
 	public void RegisterActions (Gtk.Application app)

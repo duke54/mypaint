@@ -35,10 +35,21 @@ public sealed class FileActions
 	public Command New { get; }
 	public Command NewScreenshot { get; }
 	public Command Open { get; }
+	public Command ClearRecentFiles { get; }
 	public Command Close { get; }
 	public Command Save { get; }
 	public Command SaveAs { get; }
 	public Command Print { get; }
+
+	/// <summary>
+	/// Opens a recently-used file. The parameter is the URI of the file.
+	/// </summary>
+	public Gio.SimpleAction OpenRecent { get; }
+
+	/// <summary>
+	/// The recently-used files, which are updated whenever the list changes.
+	/// </summary>
+	public Gio.Menu OpenRecentMenu { get; } = Gio.Menu.New ();
 
 	public event EventHandler<ModifyCompressionEventArgs>? ModifyCompression;
 
@@ -75,6 +86,14 @@ public sealed class FileActions
 			Resources.StandardIcons.DocumentOpen,
 			shortcuts: ["<Primary>O"]
 		) { ShortLabel = Translations.GetString ("Open") };
+
+		OpenRecent = Gio.SimpleAction.New ("openrecent", GLib.VariantType.String);
+
+		ClearRecentFiles = new Command (
+			"clearrecentfiles",
+			Translations.GetString ("Clear This List"),
+			null,
+			null);
 
 		Close = new Command (
 			"close",
@@ -122,6 +141,7 @@ public sealed class FileActions
 		menu.AppendItem (New.CreateMenuItem ());
 		menu.AppendItem (NewScreenshot.CreateMenuItem ());
 		menu.AppendItem (Open.CreateMenuItem ());
+		menu.AppendSubmenu (Translations.GetString ("Open Recent"), OpenRecentMenu);
 		menu.AppendSection (null, save_section);
 		menu.AppendSection (null, close_section);
 #if false
@@ -133,11 +153,14 @@ public sealed class FileActions
 			New,
 			NewScreenshot,
 			Open,
+			ClearRecentFiles,
 
 			Save,
 			SaveAs,
 
 			Close]);
+
+		application.AddAction (OpenRecent);
 
 		if (!isMac)
 			application.AddCommand (app.Exit); // This is part of the application menu on macOS

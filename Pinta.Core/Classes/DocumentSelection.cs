@@ -351,6 +351,26 @@ public sealed class DocumentSelection
 	}
 
 	/// <summary>
+	/// Removes the parts of the selection that are outside of the image.
+	/// </summary>
+	/// <returns>Whether any part of the selection remains.</returns>
+	internal bool LimitToImage (Size imageSize)
+	{
+		List<List<IntPoint>> resultingPolygons = [];
+
+		SelectionClipper.AddPaths (SelectionPolygons, PolyType.ptSubject, true);
+		SelectionClipper.AddPath (CreateRectanglePolygon (new RectangleD (0, 0, imageSize.Width, imageSize.Height)), PolyType.ptClip, true);
+		SelectionClipper.Execute (ClipType.ctIntersection, resultingPolygons);
+		SelectionClipper.Clear ();
+
+		SelectionPolygons = resultingPolygons;
+		HandleBounds = GetBounds ();
+		MarkDirty ();
+
+		return resultingPolygons.Count > 0;
+	}
+
+	/// <summary>
 	/// Expands or contracts the selection by a specified amount.
 	/// </summary>
 	/// <param name='delta'>

@@ -30,6 +30,7 @@
 
 using System;
 using System.ComponentModel;
+using System.Threading.Tasks;
 using Cairo;
 using Debug = System.Diagnostics.Debug;
 
@@ -68,6 +69,16 @@ public sealed class LivePreviewManager : ILivePreview
 	public bool IsEnabled { get; private set; }
 
 	public async void Start (BaseEffect effect)
+		=> await RunAsync (effect, configure: true);
+
+	/// <summary>
+	/// Applies an effect to the current layer.
+	/// </summary>
+	/// <param name="configure">
+	/// Whether to ask for the settings of the effect. If this is false, the effect is applied with its current settings.
+	/// </param>
+	/// <returns>Whether the effect was applied. This is false if the effect was cancelled.</returns>
+	internal async Task<bool> RunAsync (BaseEffect effect, bool configure)
 	{
 		if (IsEnabled)
 			throw new InvalidOperationException ("LivePreviewManager.Start() called while live preview is already enabled.");
@@ -139,7 +150,7 @@ public sealed class LivePreviewManager : ILivePreview
 				}
 			);
 
-			bool userConfirmed = !effect.IsConfigurable || await effect.LaunchConfiguration ();
+			bool userConfirmed = !configure || !effect.IsConfigurable || await effect.LaunchConfiguration ();
 
 			chrome.MainWindowBusy = true;
 
@@ -147,7 +158,7 @@ public sealed class LivePreviewManager : ILivePreview
 				Debug.WriteLine ("User decided not to proceed with the render");
 				renderHandle.Cancel ();
 				await renderHandle.Task;
-				return;
+				return false;
 			}
 
 			// The user confirmed, so show progress dialog
@@ -167,7 +178,7 @@ public sealed class LivePreviewManager : ILivePreview
 				Debug.WriteLine ("User decided to cancel the render");
 				renderHandle.Cancel ();
 				await renderHandle.Task;
-				return;
+				return false;
 			}
 
 			// Was not canceled, so finally apply
@@ -182,6 +193,8 @@ public sealed class LivePreviewManager : ILivePreview
 			context.Restore ();
 
 			workspace.ActiveDocument.History.PushNewItem (historyItem);
+
+			return true;
 
 		} finally {
 

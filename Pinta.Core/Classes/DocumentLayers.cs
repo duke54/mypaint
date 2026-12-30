@@ -374,6 +374,24 @@ public sealed class DocumentLayers
 	}
 
 	/// <summary>
+	/// Moves a layer to another position in the layer collection, and makes it the current layer.
+	/// </summary>
+	public void MoveLayer (int oldIndex, int newIndex)
+	{
+		if (oldIndex == newIndex)
+			return;
+
+		UserLayer layer = user_layers[oldIndex];
+
+		DeleteLayer (oldIndex);
+		Insert (layer, newIndex);
+
+		CurrentUserLayerIndex = newIndex;
+
+		SelectedLayerChanged?.Invoke (this, EventArgs.Empty);
+	}
+
+	/// <summary>
 	/// Set the current user layer to the index specified.
 	/// </summary>
 	public void SetCurrentUserLayer (int i)

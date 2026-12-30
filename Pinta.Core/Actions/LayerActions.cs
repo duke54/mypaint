@@ -40,6 +40,13 @@ public sealed class LayerActions
 	public Command RotateZoom { get; }
 	public Command MoveLayerUp { get; }
 	public Command MoveLayerDown { get; }
+	public Command MoveLayerToTop { get; }
+	public Command MoveLayerToBottom { get; }
+	public Command GoToTopLayer { get; }
+	public Command GoToLayerAbove { get; }
+	public Command GoToLayerBelow { get; }
+	public Command GoToBottomLayer { get; }
+	public Command ToggleVisibility { get; }
 	public Command Properties { get; }
 
 	private readonly ChromeManager chrome;
@@ -48,13 +55,15 @@ public sealed class LayerActions
 	private readonly ToolManager tools;
 	private readonly WorkspaceManager workspace;
 	private readonly ImageActions image;
+	private readonly PreferencesManager preferences;
 	public LayerActions (
 		ChromeManager chrome,
 		ImageConverterManager imageFormats,
 		RecentFileManager recentFiles,
 		ToolManager tools,
 		WorkspaceManager workspace,
-		ImageActions image)
+		ImageActions image,
+		PreferencesManager preferences)
 	{
 		AddNewLayer = new Command (
 			"addnewlayer",
@@ -108,17 +117,68 @@ public sealed class LayerActions
 			null,
 			Resources.Icons.LayerRotateZoom);
 
+		ToggleVisibility = new Command (
+			"togglelayervisibility",
+			Translations.GetString ("Toggle Layer Visibility"),
+			null,
+			Resources.Icons.LayerProperties,
+			shortcuts: ["<Primary>comma"]);
+
+		GoToTopLayer = new Command (
+			"gotolayertop",
+			Translations.GetString ("Go to Top Layer"),
+			null,
+			Resources.Icons.LayerMoveUp,
+			shortcuts: ["<Primary><Alt>Page_Up"]);
+
+		GoToLayerAbove = new Command (
+			"gotolayerabove",
+			Translations.GetString ("Go to Layer Above"),
+			null,
+			Resources.Icons.LayerMoveUp,
+			shortcuts: ["<Alt>Page_Up"]);
+
+		GoToLayerBelow = new Command (
+			"gotolayerbelow",
+			Translations.GetString ("Go to Layer Below"),
+			null,
+			Resources.Icons.LayerMoveDown,
+			shortcuts: ["<Alt>Page_Down"]);
+
+		GoToBottomLayer = new Command (
+			"gotolayerbottom",
+			Translations.GetString ("Go to Bottom Layer"),
+			null,
+			Resources.Icons.LayerMoveDown,
+			shortcuts: ["<Primary><Alt>Page_Down"]);
+
+		MoveLayerToTop = new Command (
+			"movelayertotop",
+			Translations.GetString ("Move Layer to Top"),
+			null,
+			Resources.Icons.LayerMoveUp,
+			shortcuts: ["<Primary><Alt><Shift>Page_Up"]);
+
 		MoveLayerUp = new Command (
 			"movelayerup",
 			Translations.GetString ("Move Layer Up"),
 			null,
-			Resources.Icons.LayerMoveUp);
+			Resources.Icons.LayerMoveUp,
+			shortcuts: ["<Alt><Shift>Page_Up"]);
 
 		MoveLayerDown = new Command (
 			"movelayerdown",
 			Translations.GetString ("Move Layer Down"),
 			null,
-			Resources.Icons.LayerMoveDown);
+			Resources.Icons.LayerMoveDown,
+			shortcuts: ["<Alt><Shift>Page_Down"]);
+
+		MoveLayerToBottom = new Command (
+			"movelayertobottom",
+			Translations.GetString ("Move Layer to Bottom"),
+			null,
+			Resources.Icons.LayerMoveDown,
+			shortcuts: ["<Primary><Alt><Shift>Page_Down"]);
 
 		Properties = new Command (
 			"properties",
@@ -133,20 +193,46 @@ public sealed class LayerActions
 		this.tools = tools;
 		this.workspace = workspace;
 		this.image = image;
+		this.preferences = preferences;
 	}
 
 	public void RegisterActions (Gtk.Application app, Gio.Menu menu)
 	{
+		Gio.Menu edit_section = Gio.Menu.New ();
+		edit_section.AppendItem (AddNewLayer.CreateMenuItem ());
+		edit_section.AppendItem (DeleteLayer.CreateMenuItem ());
+		edit_section.AppendItem (DuplicateLayer.CreateMenuItem ());
+		edit_section.AppendItem (MergeLayerDown.CreateMenuItem ());
+		edit_section.AppendItem (ToggleVisibility.CreateMenuItem ());
+
+		Gio.Menu import_section = Gio.Menu.New ();
+		import_section.AppendItem (ImportFromFile.CreateMenuItem ());
+
 		Gio.Menu flip_section = Gio.Menu.New ();
 		flip_section.AppendItem (FlipHorizontal.CreateMenuItem ());
 		flip_section.AppendItem (FlipVertical.CreateMenuItem ());
 		flip_section.AppendItem (RotateZoom.CreateMenuItem ());
 
+		Gio.Menu go_to_section = Gio.Menu.New ();
+		go_to_section.AppendItem (GoToTopLayer.CreateMenuItem ());
+		go_to_section.AppendItem (GoToLayerAbove.CreateMenuItem ());
+		go_to_section.AppendItem (GoToLayerBelow.CreateMenuItem ());
+		go_to_section.AppendItem (GoToBottomLayer.CreateMenuItem ());
+
+		Gio.Menu move_section = Gio.Menu.New ();
+		move_section.AppendItem (MoveLayerToTop.CreateMenuItem ());
+		move_section.AppendItem (MoveLayerUp.CreateMenuItem ());
+		move_section.AppendItem (MoveLayerDown.CreateMenuItem ());
+		move_section.AppendItem (MoveLayerToBottom.CreateMenuItem ());
+
 		Gio.Menu prop_section = Gio.Menu.New ();
 		prop_section.AppendItem (Properties.CreateMenuItem ());
 
-		menu.AppendItem (ImportFromFile.CreateMenuItem ());
+		menu.AppendSection (null, edit_section);
+		menu.AppendSection (null, import_section);
 		menu.AppendSection (null, flip_section);
+		menu.AppendSection (null, go_to_section);
+		menu.AppendSection (null, move_section);
 		menu.AppendSection (null, prop_section);
 
 		app.AddCommands ([
@@ -162,8 +248,17 @@ public sealed class LayerActions
 
 			Properties,
 
+			ToggleVisibility,
+
+			GoToTopLayer,
+			GoToLayerAbove,
+			GoToLayerBelow,
+			GoToBottomLayer,
+
+			MoveLayerToTop,
+			MoveLayerUp,
 			MoveLayerDown,
-			MoveLayerUp]);
+			MoveLayerToBottom]);
 	}
 
 	public void CreateLayerWindowToolBar (Gtk.Box toolbar)
@@ -185,6 +280,13 @@ public sealed class LayerActions
 		MergeLayerDown.Activated += HandlePintaCoreActionsLayersMergeLayerDownActivated;
 		MoveLayerDown.Activated += HandlePintaCoreActionsLayersMoveLayerDownActivated;
 		MoveLayerUp.Activated += HandlePintaCoreActionsLayersMoveLayerUpActivated;
+		MoveLayerToTop.Activated += (_, _) => MoveCurrentLayer (MoveLayerToTop, TopLayerIndex);
+		MoveLayerToBottom.Activated += (_, _) => MoveCurrentLayer (MoveLayerToBottom, 0);
+		GoToTopLayer.Activated += (_, _) => GoToLayer (TopLayerIndex);
+		GoToLayerAbove.Activated += (_, _) => GoToLayer (workspace.ActiveDocument.Layers.CurrentUserLayerIndex + 1);
+		GoToLayerBelow.Activated += (_, _) => GoToLayer (workspace.ActiveDocument.Layers.CurrentUserLayerIndex - 1);
+		GoToBottomLayer.Activated += (_, _) => GoToLayer (0);
+		ToggleVisibility.Activated += HandleToggleVisibilityActivated;
 		FlipHorizontal.Activated += HandlePintaCoreActionsLayersFlipHorizontalActivated;
 		FlipVertical.Activated += HandlePintaCoreActionsLayersFlipVerticalActivated;
 		ImportFromFile.Activated += HandlePintaCoreActionsLayersImportFromFileActivated;
@@ -192,32 +294,77 @@ public sealed class LayerActions
 		workspace.LayerAdded += EnableOrDisableLayerActions;
 		workspace.LayerRemoved += EnableOrDisableLayerActions;
 		workspace.SelectedLayerChanged += EnableOrDisableLayerActions;
+		workspace.ActiveDocumentChanged += EnableOrDisableLayerActions;
 
 		EnableOrDisableLayerActions (null, EventArgs.Empty);
 	}
 
 	private void EnableOrDisableLayerActions (object? sender, EventArgs e)
 	{
-		if (workspace.HasOpenDocuments && workspace.ActiveDocument.Layers.UserLayers.Count > 1) {
-			DeleteLayer.Sensitive = true;
-			image.Flatten.Sensitive = true;
-		} else {
-			DeleteLayer.Sensitive = false;
-			image.Flatten.Sensitive = false;
-		}
+		DocumentLayers? layers = workspace.HasOpenDocuments ? workspace.ActiveDocument.Layers : null;
 
-		if (workspace.HasOpenDocuments && workspace.ActiveDocument.Layers.CurrentUserLayerIndex > 0) {
-			MergeLayerDown.Sensitive = true;
-			MoveLayerDown.Sensitive = true;
-		} else {
-			MergeLayerDown.Sensitive = false;
-			MoveLayerDown.Sensitive = false;
-		}
+		bool hasSeveralLayers = layers is not null && layers.UserLayers.Count > 1;
+		bool hasLayerBelow = layers is not null && layers.CurrentUserLayerIndex > 0;
+		bool hasLayerAbove = layers is not null && layers.CurrentUserLayerIndex < layers.UserLayers.Count - 1;
 
-		if (workspace.HasOpenDocuments && workspace.ActiveDocument.Layers.CurrentUserLayerIndex < workspace.ActiveDocument.Layers.UserLayers.Count - 1)
-			MoveLayerUp.Sensitive = true;
-		else
-			MoveLayerUp.Sensitive = false;
+		DeleteLayer.Sensitive = hasSeveralLayers;
+		image.Flatten.Sensitive = hasSeveralLayers;
+
+		MergeLayerDown.Sensitive = hasLayerBelow;
+		MoveLayerDown.Sensitive = hasLayerBelow;
+		MoveLayerToBottom.Sensitive = hasLayerBelow;
+		GoToLayerBelow.Sensitive = hasLayerBelow;
+		GoToBottomLayer.Sensitive = hasLayerBelow;
+
+		MoveLayerUp.Sensitive = hasLayerAbove;
+		MoveLayerToTop.Sensitive = hasLayerAbove;
+		GoToLayerAbove.Sensitive = hasLayerAbove;
+		GoToTopLayer.Sensitive = hasLayerAbove;
+
+		ToggleVisibility.Sensitive = layers is not null;
+	}
+
+	private int TopLayerIndex => workspace.ActiveDocument.Layers.UserLayers.Count - 1;
+
+	private void GoToLayer (int index)
+	{
+		Document doc = workspace.ActiveDocument;
+
+		if (index < 0 || index >= doc.Layers.UserLayers.Count)
+			return;
+
+		tools.Commit ();
+
+		doc.Layers.SetCurrentUserLayer (index);
+	}
+
+	private void MoveCurrentLayer (Command command, int newIndex)
+	{
+		Document doc = workspace.ActiveDocument;
+
+		tools.Commit ();
+
+		int oldIndex = doc.Layers.CurrentUserLayerIndex;
+
+		if (oldIndex == newIndex)
+			return;
+
+		doc.Layers.MoveLayer (oldIndex, newIndex);
+		doc.History.PushNewItem (new MoveLayerHistoryItem (command.IconName!, command.Label, oldIndex, newIndex));
+	}
+
+	private void HandleToggleVisibilityActivated (object sender, EventArgs e)
+	{
+		Document doc = workspace.ActiveDocument;
+
+		tools.Commit ();
+
+		UserLayer layer = doc.Layers.CurrentUserLayer;
+
+		doc.Layers.SetLayerVisibility (
+			layer,
+			visible: layer.Hidden,
+			autoSelectVisibleLayer: preferences.AutoSelectVisibleLayer);
 	}
 
 	private Gtk.FileFilter CreateImagesFileFilter ()

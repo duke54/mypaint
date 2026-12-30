@@ -18,4 +18,5 @@ internal static class SettingNames
 	internal const string STATUSBAR_SHOWN = "statusbar-shown";
 	internal const string TOOLBOX_SHOWN = "toolbox-shown";
 	internal const string LAST_DIALOG_DIRECTORY = "last-dialog-directory";
+	internal const string RECENT_FILES = "recent-files";
 }

@@ -25,12 +25,20 @@
 // THE SOFTWARE.
 
 using System;
+using System.Collections.Generic;
 using Gtk;
 
 namespace Pinta.Core;
 
 public sealed class RecentFileManager
 {
+	/// <summary>
+	/// The number of files that are kept in the list of recently-used files.
+	/// </summary>
+	public const int MaximumFileCount = 10;
+
+	private readonly List<string> file_uris = [];
+
 	private Gio.File? last_dialog_directory;
 
 	public RecentFileManager ()
@@ -65,10 +73,73 @@ public sealed class RecentFileManager
 	}
 
 	/// <summary>
+	/// The URIs of the recently-used files. The most recent file comes first.
+	/// </summary>
+	public IReadOnlyList<string> FileUris => file_uris;
+
+	/// <summary>
+	/// Raised when the list of recently-used files has changed.
+	/// </summary>
+	public event EventHandler? FilesChanged;
+
+	/// <summary>
 	/// Add a file to the list of recently-used files.
 	/// </summary>
 	public void AddFile (Gio.File file)
 	{
-		RecentManager.GetDefault ().AddItem (file.GetUri ());
+		string uri = file.GetUri ();
+		AddUri (uri);
+		RecentManager.GetDefault ().AddItem (uri);
 	}
+
+	internal void AddUri (string uri)
+	{
+		file_uris.Remove (uri);
+		file_uris.Insert (0, uri);
+
+		if (file_uris.Count > MaximumFileCount)
+			file_uris.RemoveRange (MaximumFileCount, file_uris.Count - MaximumFileCount);
+
+		FilesChanged?.Invoke (this, EventArgs.Empty);
+	}
+
+	/// <summary>
+	/// Removes a file from the list of recently-used files, for example because it no longer exists.
+	/// </summary>
+	public void RemoveUri (string uri)
+	{
+		if (file_uris.Remove (uri))
+			FilesChanged?.Invoke (this, EventArgs.Empty);
+	}
+
+	public void ClearFiles ()
+	{
+		file_uris.Clear ();
+		FilesChanged?.Invoke (this, EventArgs.Empty);
+	}
+
+	/// <summary>
+	/// Restores the list of recently-used files from the text created by SerializeFiles.
+	/// </summary>
+	public void LoadFiles (string serialized)
+	{
+		file_uris.Clear ();
+
+		foreach (string uri in serialized.Split (' ', StringSplitOptions.RemoveEmptyEntries)) {
+			if (file_uris.Count == MaximumFileCount)
+				break;
+
+			if (!file_uris.Contains (uri))
+				file_uris.Add (uri);
+		}
+
+		FilesChanged?.Invoke (this, EventArgs.Empty);
+	}
+
+	/// <summary>
+	/// Converts the list of recently-used files to text. Spaces are always escaped
+	/// in a URI, so they can be used to separate the files.
+	/// </summary>
+	public string SerializeFiles ()
+		=> string.Join (' ', file_uris);
 }

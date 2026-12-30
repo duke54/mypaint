@@ -441,6 +441,8 @@ internal sealed class MainWindow
 		PintaCore.Actions.Window.RegisterActions (app, windowMenu);
 		PintaCore.Actions.Help.RegisterActions (app, helpMenu);
 
+		PintaCore.Actions.Effects.RegisterActions (app, effectsMenu);
+
 		PintaCore.Chrome.InitializeMainMenu (adjustmentsMenu, effectsMenu);
 
 		// --- References to keep
@@ -584,6 +586,7 @@ internal sealed class MainWindow
 
 		string dialog_uri = PintaCore.Settings.GetSetting (SettingNames.LAST_DIALOG_DIRECTORY, PintaCore.RecentFiles.DefaultDialogDirectory?.GetUri () ?? "");
 		PintaCore.RecentFiles.LastDialogDirectory = Gio.FileHelper.NewForUri (dialog_uri);
+		PintaCore.RecentFiles.LoadFiles (PintaCore.Settings.GetSetting (SettingNames.RECENT_FILES, ""));
 
 		MetricType ruler_metric = (MetricType) PintaCore.Settings.GetSetting (SettingNames.RULER_METRIC, (int) MetricType.Pixels);
 		PintaCore.Actions.View.RulerMetric.Activate (GLib.Variant.NewInt32 ((int) ruler_metric));
@@ -609,6 +612,7 @@ internal sealed class MainWindow
 		PintaCore.Settings.PutSetting (SettingNames.STATUSBAR_SHOWN, PintaCore.Actions.View.StatusBar.Value);
 		PintaCore.Settings.PutSetting (SettingNames.TOOLBOX_SHOWN, PintaCore.Actions.View.ToolBox.Value);
 		PintaCore.Settings.PutSetting (SettingNames.LAST_DIALOG_DIRECTORY, PintaCore.RecentFiles.LastDialogDirectory?.GetUri () ?? "");
+		PintaCore.Settings.PutSetting (SettingNames.RECENT_FILES, PintaCore.RecentFiles.SerializeFiles ());
 
 		PintaCore.Settings.DoSaveSettingsBeforeQuit ();
 	}
@@ -628,13 +632,16 @@ internal sealed class MainWindow
 			return false;
 
 		foreach (Gio.File file in file_list.GetFilesHelper ()) {
-			PintaCore.Workspace.OpenFile (file);
+			if (!PintaCore.Workspace.OpenFile (file))
+				continue;
 
 			if (file.GetUriScheme () is string scheme &&
 			   (scheme.StartsWith ("http") || scheme.StartsWith ("ftp"))) {
 				// If the file was likely dragged from a browser, mark as not having a file
 				// so that the user must choose a new file to save to instead of hitting a permission error.
 				PintaCore.Workspace.ActiveDocument.ClearFileReference ();
+			} else {
+				PintaCore.RecentFiles.AddFile (file);
 			}
 		}
 

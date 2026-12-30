@@ -25,8 +25,10 @@
 // THE SOFTWARE.
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Cairo;
+using ClipperLib;
 
 namespace Pinta.Core;
 
@@ -291,6 +293,24 @@ public sealed class Document
 			bounds = ClampToImageSize (bounds);
 
 		return bounds;
+	}
+
+	/// <summary>
+	/// Combines the current selection with the given polygons. The result is limited to the area of the image.
+	/// If nothing remains, the selection is removed.
+	/// </summary>
+	public void CombineSelection (CombineMode mode, List<List<IntPoint>> polygons)
+	{
+		// Without a selection there is nothing that the polygons can be added to. For the other
+		// modes, the entire image is used in this case.
+		if (!Selection.Visible && mode is CombineMode.Union or CombineMode.Xor)
+			mode = CombineMode.Replace;
+
+		PreviousSelection = Selection.Clone ();
+		SelectionModeHandler.PerformSelectionMode (this, mode, polygons);
+
+		if (!Selection.LimitToImage (ImageSize))
+			ResetSelectionPaths ();
 	}
 
 	public void ResetSelectionPaths ()

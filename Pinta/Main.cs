@@ -157,8 +157,10 @@ internal sealed class MainClass
 		}
 
 		if (files.Any ()) {
-			foreach (var file in files) {
-				PintaCore.Workspace.OpenFile (Gio.FileHelper.NewForCommandlineArg (file));
+			foreach (var argument in files) {
+				Gio.File file = Gio.FileHelper.NewForCommandlineArg (argument);
+				if (PintaCore.Workspace.OpenFile (file))
+					PintaCore.RecentFiles.AddFile (file);
 			}
 		} else {
 			// Create a blank document

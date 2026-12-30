@@ -60,6 +60,7 @@ public sealed class ActionHandlers
 			new SaveDocumentImplmentationAction (actions.File, actions.Image, chrome, imageFormats, recentFiles, tools),
 			new ModifyCompressionAction (actions.File),
 			//new PrintDocumentAction ();
+			new OpenRecentAction (actions.File, chrome, workspace, recentFiles),
 			new CloseDocumentAction (actions, chrome, workspace, tools),
 			new ExitProgramAction (actions, chrome, workspace),
 
@@ -68,6 +69,8 @@ public sealed class ActionHandlers
 			new PasteAction (chrome, actions, workspace, tools),
 			new PasteIntoNewLayerAction (actions, chrome, workspace, tools),
 			new PasteIntoNewImageAction (actions, chrome, workspace),
+			new CopySelectionAction (actions.Edit, workspace, tools),
+			new PasteSelectionAction (actions.Edit, chrome, workspace, tools),
 			new ResizePaletteAction (actions.Edit, chrome, palette),
 			new SettingsAction (actions.App, chrome, preferences, settings, tools, paintBrushes),
 			new AddinManagerAction (actions.Addins, chrome, system),
@@ -132,6 +135,11 @@ public sealed class ActionHandlers
 		PintaCore.Actions.Edit.CopyMerged.Sensitive = enable;
 		PintaCore.Actions.Edit.Cut.Sensitive = enable;
 		PintaCore.Actions.Edit.PasteIntoNewLayer.Sensitive = enable;
+		PintaCore.Actions.Edit.PasteSelection.Sensitive = enable;
+		PintaCore.Actions.Edit.PasteSelectionUnion.Sensitive = enable;
+		PintaCore.Actions.Edit.PasteSelectionExclude.Sensitive = enable;
+		PintaCore.Actions.Edit.PasteSelectionIntersect.Sensitive = enable;
+		PintaCore.Actions.Edit.PasteSelectionXor.Sensitive = enable;
 		PintaCore.Actions.Edit.EraseSelection.Sensitive = enable;
 		PintaCore.Actions.Edit.FillSelection.Sensitive = enable;
 		PintaCore.Actions.Edit.InvertSelection.Sensitive = enable;
@@ -155,18 +163,13 @@ public sealed class ActionHandlers
 		PintaCore.Actions.Image.Rotate180.Sensitive = enable;
 		PintaCore.Actions.Image.RotateCCW.Sensitive = enable;
 		PintaCore.Actions.Image.RotateCW.Sensitive = enable;
-		PintaCore.Actions.Image.Flatten.Sensitive = enable;
 
 		PintaCore.Actions.Layers.AddNewLayer.Sensitive = enable;
-		PintaCore.Actions.Layers.DeleteLayer.Sensitive = enable;
 		PintaCore.Actions.Layers.DuplicateLayer.Sensitive = enable;
-		PintaCore.Actions.Layers.MergeLayerDown.Sensitive = enable;
 		PintaCore.Actions.Layers.ImportFromFile.Sensitive = enable;
 		PintaCore.Actions.Layers.FlipHorizontal.Sensitive = enable;
 		PintaCore.Actions.Layers.FlipVertical.Sensitive = enable;
 		PintaCore.Actions.Layers.RotateZoom.Sensitive = enable;
-		PintaCore.Actions.Layers.MoveLayerUp.Sensitive = enable;
-		PintaCore.Actions.Layers.MoveLayerDown.Sensitive = enable;
 		PintaCore.Actions.Layers.Properties.Sensitive = enable;
 
 		PintaCore.Actions.Adjustments.ToggleActionsSensitive (enable);

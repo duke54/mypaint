@@ -191,8 +191,13 @@ public sealed class LayersListViewItemWidget : Gtk.Box
 		operationsSection.AppendItem (actions.DeleteLayer.CreateMenuItem ());
 		operationsSection.AppendItem (actions.DuplicateLayer.CreateMenuItem ());
 		operationsSection.AppendItem (actions.MergeLayerDown.CreateMenuItem ());
-		operationsSection.AppendItem (actions.MoveLayerUp.CreateMenuItem ());
-		operationsSection.AppendItem (actions.MoveLayerDown.CreateMenuItem ());
+		operationsSection.AppendItem (actions.ToggleVisibility.CreateMenuItem ());
+
+		Gio.Menu moveSection = Gio.Menu.New ();
+		moveSection.AppendItem (actions.MoveLayerToTop.CreateMenuItem ());
+		moveSection.AppendItem (actions.MoveLayerUp.CreateMenuItem ());
+		moveSection.AppendItem (actions.MoveLayerDown.CreateMenuItem ());
+		moveSection.AppendItem (actions.MoveLayerToBottom.CreateMenuItem ());
 
 		Gio.Menu flipSection = Gio.Menu.New ();
 		flipSection.AppendItem (actions.FlipHorizontal.CreateMenuItem ());
@@ -204,6 +209,7 @@ public sealed class LayersListViewItemWidget : Gtk.Box
 
 		Gio.Menu menu = Gio.Menu.New ();
 		menu.AppendSection (null, operationsSection);
+		menu.AppendSection (null, moveSection);
 		menu.AppendSection (null, flipSection);
 		menu.AppendSection (null, propertiesSection);
 

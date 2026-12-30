@@ -47,6 +47,7 @@ public sealed class ActionManager
 		ImageConverterManager imageFormats,
 		PaletteFormatManager paletteFormats,
 		PaletteManager palette,
+		PreferencesManager preferences,
 		RecentFileManager recentFiles,
 		SystemManager system,
 		ToolManager tools,
@@ -67,7 +68,7 @@ public sealed class ActionManager
 		FileActions file = new (system, app);
 		HelpActions help = new (system, app);
 		ImageActions image = new (tools, workspace, view);
-		LayerActions layers = new (chrome, imageFormats, recentFiles, tools, workspace, image);
+		LayerActions layers = new (chrome, imageFormats, recentFiles, tools, workspace, image, preferences);
 
 		// --- References to keep
 

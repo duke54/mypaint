@@ -81,8 +81,9 @@ public static class GioExtensions
 		string newLabel = item.GetAttributeValue ("label", GLib.VariantType.String)!.GetString (out nuint _);
 
 		for (int i = 0; i < menu.GetNItems (); i++) {
-			string label = menu.GetItemAttributeValue (i, "label", GLib.VariantType.String)!.GetString (out nuint _);
-			if (string.Compare (label, newLabel) <= 0) continue;
+			// Sections don't have a label, and stay at the top of the menu.
+			string? label = menu.GetItemAttributeValue (i, "label", GLib.VariantType.String)?.GetString (out nuint _);
+			if (label is null || string.Compare (label, newLabel) <= 0) continue;
 			menu.InsertItem (i, item);
 			return;
 		}
