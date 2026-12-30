@@ -99,6 +99,7 @@ public static class ToolDefaults
 	];
 
 	private static readonly ImmutableArray<string> shape_tools = [
+		Prefix<ShapesTool> (),
 		Prefix<RectangleTool> (),
 		Prefix<LineCurveTool> (),
 		Prefix<RoundedRectangleTool> (),
@@ -282,6 +283,15 @@ public static class ToolDefaults
 			// --- Shape and style
 
 			new () {
+				Id = "shape",
+				Section = ToolOptionSection.ShapeAndStyle,
+				Kind = ToolOptionKind.Choice,
+				Label = Translations.GetString ("Shape"),
+				FactoryDefault = 0,
+				SettingKeys = [SettingNames.SHAPES_SHAPE],
+				Choices = CreateChoices ([.. BuiltInShapes.All.Select (shape => shape.Name)]),
+			},
+			new () {
 				Id = "shape-fill-style",
 				Section = ToolOptionSection.ShapeAndStyle,
 				Kind = ToolOptionKind.Choice,
@@ -302,7 +312,10 @@ public static class ToolDefaults
 				Kind = ToolOptionKind.Number,
 				Label = Translations.GetString ("Corner size"),
 				FactoryDefault = 10,
-				SettingKeys = [SettingNames.Radius (Prefix<RoundedRectangleTool> ())],
+				SettingKeys = [
+					SettingNames.Radius (Prefix<ShapesTool> ()),
+					SettingNames.Radius (Prefix<RoundedRectangleTool> ()),
+				],
 				Minimum = 0,
 				Maximum = 2000,
 			},

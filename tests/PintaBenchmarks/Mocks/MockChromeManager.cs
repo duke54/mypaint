@@ -15,4 +15,7 @@ internal sealed class MockChromeManager : IChromeService
 	{
 		throw new NotImplementedException ();
 	}
+
+	public Task ShowMessageDialog (Gtk.Window parent, string message, string body)
+		=> throw new NotImplementedException ();
 }

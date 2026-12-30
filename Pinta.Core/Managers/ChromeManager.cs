@@ -39,6 +39,8 @@ public interface IChromeService
 		BaseEffect effect,
 		IAddinLocalizer localizer,
 		IWorkspaceService workspace);
+
+	Task ShowMessageDialog (Gtk.Window parent, string message, string body);
 }
 
 public sealed class ChromeManager : IChromeService

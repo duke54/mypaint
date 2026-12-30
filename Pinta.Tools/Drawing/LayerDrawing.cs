@@ -42,6 +42,21 @@ internal sealed class LayerDrawing
 	/// <param name="setSource">Sets the color or the image of the drawing as the source of the context.</param>
 	public void UpdateLayer (RectangleI area, Action<Context> setSource)
 	{
+		PaintLayer (area, g => {
+			setSource (g);
+			g.MaskSurface (Coverage, 0, 0);
+		});
+	}
+
+	/// <summary>
+	/// Updates the current layer in the given area with a drawing that can have several colors.
+	/// </summary>
+	/// <param name="paint">
+	/// Paints the drawing with a single operation, and without a change of the operator.
+	/// If the drawing replaces the content of the layer, <see cref="Coverage"/> has to contain its shape.
+	/// </param>
+	public void PaintLayer (RectangleI area, Action<Context> paint)
+	{
 		area = document.ClampToImageSize (area);
 
 		if (area.IsEmpty)
@@ -56,8 +71,7 @@ internal sealed class LayerDrawing
 
 			switch (blend_mode) {
 				case BlendMode.Normal:
-					setSource (g);
-					g.MaskSurface (Coverage, 0, 0);
+					paint (g);
 					break;
 
 				case null:
@@ -66,16 +80,13 @@ internal sealed class LayerDrawing
 					g.SetSourceSurface (Coverage, 0, 0);
 					g.Paint ();
 					g.Operator = Operator.Add;
-					setSource (g);
-					g.MaskSurface (Coverage, 0, 0);
+					paint (g);
 					break;
 
 				case BlendMode mode:
 					using (ImageSurface drawing = CreateSurface (area)) {
-						using (Context drawingContext = CreateContext (drawing, area)) {
-							setSource (drawingContext);
-							drawingContext.MaskSurface (Coverage, 0, 0);
-						}
+						using (Context drawingContext = CreateContext (drawing, area))
+							paint (drawingContext);
 						g.BlendSurface (drawing, new PointD (area.X, area.Y), mode);
 					}
 					break;

@@ -64,6 +64,7 @@ public sealed class CoreToolsExtension : IExtension
 		PintaCore.Tools.AddTool (new GradientTool (services));
 		PintaCore.Tools.AddTool (new ColorPickerTool (services));
 		PintaCore.Tools.AddTool (new TextTool (services));
+		PintaCore.Tools.AddTool (new ShapesTool (services));
 		PintaCore.Tools.AddTool (new LineCurveTool (services));
 		PintaCore.Tools.AddTool (new RectangleTool (services));
 		PintaCore.Tools.AddTool (new RoundedRectangleTool (services));
@@ -96,6 +97,7 @@ public sealed class CoreToolsExtension : IExtension
 		PintaCore.Tools.RemoveInstanceOfTool<GradientTool> ();
 		PintaCore.Tools.RemoveInstanceOfTool<ColorPickerTool> ();
 		PintaCore.Tools.RemoveInstanceOfTool<TextTool> ();
+		PintaCore.Tools.RemoveInstanceOfTool<ShapesTool> ();
 		PintaCore.Tools.RemoveInstanceOfTool<LineCurveTool> ();
 		PintaCore.Tools.RemoveInstanceOfTool<RectangleTool> ();
 		PintaCore.Tools.RemoveInstanceOfTool<RoundedRectangleTool> ();

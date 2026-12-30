@@ -233,6 +233,7 @@ public static class Icons
 	public const string ToolPencil = "tool-pencil-symbolic";
 	public const string ToolRecolor = "tool-recolor-symbolic";
 	public const string ToolRectangle = "tool-rectangle-symbolic";
+	public const string ToolShapes = "tool-shapes-symbolic";
 	public const string ToolRectangleRounded = "tool-rectangle-rounded-symbolic";
 	public const string ToolSelectEllipse = "tool-select-ellipse-symbolic";
 	public const string ToolSelectLasso = "tool-select-lasso-symbolic";
@@ -253,6 +254,7 @@ public static class Icons
 /// </summary>
 public static class StandardCursors
 {
+	public const string Crosshair = "crosshair";
 	public const string Default = "default";
 	public const string Grab = "grab";
 	public const string Grabbing = "grabbing";

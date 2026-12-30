@@ -26,6 +26,8 @@ internal static class SettingNames
 
 	internal const string LASSO_MODE = "lasso-mode";
 
+	internal const string SHAPES_SHAPE = "shapes-shape";
+
 	internal static string Arrow1 (string prefix)
 		=> $"{prefix}-arrow1";
 
