@@ -1,0 +1,113 @@
+using System;
+using Cairo;
+using Pinta.Core;
+
+namespace Pinta.Tools;
+
+/// <summary>
+/// Combines the drawing of a tool with the original content of the current layer.
+///
+/// The tool draws the shape of its drawing to <see cref="Coverage"/>. When a part of it has changed,
+/// this part of the layer is calculated again from its original content. Therefore, no pixel is
+/// changed more than once by the same drawing.
+/// </summary>
+internal sealed class LayerDrawing
+{
+	private readonly Document document;
+	private readonly BlendMode? blend_mode;
+
+	/// <param name="original">A copy of the layer before the drawing was started.</param>
+	/// <param name="blendMode">The blend mode, or null if the drawing replaces the content of the layer.</param>
+	public LayerDrawing (Document document, ImageSurface original, BlendMode? blendMode)
+	{
+		this.document = document;
+		blend_mode = blendMode;
+		Original = original;
+		Coverage = new ImageSurface (Format.A8, original.Width, original.Height);
+	}
+
+	/// <summary>
+	/// The content of the layer before the drawing was started.
+	/// </summary>
+	public ImageSurface Original { get; }
+
+	/// <summary>
+	/// The part of each pixel that belongs to the drawing. This surface only has an alpha channel.
+	/// </summary>
+	public ImageSurface Coverage { get; }
+
+	/// <summary>
+	/// Updates the current layer in the given area, and redraws the canvas.
+	/// </summary>
+	/// <param name="setSource">Sets the color or the image of the drawing as the source of the context.</param>
+	public void UpdateLayer (RectangleI area, Action<Context> setSource)
+	{
+		area = document.ClampToImageSize (area);
+
+		if (area.IsEmpty)
+			return;
+
+		using ImageSurface result = CreateSurface (area);
+
+		using (Context g = CreateContext (result, area)) {
+
+			g.SetSourceSurface (Original, 0, 0);
+			g.Paint ();
+
+			switch (blend_mode) {
+				case BlendMode.Normal:
+					setSource (g);
+					g.MaskSurface (Coverage, 0, 0);
+					break;
+
+				case null:
+					// Remove the covered part of the original content, and add the drawing instead.
+					g.Operator = Operator.DestOut;
+					g.SetSourceSurface (Coverage, 0, 0);
+					g.Paint ();
+					g.Operator = Operator.Add;
+					setSource (g);
+					g.MaskSurface (Coverage, 0, 0);
+					break;
+
+				case BlendMode mode:
+					using (ImageSurface drawing = CreateSurface (area)) {
+						using (Context drawingContext = CreateContext (drawing, area)) {
+							setSource (drawingContext);
+							drawingContext.MaskSurface (Coverage, 0, 0);
+						}
+						g.BlendSurface (drawing, new PointD (area.X, area.Y), mode);
+					}
+					break;
+			}
+		}
+
+		using (Context g = new (document.Layers.CurrentUserLayer.Surface)) {
+
+			g.Rectangle (area.ToDouble ());
+			g.Clip ();
+			g.Operator = Operator.Source;
+
+			// Pixels at the edge of the selection can be partially selected, so they have to be restored first.
+			g.SetSourceSurface (Original, 0, 0);
+			g.Paint ();
+
+			document.Selection.Clip (g);
+			g.SetSourceSurface (result, area.X, area.Y);
+			g.Paint ();
+		}
+
+		document.Workspace.Invalidate (area);
+	}
+
+	private static ImageSurface CreateSurface (RectangleI area)
+		=> CairoExtensions.CreateImageSurface (Format.Argb32, area.Width, area.Height);
+
+	/// <returns>A context that uses the coordinates of the image.</returns>
+	private static Context CreateContext (ImageSurface surface, RectangleI area)
+	{
+		Context result = new (surface);
+		result.Translate (-area.X, -area.Y);
+		return result;
+	}
+}

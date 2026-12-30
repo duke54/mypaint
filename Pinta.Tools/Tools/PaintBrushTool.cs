@@ -30,6 +30,7 @@ using System.Linq;
 using Cairo;
 using Gtk;
 using Pinta.Core;
+using Pinta.Tools.Brushes;
 
 namespace Pinta.Tools;
 
@@ -41,6 +42,11 @@ public sealed class PaintBrushTool : BaseBrushTool
 	private BasePaintBrush? active_brush;
 	private PointI? last_point = PointI.Zero;
 	private uint? open_repeating_draw_id;
+
+	/// <summary>
+	/// The blend mode of the current stroke, or null if it replaces the content of the layer.
+	/// </summary>
+	private BlendMode? stroke_blend_mode = Core.BlendMode.Normal;
 
 	public PaintBrushTool (IServiceProvider services) : base (services)
 	{
@@ -59,6 +65,8 @@ public sealed class PaintBrushTool : BaseBrushTool
 	public override bool CursorChangesOnZoom => true;
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_B);
 	public override int Priority => 21;
+	protected override bool ShowAlphaBlendingButton => true;
+	protected override bool ShowTipOptions => true;
 
 	public override Gdk.Cursor DefaultCursor {
 		get {
@@ -82,12 +90,44 @@ public sealed class PaintBrushTool : BaseBrushTool
 
 	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)
 	{
-		document.Layers.ToolLayer.Clear ();
-		document.Layers.ToolLayer.Hidden = false;
+		// If a stroke is being drawn already, ignore any additional buttons.
+		if (mouse_button != MouseButton.None)
+			return;
+
+		if (!UsesBrushTip) {
+			document.Layers.ToolLayer.Clear ();
+			document.Layers.ToolLayer.BlendMode = BlendMode ?? Core.BlendMode.Normal;
+			document.Layers.ToolLayer.Hidden = false;
+		}
+
+		stroke_blend_mode = BlendMode;
 
 		base.OnMouseDown (document, e);
 
+		if (!UsesBrushTip && stroke_blend_mode is null)
+			document.Layers.ToolLayer.Opacity = GetPaletteColor ().A;
+
 		active_brush?.DoMouseDown ();
+	}
+
+	/// <summary>
+	/// The normal brush uses the options for the brush tip. All other brushes draw their own shapes.
+	/// </summary>
+	private bool UsesBrushTip => active_brush is PlainBrush;
+
+	protected override void UpdateTipOptions ()
+	{
+		HardnessLabel.Sensitive = HardnessSpinButton.Sensitive = UsesBrushTip && UseAntialiasing;
+		SpacingLabel.Sensitive = SpacingSpinButton.Sensitive = UsesBrushTip;
+	}
+
+	private Color GetPaletteColor ()
+		=> mouse_button == MouseButton.Right ? Palette.SecondaryColor : Palette.PrimaryColor;
+
+	protected override void OnBeginStroke (Document document)
+	{
+		if (UsesBrushTip)
+			BeginStroke (document, stroke_blend_mode);
 	}
 
 	protected override void OnMouseMove (Document document, ToolMouseEventArgs e)
@@ -100,20 +140,17 @@ public sealed class PaintBrushTool : BaseBrushTool
 			return;
 		}
 
+		Color paletteColor = GetPaletteColor ();
+
+		if (UsesBrushTip) {
+			ContinueStroke (document, e, _ => g => g.SetSourceColor (paletteColor));
+			return;
+		}
+
 		// TODO: also multiply color by pressure
-		Color strokeColor = mouse_button switch {
-			MouseButton.Right => new (
-				Palette.SecondaryColor.R,
-				Palette.SecondaryColor.G,
-				Palette.SecondaryColor.B,
-				Palette.SecondaryColor.A * active_brush.StrokeAlphaMultiplier
-			),
-			MouseButton.Left or _ => new (
-				Palette.PrimaryColor.R,
-				Palette.PrimaryColor.G,
-				Palette.PrimaryColor.B,
-				Palette.PrimaryColor.A * active_brush.StrokeAlphaMultiplier
-			)
+		// If the content of the layer is replaced, the alpha value of the color is applied at the end of the stroke.
+		Color strokeColor = paletteColor with {
+			A = (stroke_blend_mode is null ? 1 : paletteColor.A) * active_brush.StrokeAlphaMultiplier,
 		};
 
 		if (!last_point.HasValue)
@@ -155,11 +192,22 @@ public sealed class PaintBrushTool : BaseBrushTool
 	protected override void OnMouseUp (Document document, ToolMouseEventArgs e)
 	{
 		CancelRepeatingDraw ();
-		using Context g = new (document.Layers.CurrentUserLayer.Surface);
 
-		document.Layers.ToolLayer.Draw (g);
+		if (!UsesBrushTip && mouse_button != MouseButton.None) {
+			using Context g = new (document.Layers.CurrentUserLayer.Surface);
 
-		document.Layers.ToolLayer.Hidden = true;
+			if (stroke_blend_mode is null) {
+				document.Layers.ToolLayer.DrawWithOperator (g, Operator.DestOut);
+				document.Layers.ToolLayer.DrawWithOperator (g, Operator.Add, GetPaletteColor ().A);
+			} else {
+				document.Layers.ToolLayer.Draw (g);
+			}
+
+			document.Layers.ToolLayer.Hidden = true;
+			document.Layers.ToolLayer.BlendMode = Core.BlendMode.Normal;
+			document.Layers.ToolLayer.Opacity = 1;
+			document.Workspace.Invalidate ();
+		}
 
 		base.OnMouseUp (document, e);
 
@@ -188,6 +236,7 @@ public sealed class PaintBrushTool : BaseBrushTool
 				brush_combo_box.ComboBox.OnChanged += (o, e) => {
 					var brush_name = brush_combo_box.ComboBox.GetActiveText ();
 					active_brush = brushes.SingleOrDefault (brush => brush.Name == brush_name) ?? default_brush;
+					UpdateTipOptions ();
 				};
 
 				RebuildBrushComboBox ();

@@ -44,8 +44,6 @@ public class RecolorTool : BaseBrushTool
 {
 	private readonly IWorkspaceService workspace;
 
-	private PointI? last_point = null;
-	private BitMask? stencil;
 
 	public RecolorTool (IServiceProvider services) : base (services)
 	{
@@ -61,6 +59,7 @@ public class RecolorTool : BaseBrushTool
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_R);
 	protected float Tolerance => (float) (ToleranceSlider.GetValue () / 100);
 	public override int Priority => 49;
+	protected override bool ShowTipOptions => true;
 
 	protected override void OnBuildToolBar (Box tb)
 	{
@@ -72,93 +71,68 @@ public class RecolorTool : BaseBrushTool
 		tb.Append (ToleranceSlider);
 	}
 
-	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)
+	protected override void OnBeginStroke (Document document)
 	{
-		document.Layers.ToolLayer.Clear ();
-		stencil = new BitMask (document.ImageSize.Width, document.ImageSize.Height);
-
-		base.OnMouseDown (document, e);
+		BeginStroke (document, blendMode: null);
 	}
 
 	protected override void OnMouseMove (Document document, ToolMouseEventArgs e)
 	{
-		ColorBgra old_color;
-		ColorBgra new_color;
+		ColorBgra replacement;
+		ColorBgra replaced;
 
-		// This should have been created in OnMouseDown
-		if (stencil is null)
-			return;
-
-		if (mouse_button == MouseButton.Left) {
-			old_color = Palette.PrimaryColor.ToColorBgra ();
-			new_color = Palette.SecondaryColor.ToColorBgra ();
-		} else if (mouse_button == MouseButton.Right) {
-			old_color = Palette.SecondaryColor.ToColorBgra ();
-			new_color = Palette.PrimaryColor.ToColorBgra ();
-		} else {
-			last_point = null;
-			return;
+		switch (mouse_button) {
+			case MouseButton.Left:
+				replacement = Palette.PrimaryColor.ToColorBgra ();
+				replaced = Palette.SecondaryColor.ToColorBgra ();
+				break;
+			case MouseButton.Right:
+				replacement = Palette.SecondaryColor.ToColorBgra ();
+				replaced = Palette.PrimaryColor.ToColorBgra ();
+				break;
+			default:
+				return;
 		}
 
-		var x = e.Point.X;
-		var y = e.Point.Y;
+		ImageSurface original = undo_surface!;
+		int tolerance = (int) (Tolerance * 256);
 
-		if (!last_point.HasValue)
-			last_point = new PointI (x, y);
+		ContinueStroke (document, e, area => {
+			ImageSurface recolored = Recolor (original, workspace.ClampToImageSize (area), replaced, replacement, tolerance);
+			return g => g.SetSourceSurface (recolored, area.X, area.Y);
+		});
+	}
 
-		if (document.Workspace.PointInCanvas (e.PointDouble))
-			surface_modified = true;
+	/// <returns>The given area of the image, in which the colors that are similar to one color are replaced.</returns>
+	private static ImageSurface Recolor (
+		ImageSurface source,
+		RectangleI area,
+		ColorBgra replaced,
+		ColorBgra replacement,
+		int tolerance)
+	{
+		ImageSurface result = CairoExtensions.CreateImageSurface (Format.Argb32, area.Width, area.Height);
 
-		var surf = document.Layers.CurrentUserLayer.Surface;
-		var tmp_layer = document.Layers.ToolLayer.Surface;
+		ReadOnlySpan<ColorBgra> sourceData = source.GetReadOnlyPixelData ();
+		Span<ColorBgra> resultData = result.GetPixelData ();
 
-		int roiPadding = BrushWidth + 2;
-		RectangleI roi = RectangleI.FromPoints (last_point.Value, new PointI (x, y)).Inflated (roiPadding, roiPadding);
+		for (int y = 0; y < area.Height; y++) {
 
-		roi = workspace.ClampToImageSize (roi);
-		var myTolerance = (int) (Tolerance * 256);
+			ReadOnlySpan<ColorBgra> sourceRow = sourceData.Slice ((area.Y + y) * source.Width + area.X, area.Width);
+			Span<ColorBgra> resultRow = resultData.Slice (y * area.Width, area.Width);
 
-		tmp_layer.Flush ();
-
-		var tmp_data = tmp_layer.GetPixelData ();
-		var tmp_width = tmp_layer.Width;
-		var surf_data = surf.GetReadOnlyPixelData ();
-		var surf_width = surf.Width;
-
-		// The stencil lets us know if we've already checked this
-		// pixel, providing a nice perf boost
-		// Maybe this should be changed to a BitVector2DSurfaceAdapter?
-		for (var i = roi.X; i <= roi.Right; i++)
-			for (var j = roi.Y; j <= roi.Bottom; j++) {
-				if (stencil[i, j])
-					continue;
-
-				ColorBgra surf_color = surf_data[j * surf_width + i];
-				if (ColorBgra.ColorsWithinTolerance (new_color, surf_color, myTolerance))
-					tmp_data[j * tmp_width + i] = AdjustColorDifference (new_color, old_color, surf_color);
-
-				stencil[i, j] = true;
+			for (int x = 0; x < area.Width; x++) {
+				ColorBgra color = sourceRow[x];
+				resultRow[x] =
+					ColorBgra.ColorsWithinTolerance (replaced, color, tolerance)
+					? AdjustColorDifference (replaced, replacement, color)
+					: color;
 			}
+		}
 
-		tmp_layer.MarkDirty ();
+		result.MarkDirty ();
 
-		using Context g = document.CreateClippedContext ();
-		g.Antialias = UseAntialiasing ? Antialias.Subpixel : Antialias.None;
-
-		g.MoveTo (last_point.Value.X, last_point.Value.Y);
-		g.LineTo (x, y);
-
-		g.LineWidth = BrushWidth;
-		g.LineJoin = LineJoin.Round;
-		g.LineCap = LineCap.Round;
-
-		g.SetSourceSurface (tmp_layer, 0, 0);
-
-		g.Stroke ();
-
-		document.Workspace.Invalidate (roi);
-
-		last_point = new PointI (x, y);
+		return result;
 	}
 
 	protected override void OnSaveSettings (ISettingsService settings)

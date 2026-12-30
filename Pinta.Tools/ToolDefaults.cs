@@ -88,6 +88,16 @@ public static class ToolDefaults
 		Prefix<RecolorTool> (),
 	];
 
+	/// <summary>
+	/// The tools that use a brush tip with a hardness and a spacing.
+	/// </summary>
+	private static readonly ImmutableArray<string> brush_tip_tools = [
+		Prefix<PaintBrushTool> (),
+		Prefix<EraserTool> (),
+		Prefix<CloneStampTool> (),
+		Prefix<RecolorTool> (),
+	];
+
 	private static readonly ImmutableArray<string> shape_tools = [
 		Prefix<RectangleTool> (),
 		Prefix<LineCurveTool> (),
@@ -225,8 +235,14 @@ public static class ToolDefaults
 		];
 
 		ImmutableArray<string> blendingTools = [
+			Prefix<PaintBrushTool> (),
 			Prefix<PencilTool> (),
+			Prefix<PaintBucketTool> (),
 			Prefix<GradientTool> (),
+			Prefix<TextTool> (),
+			Prefix<FreeformShapeTool> (),
+			Prefix<CloneStampTool> (),
+			.. shape_tools,
 		];
 
 		return [
@@ -243,15 +259,24 @@ public static class ToolDefaults
 				Maximum = 2000,
 			},
 			new () {
-				Id = "eraser-type",
+				Id = "brush-hardness",
 				Section = ToolOptionSection.BrushAndFill,
-				Kind = ToolOptionKind.Choice,
-				Label = Translations.GetString ("Eraser type"),
-				FactoryDefault = 0,
-				SettingKeys = [SettingNames.ERASER_ERASE_TYPE],
-				Choices = CreateChoices (
-					Translations.GetString ("Normal"),
-					Translations.GetString ("Smooth")),
+				Kind = ToolOptionKind.Number,
+				Label = Translations.GetString ("Hardness (%)"),
+				FactoryDefault = BaseBrushTool.DEFAULT_HARDNESS,
+				SettingKeys = [.. brush_tip_tools.Select (SettingNames.BrushHardness)],
+				Minimum = 0,
+				Maximum = 100,
+			},
+			new () {
+				Id = "brush-spacing",
+				Section = ToolOptionSection.BrushAndFill,
+				Kind = ToolOptionKind.Number,
+				Label = Translations.GetString ("Spacing (%)"),
+				FactoryDefault = BaseBrushTool.DEFAULT_SPACING,
+				SettingKeys = [.. brush_tip_tools.Select (SettingNames.BrushSpacing)],
+				Minimum = BaseBrushTool.MINIMUM_SPACING,
+				Maximum = BaseBrushTool.MAXIMUM_SPACING,
 			},
 
 			// --- Shape and style
@@ -524,9 +549,7 @@ public static class ToolDefaults
 				Label = Translations.GetString ("Blending"),
 				FactoryDefault = 0,
 				SettingKeys = [.. blendingTools.Select (tool => $"{tool}-alpha-blend")],
-				Choices = CreateChoices (
-					Translations.GetString ("Normal Blending"),
-					Translations.GetString ("Overwrite")),
+				Choices = CreateChoices ([.. ToolBlending.Modes.Select (ToolBlending.GetLabel)]),
 			},
 		];
 	}

@@ -37,6 +37,7 @@ public sealed class PencilTool : BaseTool
 	private PointI? last_point = null;
 
 	private ImageSurface? undo_surface;
+	private LayerDrawing? drawing;
 	private bool surface_modified;
 	private MouseButton mouse_button;
 
@@ -63,6 +64,7 @@ public sealed class PencilTool : BaseTool
 
 		surface_modified = false;
 		undo_surface = document.Layers.CurrentUserLayer.Surface.Clone ();
+		drawing = new LayerDrawing (document, undo_surface, BlendMode);
 		mouse_button = e.MouseButton;
 
 		Color tool_color;
@@ -108,6 +110,7 @@ public sealed class PencilTool : BaseTool
 
 		surface_modified = false;
 		undo_surface = null;
+		drawing = null;
 		mouse_button = MouseButton.None;
 	}
 
@@ -123,19 +126,15 @@ public sealed class PencilTool : BaseTool
 				return;
 		}
 
+		if (drawing is null)
+			return;
+
 		if (document.Workspace.PointInCanvas (e.PointDouble))
 			surface_modified = true;
 
-		using Context g = document.CreateClippedContext ();
+		using Context g = new (drawing.Coverage);
 
 		g.Antialias = Antialias.None;
-
-		g.SetSourceColor (tool_color);
-
-		if (UseAlphaBlending)
-			g.Operator = Operator.Over;
-		else
-			g.Operator = Operator.Source;
 
 		g.LineWidth = 1;
 		g.LineCap = LineCap.Square;
@@ -155,7 +154,7 @@ public sealed class PencilTool : BaseTool
 
 		RectangleI dirty = RectangleI.FromPoints (last_point.Value, new PointI (x, y)).Inflated (4, 4);
 
-		document.Workspace.Invalidate (document.ClampToImageSize (dirty));
+		drawing.UpdateLayer (dirty, g => g.SetSourceColor (tool_color));
 
 		last_point = new PointI (x, y);
 	}

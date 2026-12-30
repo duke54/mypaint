@@ -168,12 +168,21 @@ public abstract class BaseTool
 	/// Specifies if the tool should use alpha-blending.
 	/// </summary>
 	public virtual bool UseAlphaBlending {
-		get => ShowAlphaBlendingButton && AlphaBlendingDropDown.SelectedItem.GetTagOrDefault (true);
+		get => ShowAlphaBlendingButton && BlendMode is not null;
+		set => BlendMode = value ? Core.BlendMode.Normal : null;
+	}
+
+	/// <summary>
+	/// Specifies how the tool combines its drawing with the content of the layer.
+	/// If this is null, the drawing replaces the content.
+	/// </summary>
+	public BlendMode? BlendMode {
+		get => ShowAlphaBlendingButton ? ToolBlending.Modes[AlphaBlendingDropDown.SelectedIndex] : Core.BlendMode.Normal;
 		set {
 			if (!ShowAlphaBlendingButton)
 				return;
 
-			AlphaBlendingDropDown.SelectedItem = AlphaBlendingDropDown.Items.First (i => i.Tag is bool b && b == value);
+			AlphaBlendingDropDown.SelectedIndex = ToolBlending.Modes.IndexOf (value);
 		}
 	}
 
@@ -323,6 +332,14 @@ public abstract class BaseTool
 	}
 
 	/// <summary>
+	/// Called when the blend mode is changed.
+	/// </summary>
+	protected virtual void OnBlendModeChanged ()
+	{
+
+	}
+
+	/// <summary>
 	/// Tool should call this in order to change the application cursor.
 	/// Pass 'null' to reset the cursor back to the default.
 	/// </summary>
@@ -349,12 +366,17 @@ public abstract class BaseTool
 			if (alphablending_button is null) {
 				alphablending_button = new ToolBarDropDownButton ();
 
-				alphablending_button.AddItem (Translations.GetString ("Normal Blending"), Pinta.Resources.Icons.BlendingNormal, true);
-				alphablending_button.AddItem (Translations.GetString ("Overwrite"), Pinta.Resources.Icons.BlendingOverwrite, false);
+				foreach (BlendMode? mode in ToolBlending.Modes) {
+					alphablending_button.AddItem (
+						ToolBlending.GetLabel (mode),
+						mode is null ? Pinta.Resources.Icons.BlendingOverwrite : Pinta.Resources.Icons.BlendingNormal);
+				}
 
 				alphablending_button.SelectedIndex = Settings.GetSetting (
 					SettingNames.ToolAlphaBlend (this),
 					0);
+
+				alphablending_button.SelectedItemChanged += (_, _) => OnBlendModeChanged ();
 			}
 
 			return alphablending_button;

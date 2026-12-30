@@ -40,6 +40,14 @@ public abstract class BaseBrushTool : BaseTool
 	protected bool surface_modified;
 	protected MouseButton mouse_button;
 
+	internal const int DEFAULT_HARDNESS = 75;
+	internal const int DEFAULT_SPACING = 15;
+	internal const int MINIMUM_SPACING = 1;
+	internal const int MAXIMUM_SPACING = 1000;
+
+	private LayerDrawing? stroke_drawing;
+	private BrushStroke? stroke;
+
 	protected BaseBrushTool (IServiceProvider services) : base (services)
 	{
 		Palette = services.GetService<IPaletteService> ();
@@ -50,6 +58,11 @@ public abstract class BaseBrushTool : BaseTool
 	}
 
 	protected override bool ShowAntialiasingButton => true;
+
+	/// <summary>
+	/// Whether the tool draws strokes with a brush tip that has a hardness and a spacing.
+	/// </summary>
+	protected virtual bool ShowTipOptions => false;
 
 	protected int BrushWidth {
 		get => brush_width?.GetValueAsInt () ?? DEFAULT_BRUSH_WIDTH;
@@ -65,6 +78,90 @@ public abstract class BaseBrushTool : BaseTool
 
 		tb.Append (BrushWidthLabel);
 		tb.Append (BrushWidthSpinButton);
+
+		if (!ShowTipOptions)
+			return;
+
+		tb.Append (HardnessLabel);
+		tb.Append (HardnessSpinButton);
+		tb.Append (SpacingLabel);
+		tb.Append (SpacingSpinButton);
+
+		UpdateTipOptions ();
+	}
+
+	protected override void OnAntialiasingChanged ()
+	{
+		base.OnAntialiasingChanged ();
+		UpdateTipOptions ();
+	}
+
+	/// <summary>
+	/// Disables the items of the toolbar that have no effect.
+	/// </summary>
+	protected virtual void UpdateTipOptions ()
+	{
+		HardnessLabel.Sensitive = HardnessSpinButton.Sensitive = UseAntialiasing;
+	}
+
+	/// <summary>
+	/// Starts a stroke on the current layer.
+	/// </summary>
+	/// <param name="blendMode">The blend mode, or null if the stroke replaces the content of the layer.</param>
+	protected void BeginStroke (Document document, BlendMode? blendMode)
+	{
+		stroke_drawing = new LayerDrawing (document, undo_surface!, blendMode);
+
+		BrushTip tip = new (
+			Diameter: BrushWidth,
+			Hardness: HardnessSpinButton.GetValue () / 100,
+			Antialiasing: UseAntialiasing);
+
+		stroke = new BrushStroke (stroke_drawing.Coverage, tip, SpacingSpinButton.GetValue () / 100);
+	}
+
+	/// <summary>
+	/// Continues the stroke to the position of the mouse pointer.
+	/// </summary>
+	/// <param name="getSource">
+	/// Returns a method that sets the color or image of the stroke as the source of a context.
+	/// It receives the area of the image that is drawn.
+	/// </param>
+	protected void ContinueStroke (Document document, ToolMouseEventArgs e, Func<RectangleI, Action<Context>> getSource)
+	{
+		if (stroke is null || stroke_drawing is null)
+			return;
+
+		RectangleI area = stroke.MoveTo (GetTipPosition (document, e));
+
+		if (area.IsEmpty)
+			return;
+
+		stroke_drawing.UpdateLayer (area, getSource (area));
+		surface_modified = true;
+	}
+
+	protected void EndStroke ()
+	{
+		stroke = null;
+		stroke_drawing = null;
+	}
+
+	/// <summary>
+	/// The mouse position can only be precise if the pixels of the image are larger than the pixels of the screen.
+	/// Otherwise, the brush tip is aligned with the pixels of the image, so that small tips have a clear shape.
+	/// </summary>
+	private PointD GetTipPosition (Document document, ToolMouseEventArgs e)
+	{
+		double scale = document.Workspace.Scale;
+
+		if (UseAntialiasing && scale > 1) {
+			double halfScreenPixel = 0.5 / scale;
+			return new (e.PointDouble.X + halfScreenPixel, e.PointDouble.Y + halfScreenPixel);
+		}
+
+		double center = BrushWidth % 2 == 0 ? 0 : 0.5;
+		return new (e.Point.X + center, e.Point.Y + center);
 	}
 
 	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)
@@ -77,7 +174,15 @@ public abstract class BaseBrushTool : BaseTool
 		undo_surface = document.Layers.CurrentUserLayer.Surface.Clone ();
 		mouse_button = e.MouseButton;
 
+		OnBeginStroke (document);
 		OnMouseMove (document, e);
+	}
+
+	/// <summary>
+	/// Called when a mouse button is pressed, before the first point is drawn.
+	/// </summary>
+	protected virtual void OnBeginStroke (Document document)
+	{
 	}
 
 	protected override void OnMouseUp (Document document, ToolMouseEventArgs e)
@@ -86,6 +191,7 @@ public abstract class BaseBrushTool : BaseTool
 			document.History.PushNewItem (new SimpleHistoryItem (Icon, Name, undo_surface, document.Layers.CurrentUserLayerIndex));
 		}
 
+		EndStroke ();
 		surface_modified = false;
 		undo_surface = null;
 		mouse_button = MouseButton.None;
@@ -95,10 +201,10 @@ public abstract class BaseBrushTool : BaseTool
 	{
 		switch (e.Key.Value) {
 			case Gdk.Constants.KEY_bracketleft:
-				BrushWidth--;
+				BrushWidth -= e.IsControlPressed ? 5 : 1;
 				return true;
 			case Gdk.Constants.KEY_bracketright:
-				BrushWidth++;
+				BrushWidth += e.IsControlPressed ? 5 : 1;
 				return true;
 		}
 
@@ -111,11 +217,48 @@ public abstract class BaseBrushTool : BaseTool
 
 		if (brush_width is not null)
 			settings.PutSetting (SettingNames.BrushWidth (this), brush_width.GetValueAsInt ());
+
+		if (hardness is not null)
+			settings.PutSetting (SettingNames.BrushHardness (SettingsPrefix), hardness.GetValueAsInt ());
+
+		if (spacing is not null)
+			settings.PutSetting (SettingNames.BrushSpacing (SettingsPrefix), spacing.GetValueAsInt ());
 	}
 
 	private SpinButton? brush_width;
 	private Label? brush_width_label;
 
 	protected SpinButton BrushWidthSpinButton => brush_width ??= GtkExtensions.CreateToolBarSpinButton (1, 1e5, 1, Settings.GetSetting (SettingNames.BrushWidth (this), DEFAULT_BRUSH_WIDTH));
+
+	private string SettingsPrefix => GetType ().Name.ToLowerInvariant ();
+
+	private SpinButton? hardness;
+	private Label? hardness_label;
+	private SpinButton? spacing;
+	private Label? spacing_label;
+
+	protected Label HardnessLabel => hardness_label ??= Label.New (string.Format (" {0}: ", Translations.GetString ("Hardness")));
+	protected SpinButton HardnessSpinButton => hardness ??= CreateTipSpinButton (
+		0,
+		100,
+		SettingNames.BrushHardness (SettingsPrefix),
+		DEFAULT_HARDNESS,
+		Translations.GetString ("Hardness of the brush in percent. Low values make the edge softer. This requires antialiasing."));
+
+	protected Label SpacingLabel => spacing_label ??= Label.New (string.Format (" {0}: ", Translations.GetString ("Spacing")));
+	protected SpinButton SpacingSpinButton => spacing ??= CreateTipSpinButton (
+		MINIMUM_SPACING,
+		MAXIMUM_SPACING,
+		SettingNames.BrushSpacing (SettingsPrefix),
+		DEFAULT_SPACING,
+		Translations.GetString ("Distance between the brush tips in percent of the brush width"));
+
+	private SpinButton CreateTipSpinButton (int minimum, int maximum, string setting, int defaultValue, string tooltip)
+	{
+		SpinButton result = GtkExtensions.CreateToolBarSpinButton (minimum, maximum, 1, Settings.GetSetting (setting, defaultValue));
+		result.TooltipText = tooltip;
+		return result;
+	}
+
 	protected Label BrushWidthLabel => brush_width_label ??= Label.New (string.Format (" {0}: ", Translations.GetString ("Brush width")));
 }

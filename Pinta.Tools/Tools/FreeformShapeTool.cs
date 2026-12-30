@@ -51,6 +51,7 @@ public sealed class FreeformShapeTool : BaseBrushTool
 	public override Gdk.Cursor DefaultCursor => Gdk.Cursor.NewFromTexture (Resources.GetIcon ("Cursor.FreeformShape.png"), 9, 18, null);
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_O);
 	public override int Priority => 45;
+	protected override bool ShowAlphaBlendingButton => true;
 
 	protected override void OnBuildToolBar (Box tb)
 	{
@@ -80,6 +81,7 @@ public sealed class FreeformShapeTool : BaseBrushTool
 		path = null;
 
 		document.Layers.ToolLayer.Clear ();
+		document.Layers.ToolLayer.BlendMode = BlendMode ?? Core.BlendMode.Normal;
 		document.Layers.ToolLayer.Hidden = false;
 	}
 
@@ -124,45 +126,15 @@ public sealed class FreeformShapeTool : BaseBrushTool
 
 		path = g.CopyPath ();
 
-		g.ClosePath ();
-		g.LineWidth = BrushWidth;
-		g.FillRule = FillRule.EvenOdd;
-
-		if (FillShape && StrokeShape) {
-			g.SetSourceColor (fill_color);
-			g.FillPreserve ();
-			g.SetSourceColor (outline_color);
-			g.Stroke ();
-		} else if (FillShape) {
-			g.SetSourceColor (outline_color);
-			g.FillPreserve ();
-			g.SetSourceColor (outline_color);
-			g.Stroke ();
-		} else {
-			g.SetSourceColor (outline_color);
-			g.Stroke ();
-		}
+		DrawShape (g);
 
 		document.Workspace.Invalidate ();
 
 		last_point = new PointI (x, y);
 	}
 
-	protected override void OnMouseUp (Document document, ToolMouseEventArgs e)
+	private void DrawShape (Context g)
 	{
-		document.Layers.ToolLayer.Clear ();
-		document.Layers.ToolLayer.Hidden = true;
-
-		using Context g = document.CreateClippedContext ();
-		g.Antialias = UseAntialiasing ? Antialias.Subpixel : Antialias.None;
-
-		g.SetDashFromString (dash_pattern, BrushWidth);
-
-		if (path != null) {
-			g.AppendPath (path);
-			path = null;
-		}
-
 		g.ClosePath ();
 		g.LineWidth = BrushWidth;
 		g.FillRule = FillRule.EvenOdd;
@@ -181,6 +153,34 @@ public sealed class FreeformShapeTool : BaseBrushTool
 			g.SetSourceColor (outline_color);
 			g.Stroke ();
 		}
+	}
+
+	protected override void OnMouseUp (Document document, ToolMouseEventArgs e)
+	{
+		Layer toolLayer = document.Layers.ToolLayer;
+
+		if (BlendMode is null) {
+
+			// The shape replaces the content of the layer, also where it is translucent.
+			using Context g = document.CreateClippedContext ();
+			g.Antialias = UseAntialiasing ? Antialias.Subpixel : Antialias.None;
+			g.Operator = Operator.Source;
+			g.SetDashFromString (dash_pattern, BrushWidth);
+
+			if (path != null)
+				g.AppendPath (path);
+
+			DrawShape (g);
+
+		} else {
+			using Context g = new (document.Layers.CurrentUserLayer.Surface);
+			toolLayer.Draw (g);
+		}
+
+		path = null;
+		toolLayer.Clear ();
+		toolLayer.Hidden = true;
+		toolLayer.BlendMode = Core.BlendMode.Normal;
 
 		if (surface_modified && undo_surface != null)
 			document.History.PushNewItem (new SimpleHistoryItem (Icon, Name, undo_surface, document.Layers.CurrentUserLayerIndex));

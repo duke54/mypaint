@@ -48,6 +48,7 @@ public sealed class PaintBucketTool : FloodTool
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_F);
 	public override int Priority => 29;
 	protected override bool CalculatePolygonSet => false;
+	protected override bool ShowAlphaBlendingButton => true;
 
 	protected override void OnMouseDown (Document document, ToolMouseEventArgs e)
 	{
@@ -61,43 +62,27 @@ public sealed class PaintBucketTool : FloodTool
 
 	protected override void OnFillRegionComputed (Document document, BitMask stencil)
 	{
-		var surf = document.Layers.ToolLayer.Surface;
+		ImageSurface original = document.Layers.CurrentUserLayer.Surface.Clone ();
+		LayerDrawing drawing = new (document, original, BlendMode);
 
-		using Context tool_layer_ctx = new (surf) {
-			Operator = Operator.Source
-		};
-		tool_layer_ctx.SetSourceSurface (document.Layers.CurrentUserLayer.Surface, 0, 0);
-		tool_layer_ctx.Paint ();
+		// Cover any pixel that the stencil says we need to fill
+		ImageSurface coverage = drawing.Coverage;
+		int stride = coverage.Stride;
+		coverage.Flush ();
 
-		var hist = new SimpleHistoryItem (Icon, Name);
-		hist.TakeSnapshotOfLayer (document.Layers.CurrentUserLayer);
-
-		var color = fill_color.ToColorBgra ();
-		var width = surf.Width;
-		surf.Flush ();
-
-		// Color in any pixel that the stencil says we need to fill
 		Parallel.For (0, stencil.Height, y => {
-			var stencil_width = stencil.Width;
-			var dst_data = surf.GetPixelData ();
-
-			for (var x = 0; x < stencil_width; ++x) {
+			Span<byte> row = coverage.GetData ().Slice (y * stride, stencil.Width);
+			for (int x = 0; x < row.Length; ++x) {
 				if (stencil.Get (x, y))
-					dst_data[y * width + x] = color;
+					row[x] = byte.MaxValue;
 			}
 		});
 
-		surf.MarkDirty ();
+		coverage.MarkDirty ();
 
-		// Transfer the temp layer to the real one,
-		// respecting any selection area
-		using Context layer_ctx = document.CreateClippedContext ();
-		layer_ctx.Operator = Operator.Source;
-		layer_ctx.SetSourceSurface (surf, 0, 0);
-		layer_ctx.Paint ();
+		Color color = fill_color;
+		drawing.UpdateLayer (original.GetBounds (), g => g.SetSourceColor (color));
 
-		document.Layers.ToolLayer.Clear ();
-		document.History.PushNewItem (hist);
-		document.Workspace.Invalidate ();
+		document.History.PushNewItem (new SimpleHistoryItem (Icon, Name, original, document.Layers.CurrentUserLayerIndex));
 	}
 }

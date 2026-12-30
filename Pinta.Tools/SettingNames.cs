@@ -6,8 +6,6 @@ internal static class SettingNames
 	internal const string COLOR_PICKER_SAMPLE_SIZE = "color-picker-sample-size";
 	internal const string COLOR_PICKER_SAMPLE_TYPE = "color-picker-sample-type";
 
-	internal const string ERASER_ERASE_TYPE = "eraser-erase-type";
-
 	internal const string PAINT_BRUSH_BRUSH = "paint-brush-brush";
 
 	internal const string TEXT_FONT = "text-font";
@@ -60,6 +58,12 @@ internal static class SettingNames
 
 	internal static string BrushWidth (string prefix)
 		=> $"{prefix}-brush-width";
+
+	internal static string BrushHardness (string prefix)
+		=> $"{prefix}-brush-hardness";
+
+	internal static string BrushSpacing (string prefix)
+		=> $"{prefix}-brush-spacing";
 
 	internal static string FillStyle (string prefix)
 		=> $"{prefix}-fill-style";

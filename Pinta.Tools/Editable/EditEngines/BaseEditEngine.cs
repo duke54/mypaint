@@ -219,6 +219,17 @@ public abstract class BaseEditEngine
 		DrawActiveShape (false, false, true, false, false);
 	}
 
+	public void HandleBlendModeChanged ()
+	{
+		ShapeEngine? activeEngine = ActiveShapeEngine;
+
+		if (activeEngine is null || activeEngine.BlendMode == owner.BlendMode)
+			return;
+
+		activeEngine.BlendMode = owner.BlendMode;
+		DrawActiveShape (false, false, true, false, false);
+	}
+
 	#endregion ToolbarEventHandlers
 
 	private readonly IToolService tools;
@@ -853,6 +864,7 @@ public abstract class BaseEditEngine
 			if (activeEngine != null) {
 				//Set the AntiAliasing.
 				activeEngine.AntiAliasing = owner.UseAntialiasing;
+				activeEngine.BlendMode = owner.BlendMode;
 			}
 
 			StorePreviousSettings ();
@@ -1094,7 +1106,17 @@ public abstract class BaseEditEngine
 			undoSurface = doc.Layers.CurrentUserLayer.Surface.Clone ();
 
 		//Draw the finalized shape.
-		RectangleD dirty = DrawShape (engine, doc.Layers.CurrentUserLayer, false, false, false);
+		ImageSurface layerSurface = doc.Layers.CurrentUserLayer.Surface;
+		RectangleD dirty;
+
+		if (engine.BlendMode is null or BlendMode.Normal) {
+			dirty = DrawShape (engine, layerSurface, engine.BlendMode is null, false, false, false);
+		} else {
+			using ImageSurface shapeSurface = CairoExtensions.CreateImageSurface (Format.Argb32, layerSurface.Width, layerSurface.Height);
+			dirty = DrawShape (engine, shapeSurface, false, false, false, false);
+			using Context g = new (layerSurface);
+			g.BlendSurface (shapeSurface, engine.BlendMode.Value);
+		}
 
 		if (createHistoryItem && undoSurface != null) {
 
@@ -1127,7 +1149,8 @@ public abstract class BaseEditEngine
 	private RectangleD DrawUnfinalized (ShapeEngine engine, bool drawHoverSelection, bool shiftKey, bool ctrl_key)
 	{
 		//Draw the shape onto the temporary DrawingLayer.
-		return DrawShape (engine, engine.DrawingLayer.Layer, true, drawHoverSelection, ctrl_key);
+		engine.DrawingLayer.Layer.BlendMode = engine.BlendMode ?? BlendMode.Normal;
+		return DrawShape (engine, engine.DrawingLayer.Layer.Surface, false, true, drawHoverSelection, ctrl_key);
 	}
 
 	/// <summary>
@@ -1166,7 +1189,8 @@ public abstract class BaseEditEngine
 	}
 
 
-	protected RectangleD DrawShape (ShapeEngine engine, Layer l, bool drawCP, bool drawHoverSelection, bool ctrl_key)
+	/// <param name="overwrite">Whether translucent colors replace the content of the surface.</param>
+	protected RectangleD DrawShape (ShapeEngine engine, ImageSurface surface, bool overwrite, bool drawCP, bool drawHoverSelection, bool ctrl_key)
 	{
 		ShapeEngine? activeEngine = ActiveShapeEngine;
 
@@ -1175,7 +1199,10 @@ public abstract class BaseEditEngine
 
 		Document doc = workspace.ActiveDocument;
 
-		using Context g = new (l.Surface);
+		using Context g = new (surface);
+
+		if (overwrite)
+			g.Operator = Operator.Source;
 
 		g.AppendPath (doc.Selection.SelectionPath);
 		g.FillRule = FillRule.EvenOdd;
@@ -1583,6 +1610,7 @@ public abstract class BaseEditEngine
 	public virtual void UpdateToolbarSettings (ShapeEngine engine)
 	{
 		owner.UseAntialiasing = engine.AntiAliasing;
+		owner.BlendMode = engine.BlendMode;
 
 		//Update the DashPatternBox to represent the current shape's DashPattern.
 		dash_pattern_box.ComboBox!.ComboBox.GetEntry ().SetText (engine.DashPattern); // NRT - Code assumes this is not-null

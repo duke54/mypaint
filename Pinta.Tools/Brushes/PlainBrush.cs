@@ -30,70 +30,21 @@ using Pinta.Core;
 
 namespace Pinta.Tools.Brushes;
 
+/// <summary>
+/// The normal brush. Its strokes consist of brush tips with a hardness and a spacing, which are
+/// drawn by the <see cref="PaintBrushTool"/>.
+/// </summary>
 internal sealed class PlainBrush : BasePaintBrush
 {
-	private readonly WorkspaceManager workspace;
-	internal PlainBrush (WorkspaceManager workspace)
-	{
-		this.workspace = workspace;
-	}
-
 	public override string Name => Translations.GetString ("Normal");
 
 	public override int Priority => -100;
-
-	private Path? path;
 
 	protected override RectangleI OnMouseMove (
 		Context g,
 		ImageSurface surface,
 		BrushStrokeArgs strokeArgs)
 	{
-		surface.Clear ();
-
-		g.LineCap = g.LineWidth == 1 ? LineCap.Butt : LineCap.Round;
-
-		if (path is null)
-			g.MoveTo (strokeArgs.LastPosition.X, strokeArgs.LastPosition.Y);
-		else
-			g.AppendPath (path);
-
-		Draw (g, strokeArgs);
-
-		path = g.CopyPath ();
-
-		RectangleI dirty = g.StrokeExtents ().ToInt ();
-
-		// For some reason (?!) we need to inflate the dirty
-		// rectangle for small brush widths in zoomed images
-		RectangleI inflated = dirty.Inflated (1, 1);
-
-		return inflated;
-	}
-
-	private void Draw (
-		Context g,
-		BrushStrokeArgs strokeArgs)
-	{
-		int x = strokeArgs.CurrentPosition.X;
-		int y = strokeArgs.CurrentPosition.Y;
-
-		if (
-			(x == strokeArgs.LastPosition.X) &&
-			(y == strokeArgs.LastPosition.Y) &&
-			(g.LineWidth == 1) &&
-			workspace.ActiveWorkspace.PointInCanvas ((PointD) strokeArgs.CurrentPosition)
-		) {
-			x += 1;
-			y += 1;
-		}
-
-		g.LineTo (x, y);
-		g.StrokePreserve ();
-	}
-
-	protected override void OnMouseUp ()
-	{
-		path = null;
+		return RectangleI.Zero;
 	}
 }

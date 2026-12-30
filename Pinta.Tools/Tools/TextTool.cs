@@ -97,6 +97,7 @@ public sealed class TextTool : BaseTool
 	public override Gdk.Cursor DefaultCursor { get; }
 
 	protected override bool ShowAntialiasingButton => true;
+	protected override bool ShowAlphaBlendingButton => true;
 
 	private readonly IChromeService chrome;
 	private readonly IPaletteService palette;
@@ -971,19 +972,26 @@ public sealed class TextTool : BaseTool
 
 		RectangleI cursorBounds = RectangleI.Zero;
 
+		UserLayer userLayer = workspace.ActiveDocument.Layers.CurrentUserLayer;
 		ImageSurface surf;
 
-		if (!useTextLayer) {
-			//Draw text on the current UserLayer's surface as finalized text.
-			surf = workspace.ActiveDocument.Layers.CurrentUserLayer.Surface;
-		} else {
+		if (useTextLayer) {
 			//Draw text on the current UserLayer's TextLayer's surface as re-editable text.
-			surf = workspace.ActiveDocument.Layers.CurrentUserLayer.TextLayer.Layer.Surface;
+			surf = userLayer.TextLayer.Layer.Surface;
+			userLayer.TextLayer.Layer.BlendMode = BlendMode ?? Core.BlendMode.Normal;
 
 			ClearTextLayer ();
+		} else if (BlendMode is null or Core.BlendMode.Normal) {
+			//Draw text on the current UserLayer's surface as finalized text.
+			surf = userLayer.Surface;
+		} else {
+			//Draw text on a temporary surface, which is blended with the UserLayer's surface afterwards.
+			surf = CairoExtensions.CreateImageSurface (Format.Argb32, userLayer.Surface.Width, userLayer.Surface.Height);
 		}
 
-		using Context g = new (surf);
+		Operator drawingOperator = !useTextLayer && BlendMode is null ? Operator.Source : Operator.Over;
+
+		using Context g = new (surf) { Operator = drawingOperator };
 
 		FontOptions options = new ();
 
@@ -1023,7 +1031,7 @@ public sealed class TextTool : BaseTool
 
 		//Fill in background
 		if (BackgroundFill) {
-			using Context g2 = new (surf);
+			using Context g2 = new (surf) { Operator = drawingOperator };
 			selection?.Clip (g2);
 			g2.FillRectangle (CurrentTextLayout.GetLayoutBounds ().ToDouble (), CurrentTextEngine.SecondaryColor);
 		}
@@ -1086,6 +1094,11 @@ public sealed class TextTool : BaseTool
 			g.Stroke ();
 
 			g.Restore ();
+		}
+
+		if (!useTextLayer && surf != userLayer.Surface) {
+			using Context layerContext = new (userLayer.Surface);
+			layerContext.BlendSurface (surf, BlendMode ?? Core.BlendMode.Normal);
 		}
 
 		InflateAndInvalidate (workspace.ActiveDocument.Layers.CurrentUserLayer.PreviousTextBounds);

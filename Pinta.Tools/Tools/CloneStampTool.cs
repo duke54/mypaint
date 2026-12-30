@@ -35,7 +35,6 @@ public sealed class CloneStampTool : BaseBrushTool
 	private bool painting;
 	private PointI? origin = null;
 	private PointI? offset = null;
-	private PointI? last_point = null;
 
 	private readonly SystemManager system_manager;
 	public CloneStampTool (IServiceProvider services) : base (services)
@@ -50,7 +49,8 @@ public sealed class CloneStampTool : BaseBrushTool
 	public override bool CursorChangesOnZoom => true;
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_L);
 	public override int Priority => 47;
-	protected override bool ShowAntialiasingButton => true;
+	protected override bool ShowAlphaBlendingButton => true;
+	protected override bool ShowTipOptions => true;
 
 	public override Cursor DefaultCursor {
 		get {
@@ -77,11 +77,11 @@ public sealed class CloneStampTool : BaseBrushTool
 			if (!offset.HasValue)
 				offset = new (e.Point.X - origin.Value.X, e.Point.Y - origin.Value.Y);
 
-			document.Layers.ToolLayer.Clear ();
-			document.Layers.ToolLayer.Hidden = false;
-
 			surface_modified = false;
 			undo_surface = document.Layers.CurrentUserLayer.Surface.Clone ();
+
+			BeginStroke (document, BlendMode);
+			OnMouseMove (document, e);
 		} else {
 			origin = e.Point;
 			offset = null;
@@ -90,53 +90,20 @@ public sealed class CloneStampTool : BaseBrushTool
 
 	protected override void OnMouseMove (Document document, ToolMouseEventArgs e)
 	{
-		if (!painting || !offset.HasValue)
+		if (!painting || offset is not PointI distance)
 			return;
 
-		var x = e.Point.X;
-		var y = e.Point.Y;
+		Cairo.ImageSurface source = undo_surface!;
 
-		if (!last_point.HasValue) {
-			last_point = e.Point;
-			return;
-		}
-
-		using Cairo.Context g = document.CreateClippedToolContext ();
-		g.Antialias = UseAntialiasing ? Cairo.Antialias.Subpixel : Cairo.Antialias.None;
-
-		g.MoveTo (last_point.Value.X, last_point.Value.Y);
-		g.LineTo (x, y);
-
-		g.SetSourceSurface (document.Layers.CurrentUserLayer.Surface, offset.Value.X, offset.Value.Y);
-		g.LineWidth = BrushWidth;
-		g.LineCap = Cairo.LineCap.Round;
-
-		g.Stroke ();
-
-		int dirtyPadding = BrushWidth + 2;
-		RectangleI dirtyRect = RectangleI.FromPoints (last_point.Value, e.Point).Inflated (dirtyPadding, dirtyPadding);
-
-		last_point = e.Point;
-		surface_modified = true;
-		document.Workspace.Invalidate (dirtyRect);
+		ContinueStroke (document, e, _ => g => g.SetSourceSurface (source, distance.X, distance.Y));
 	}
 
 	protected override void OnMouseUp (Document document, ToolMouseEventArgs e)
 	{
+		// Note: the offset persists until the clone source is reselected.
 		painting = false;
 
-		using Cairo.Context g = new (document.Layers.CurrentUserLayer.Surface);
-		g.SetSourceSurface (document.Layers.ToolLayer.Surface, 0, 0);
-		g.Paint ();
-
 		base.OnMouseUp (document, e);
-
-		// Note: the offset persists until the clone source is reselected.
-		last_point = null;
-
-		document.Layers.ToolLayer.Clear ();
-		document.Layers.ToolLayer.Hidden = true;
-		document.Workspace.Invalidate ();
 	}
 
 	protected override bool OnKeyDown (Document document, ToolKeyEventArgs e)
