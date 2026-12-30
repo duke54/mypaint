@@ -49,11 +49,15 @@ internal sealed class CoreEffectsExtension : IExtension
 		PintaCore.Effects.RegisterAdjustment (new BlackAndWhiteEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new BrightnessContrastEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new CurvesEffect (services));
+		PintaCore.Effects.RegisterAdjustment (new ExposureEffect (services));
+		PintaCore.Effects.RegisterAdjustment (new HighlightsShadowsEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new HueSaturationEffect (services));
+		PintaCore.Effects.RegisterAdjustment (new InvertAlphaEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new InvertColorsEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new LevelsEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new PosterizeEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new SepiaEffect (services));
+		PintaCore.Effects.RegisterAdjustment (new TemperatureTintEffect (services));
 
 		// Add the effects
 		PintaCore.Effects.RegisterEffect (new AddNoiseEffect (services));
@@ -63,6 +67,7 @@ internal sealed class CoreEffectsExtension : IExtension
 		PintaCore.Effects.RegisterEffect (new CloudsEffect (services));
 		PintaCore.Effects.RegisterEffect (new DentsEffect (services));
 		PintaCore.Effects.RegisterEffect (new DitheringEffect (services));
+		PintaCore.Effects.RegisterEffect (new DropShadowEffect (services));
 		PintaCore.Effects.RegisterEffect (new EdgeDetectEffect (services));
 		PintaCore.Effects.RegisterEffect (new EmbossEffect (services));
 		PintaCore.Effects.RegisterEffect (new FragmentEffect (services));
@@ -86,7 +91,10 @@ internal sealed class CoreEffectsExtension : IExtension
 		PintaCore.Effects.RegisterEffect (new ReduceNoiseEffect (services));
 		PintaCore.Effects.RegisterEffect (new ReliefEffect (services));
 		PintaCore.Effects.RegisterEffect (new SharpenEffect (services));
+		PintaCore.Effects.RegisterEffect (new SketchBlurEffect (services));
 		PintaCore.Effects.RegisterEffect (new SoftenPortraitEffect (services));
+		PintaCore.Effects.RegisterEffect (new SquareBlurEffect (services));
+		PintaCore.Effects.RegisterEffect (new SurfaceBlurEffect (services));
 		PintaCore.Effects.RegisterEffect (new TileEffect (services));
 		PintaCore.Effects.RegisterEffect (new TwistEffect (services));
 		PintaCore.Effects.RegisterEffect (new UnfocusEffect (services));
@@ -102,11 +110,15 @@ internal sealed class CoreEffectsExtension : IExtension
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<BlackAndWhiteEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<BrightnessContrastEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<CurvesEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfAdjustment<ExposureEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfAdjustment<HighlightsShadowsEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<HueSaturationEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfAdjustment<InvertAlphaEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<InvertColorsEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<LevelsEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<PosterizeEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<SepiaEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfAdjustment<TemperatureTintEffect> ();
 
 		// Remove the effects
 		PintaCore.Effects.UnregisterInstanceOfEffect<AddNoiseEffect> ();
@@ -116,6 +128,7 @@ internal sealed class CoreEffectsExtension : IExtension
 		PintaCore.Effects.UnregisterInstanceOfEffect<CloudsEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<DentsEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<DitheringEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfEffect<DropShadowEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<EdgeDetectEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<EmbossEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<FragmentEffect> ();
@@ -139,7 +152,10 @@ internal sealed class CoreEffectsExtension : IExtension
 		PintaCore.Effects.UnregisterInstanceOfEffect<ReduceNoiseEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<ReliefEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<SharpenEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfEffect<SketchBlurEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<SoftenPortraitEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfEffect<SquareBlurEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfEffect<SurfaceBlurEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<TileEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<TwistEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<UnfocusEffect> ();
