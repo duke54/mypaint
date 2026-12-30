@@ -83,4 +83,9 @@ public sealed class ToolMouseEventArgs : EventArgs
 	/// The cursor location in window coordinates.
 	/// </summary>
 	public PointD WindowPoint { get; init; }
+
+	/// <summary>
+	/// The pressure of a pen from 0 to 1, or null if the device is not a pen.
+	/// </summary>
+	public double? PenPressure { get; init; }
 }

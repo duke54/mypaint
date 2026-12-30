@@ -121,6 +121,7 @@ public sealed class ShapePicker : Gtk.MenuButton
 			button.OnClicked += (_, _) => {
 				popover.Popdown ();
 				SelectedShape = shape;
+				ToolBarDropDownButton.FocusCanvas ();
 			};
 
 			grid.Attach (button, index % COLUMNS, index / COLUMNS, 1, 1);

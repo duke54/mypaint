@@ -105,6 +105,12 @@ public static class Icons
 	public const string AntiAliasingEnabled = "tool-antialiasing-enabled-symbolic";
 	public const string AntiAliasingDisabled = "tool-antialiasing-disabled-symbolic";
 
+	public const string PathSmooth = "tool-path-smooth-symbolic";
+	public const string PathExact = "tool-path-exact-symbolic";
+
+	public const string PenPressureEnabled = "tool-pen-pressure-enabled-symbolic";
+	public const string PenPressureDisabled = "tool-pen-pressure-disabled-symbolic";
+
 	public const string BlendingNormal = "tool-blending-normal-symbolic";
 	public const string BlendingOverwrite = "tool-blending-overwrite-symbolic";
 

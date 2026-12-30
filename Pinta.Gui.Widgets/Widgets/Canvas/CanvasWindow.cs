@@ -462,6 +462,7 @@ public sealed class CanvasWindow : Gtk.Grid
 
 		ToolMouseEventArgs tool_args = new () {
 			State = gesture.GetCurrentEventState (),
+			PenPressure = PenInput.GetPressure (gesture.GetCurrentEvent ()),
 			MouseButton = gesture.GetCurrentMouseButton (),
 			PointDouble = canvasPoint,
 			WindowPoint = viewPoint,
@@ -494,6 +495,7 @@ public sealed class CanvasWindow : Gtk.Grid
 		// Send the mouse move event to the current tool.
 		ToolMouseEventArgs tool_args = new () {
 			State = gesture.GetCurrentEventState (),
+			PenPressure = PenInput.GetPressure (gesture.GetCurrentEvent ()),
 			MouseButton = gesture.GetCurrentMouseButton (),
 			PointDouble = current_canvas_pos,
 			WindowPoint = viewPoint,
@@ -582,6 +584,7 @@ public sealed class CanvasWindow : Gtk.Grid
 		// Send the mouse release event to the current tool.
 		ToolMouseEventArgs tool_args = new () {
 			State = gesture.GetCurrentEventState (),
+			PenPressure = PenInput.GetPressure (gesture.GetCurrentEvent ()),
 			MouseButton = gesture.GetCurrentMouseButton (),
 			PointDouble = canvasPoint,
 			WindowPoint = viewPoint,

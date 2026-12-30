@@ -633,6 +633,28 @@ public static class ToolDefaults
 					Translations.GetString ("Antialiasing Off")),
 			},
 			new () {
+				Id = "path-smoothing",
+				Section = ToolOptionSection.Options,
+				Kind = ToolOptionKind.Choice,
+				Label = Translations.GetString ("Path of brush strokes"),
+				FactoryDefault = 0,
+				SettingKeys = [.. brush_tip_tools.Select (SettingNames.PathSmoothing)],
+				Choices = CreateChoices (
+					Translations.GetString ("Smooth Path"),
+					Translations.GetString ("Exact Path")),
+			},
+			new () {
+				Id = "pen-pressure",
+				Section = ToolOptionSection.Options,
+				Kind = ToolOptionKind.Choice,
+				Label = Translations.GetString ("Pen pressure"),
+				FactoryDefault = 0,
+				SettingKeys = [.. brush_tip_tools.Select (SettingNames.PenPressure)],
+				Choices = CreateChoices (
+					Translations.GetString ("Pen Pressure Changes the Brush Width"),
+					Translations.GetString ("Ignore Pen Pressure")),
+			},
+			new () {
 				Id = "blending",
 				Section = ToolOptionSection.Options,
 				Kind = ToolOptionKind.Choice,

@@ -45,8 +45,18 @@ public abstract class BaseBrushTool : BaseTool
 	internal const int MINIMUM_SPACING = 1;
 	internal const int MAXIMUM_SPACING = 1000;
 
+	/// <summary>
+	/// The smallest distance between the points that determine a smooth path, in pixels of the screen.
+	/// </summary>
+	private const double SMOOTH_PATH_DISTANCE = 4;
+
+	/// <summary>
+	/// The thinnest line that a pen can draw with a low pressure, in pixels of the image.
+	/// </summary>
+	private const double MINIMUM_PEN_DIAMETER = 0.5;
+
 	private LayerDrawing? stroke_drawing;
-	private BrushStroke? stroke;
+	private Func<StrokePoint, RectangleI>? continue_stroke;
 
 	protected BaseBrushTool (IServiceProvider services) : base (services)
 	{
@@ -87,6 +97,10 @@ public abstract class BaseBrushTool : BaseTool
 		tb.Append (HardnessSpinButton);
 		tb.Append (SpacingLabel);
 		tb.Append (SpacingSpinButton);
+		tb.Append (PathSmoothingDropDown);
+		tb.Append (PenPressureDropDown);
+
+		PenPressureDropDown.Visible = PenInput.IsAvailable;
 
 		UpdateTipOptions ();
 	}
@@ -118,7 +132,16 @@ public abstract class BaseBrushTool : BaseTool
 			Hardness: HardnessSpinButton.GetValue () / 100,
 			Antialiasing: UseAntialiasing);
 
-		stroke = new BrushStroke (stroke_drawing.Coverage, tip, SpacingSpinButton.GetValue () / 100);
+		BrushStroke stroke = new (stroke_drawing.Coverage, tip, SpacingSpinButton.GetValue () / 100);
+
+		if (UsesSmoothPath) {
+			// The distance is measured on the screen, so that small details can be drawn with a high zoom level.
+			double minimumDistance = SMOOTH_PATH_DISTANCE / document.Workspace.Scale;
+			SmoothBrushStroke smoothStroke = new (stroke_drawing.Coverage, stroke, minimumDistance);
+			continue_stroke = smoothStroke.MoveTo;
+		} else {
+			continue_stroke = stroke.MoveTo;
+		}
 	}
 
 	/// <summary>
@@ -130,10 +153,10 @@ public abstract class BaseBrushTool : BaseTool
 	/// </param>
 	protected void ContinueStroke (Document document, ToolMouseEventArgs e, Func<RectangleI, Action<Context>> getSource)
 	{
-		if (stroke is null || stroke_drawing is null)
+		if (continue_stroke is null || stroke_drawing is null)
 			return;
 
-		RectangleI area = stroke.MoveTo (GetTipPosition (document, e));
+		RectangleI area = continue_stroke (new (GetTipPosition (document, e), GetTipSize (e)));
 
 		if (area.IsEmpty)
 			return;
@@ -144,9 +167,17 @@ public abstract class BaseBrushTool : BaseTool
 
 	protected void EndStroke ()
 	{
-		stroke = null;
+		continue_stroke = null;
 		stroke_drawing = null;
 	}
+
+	/// <summary>
+	/// A pen draws thin lines if the pressure is low. A mouse always uses the whole brush width.
+	/// </summary>
+	private double GetTipSize (ToolMouseEventArgs e)
+		=> UsesPenPressure && e.PenPressure is double pressure
+		? Math.Max (pressure, Math.Min (1, MINIMUM_PEN_DIAMETER / BrushWidth))
+		: 1;
 
 	/// <summary>
 	/// The mouse position can only be precise if the pixels of the image are larger than the pixels of the screen.
@@ -224,6 +255,12 @@ public abstract class BaseBrushTool : BaseTool
 
 		if (spacing is not null)
 			settings.PutSetting (SettingNames.BrushSpacing (SettingsPrefix), spacing.GetValueAsInt ());
+
+		if (path_smoothing is not null)
+			settings.PutSetting (SettingNames.PathSmoothing (SettingsPrefix), path_smoothing.SelectedIndex);
+
+		if (pen_pressure is not null)
+			settings.PutSetting (SettingNames.PenPressure (SettingsPrefix), pen_pressure.SelectedIndex);
 	}
 
 	private SpinButton? brush_width;
@@ -253,6 +290,44 @@ public abstract class BaseBrushTool : BaseTool
 		SettingNames.BrushSpacing (SettingsPrefix),
 		DEFAULT_SPACING,
 		Translations.GetString ("Distance between the brush tips in percent of the brush width"));
+
+	private ToolBarDropDownButton? path_smoothing;
+	private ToolBarDropDownButton? pen_pressure;
+
+	private bool UsesSmoothPath => PathSmoothingDropDown.SelectedItem.GetTagOrDefault (true);
+	private bool UsesPenPressure => PenPressureDropDown.SelectedItem.GetTagOrDefault (true);
+
+	protected ToolBarDropDownButton PathSmoothingDropDown {
+		get {
+			if (path_smoothing is null) {
+				path_smoothing = new ToolBarDropDownButton ();
+				path_smoothing.AddItem (Translations.GetString ("Smooth Path"), Pinta.Resources.Icons.PathSmooth, true);
+				path_smoothing.AddItem (Translations.GetString ("Exact Path"), Pinta.Resources.Icons.PathExact, false);
+				path_smoothing.SelectedIndex = Settings.GetSetting (SettingNames.PathSmoothing (SettingsPrefix), 0);
+			}
+
+			return path_smoothing;
+		}
+	}
+
+	/// <summary>
+	/// This is only visible if there is a pen.
+	/// </summary>
+	protected ToolBarDropDownButton PenPressureDropDown {
+		get {
+			if (pen_pressure is null) {
+				pen_pressure = new ToolBarDropDownButton ();
+				pen_pressure.AddItem (Translations.GetString ("Pen Pressure Changes the Brush Width"), Pinta.Resources.Icons.PenPressureEnabled, true);
+				pen_pressure.AddItem (Translations.GetString ("Ignore Pen Pressure"), Pinta.Resources.Icons.PenPressureDisabled, false);
+				pen_pressure.SelectedIndex = Settings.GetSetting (SettingNames.PenPressure (SettingsPrefix), 0);
+
+				ToolBarDropDownButton button = pen_pressure;
+				PenInput.BecameAvailable += (_, _) => button.Visible = true;
+			}
+
+			return pen_pressure;
+		}
+	}
 
 	private SpinButton CreateTipSpinButton (int minimum, int maximum, string setting, int defaultValue, string tooltip)
 	{

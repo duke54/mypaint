@@ -83,7 +83,7 @@ public sealed class ToolBarDropDownButton : Gtk.MenuButton
 	/// After the user has chosen an item, tools should be able to handle the keyboard again.
 	/// The menu returns the focus to this button when it is closed, so this has to be done afterwards.
 	/// </summary>
-	private static void FocusCanvas ()
+	public static void FocusCanvas ()
 	{
 		GLib.Functions.IdleAdd (GLib.Constants.PRIORITY_DEFAULT_IDLE, () => {
 			if (PintaCore.Workspace.HasOpenDocuments)

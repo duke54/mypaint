@@ -36,6 +36,7 @@ public sealed class FillPatternPicker : Gtk.MenuButton
 			button.OnClicked += (_, _) => {
 				popover.Popdown ();
 				SelectedPattern = pattern;
+				ToolBarDropDownButton.FocusCanvas ();
 			};
 
 			grid.Attach (button, i % COLUMNS, i / COLUMNS, 1, 1);

@@ -16,13 +16,20 @@ internal sealed class BrushStroke
 	/// </summary>
 	private const double CONTINUOUS_SPACING = 0.25;
 
+	/// <summary>
+	/// The diameter of the tip changes in steps of this number of pixels, which are not visible.
+	/// </summary>
+	private const double DIAMETER_STEP = 0.5;
+
+	/// <summary>
+	/// The smallest distance between tips. It limits the time for drawing with a very low pressure.
+	/// </summary>
+	private const double MINIMUM_TIP_DISTANCE = 0.25;
+
 	private readonly ImageSurface coverage;
 	private readonly BrushTip tip;
-	private readonly double tip_distance;
+	private readonly double spacing;
 	private readonly bool is_continuous;
-
-	private PointD? last_position;
-	private double distance_to_next_tip;
 
 	/// <param name="coverage">The surface to which the tips are added. It only has an alpha channel.</param>
 	/// <param name="spacing">The distance between the tips, as a part of their diameter.</param>
@@ -30,39 +37,84 @@ internal sealed class BrushStroke
 	{
 		this.coverage = coverage;
 		this.tip = tip;
-		tip_distance = tip.Diameter * spacing;
+		this.spacing = spacing;
 		is_continuous = spacing <= CONTINUOUS_SPACING;
 	}
+
+	/// <summary>
+	/// Describes how a stroke is continued.
+	/// </summary>
+	/// <param name="LastPoint">The end of the stroke, or null if it was not started.</param>
+	/// <param name="DistanceToNextTip">The distance from the end of the stroke to the next tip.</param>
+	public readonly record struct Progress (StrokePoint? LastPoint, double DistanceToNextTip);
+
+	/// <summary>
+	/// If the coverage is restored, this has to be restored as well.
+	/// </summary>
+	public Progress CurrentProgress { get; set; }
+
+	/// <summary>
+	/// The largest distance between the path of the stroke and a pixel that belongs to it.
+	/// </summary>
+	public double Margin => tip.Diameter / 2 + 1;
 
 	/// <summary>
 	/// Continues the stroke in a straight line.
 	/// </summary>
 	/// <returns>The area that can have changed. It is empty if no tip was added.</returns>
-	public RectangleI MoveTo (PointD position)
+	public RectangleI MoveTo (StrokePoint end)
 	{
-		if (last_position is not PointD start) {
-			last_position = position;
-			distance_to_next_tip = tip_distance;
-			return tip.Stamp (coverage, position);
+		if (CurrentProgress.LastPoint is not StrokePoint start) {
+			CurrentProgress = new (end, GetTipDistance (end.Size));
+			return GetTip (end.Size).Stamp (coverage, end.Position);
 		}
 
-		if (is_continuous) {
-			last_position = position;
-			return tip.Draw (coverage, start, position);
-		}
+		return is_continuous ? DrawLine (start, end) : AddTips (start, end);
+	}
+
+	private BrushTip GetTip (double size)
+		=> tip with { Diameter = tip.Diameter * size };
+
+	private double GetTipDistance (double size)
+		=> Math.Max (MINIMUM_TIP_DISTANCE, tip.Diameter * size * spacing);
+
+	private RectangleI DrawLine (StrokePoint start, StrokePoint end)
+	{
+		CurrentProgress = new (end, 0);
+
+		if (start.Size == end.Size)
+			return GetTip (end.Size).Draw (coverage, start.Position, end.Position);
 
 		RectangleI changed = RectangleI.Zero;
-		double length = start.Distance (position);
-		double distance = distance_to_next_tip;
+		int steps = (int) Math.Ceiling (Math.Abs (end.Size - start.Size) * tip.Diameter / DIAMETER_STEP);
+		StrokePoint current = start;
 
-		for (; distance <= length; distance += tip_distance) {
-			RectangleI tipArea = tip.Stamp (coverage, Utility.Lerp (start, position, (float) (distance / length)));
-			changed = changed.IsEmpty ? tipArea : tipArea.IsEmpty ? changed : changed.Union (tipArea);
+		for (int i = 1; i <= steps; i++) {
+			StrokePoint next = StrokePoint.Lerp (start, end, (double) i / steps);
+			changed = Union (changed, GetTip (next.Size).Draw (coverage, current.Position, next.Position));
+			current = next;
 		}
-
-		last_position = position;
-		distance_to_next_tip = distance - length;
 
 		return changed;
 	}
+
+	private RectangleI AddTips (StrokePoint start, StrokePoint end)
+	{
+		RectangleI changed = RectangleI.Zero;
+		double length = start.Position.Distance (end.Position);
+		double distance = CurrentProgress.DistanceToNextTip;
+
+		while (distance <= length) {
+			StrokePoint point = StrokePoint.Lerp (start, end, length == 0 ? 1 : distance / length);
+			changed = Union (changed, GetTip (point.Size).Stamp (coverage, point.Position));
+			distance += GetTipDistance (point.Size);
+		}
+
+		CurrentProgress = new (end, distance - length);
+
+		return changed;
+	}
+
+	public static RectangleI Union (RectangleI a, RectangleI b)
+		=> a.IsEmpty ? b : b.IsEmpty ? a : a.Union (b);
 }

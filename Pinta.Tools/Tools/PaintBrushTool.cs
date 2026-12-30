@@ -120,6 +120,7 @@ public sealed class PaintBrushTool : BaseBrushTool
 	{
 		HardnessLabel.Sensitive = HardnessSpinButton.Sensitive = UsesBrushTip && UseAntialiasing;
 		SpacingLabel.Sensitive = SpacingSpinButton.Sensitive = UsesBrushTip;
+		PathSmoothingDropDown.Sensitive = PenPressureDropDown.Sensitive = UsesBrushTip;
 		FillPatternLabel.Sensitive = FillPatternPicker.Sensitive = UsesBrushTip;
 	}
 

@@ -15,6 +15,9 @@ internal sealed class BrushStrokeTest
 		Cairo.Module.Initialize ();
 	}
 
+	private static StrokePoint Point (double x, double y, double size = 1)
+		=> new (new PointD (x, y), size);
+
 	[Test]
 	public void SmallTipCoversOnePixel ([Values] bool antialiasing, [Values (0, 0.75, 1)] double hardness)
 	{
@@ -67,8 +70,8 @@ internal sealed class BrushStrokeTest
 		using ImageSurface coverage = CreateCoverage (100, 11);
 		BrushStroke stroke = new (coverage, new BrushTip (4, 1, false), spacing: 2.5);
 
-		stroke.MoveTo (new (5.5, 5.5));
-		stroke.MoveTo (new (95.5, 5.5));
+		stroke.MoveTo (Point (5.5, 5.5));
+		stroke.MoveTo (Point (95.5, 5.5));
 
 		// The distance is 10 pixels, so there is a gap between the tips.
 		for (int x = 5; x <= 95; x += 10)
@@ -92,12 +95,12 @@ internal sealed class BrushStrokeTest
 		PointD end = new (110, 50);
 
 		BrushStroke oneMovement = new (expected, tip, spacing);
-		oneMovement.MoveTo (start);
-		oneMovement.MoveTo (end);
+		oneMovement.MoveTo (Point (start.X, start.Y));
+		oneMovement.MoveTo (Point (end.X, end.Y));
 
 		BrushStroke manyMovements = new (actual, tip, spacing);
 		for (int i = 0; i <= 80; i++)
-			manyMovements.MoveTo (new (start.X + (end.X - start.X) * i / 80, start.Y + (end.Y - start.Y) * i / 80));
+			manyMovements.MoveTo (Point (start.X + (end.X - start.X) * i / 80, start.Y + (end.Y - start.Y) * i / 80));
 
 		// The position of the last tip can be affected by rounding, so it is not compared.
 		for (int y = 0; y < 60; y++)
@@ -113,8 +116,8 @@ internal sealed class BrushStrokeTest
 	{
 		using ImageSurface coverage = CreateCoverage (200, 41);
 		BrushStroke stroke = new (coverage, new BrushTip (40, 0, true), 0.25);
-		stroke.MoveTo (new (30, 20.5));
-		stroke.MoveTo (new (170, 20.5));
+		stroke.MoveTo (Point (30, 20.5));
+		stroke.MoveTo (Point (170, 20.5));
 
 		for (int y = 0; y < 41; y++)
 			for (int x = 31; x < 170; x++)
@@ -127,7 +130,7 @@ internal sealed class BrushStrokeTest
 		using ImageSurface coverage = CreateCoverage (80, 80);
 		BrushStroke stroke = new (coverage, new BrushTip (15, 0.2, true), 0.15);
 
-		RectangleI area = stroke.MoveTo (new (-3, 20)).Union (stroke.MoveTo (new (40, 85)));
+		RectangleI area = stroke.MoveTo (Point (-3, 20)).Union (stroke.MoveTo (Point (40, 85)));
 
 		for (int y = 0; y < 80; y++) {
 			for (int x = 0; x < 80; x++) {
@@ -146,8 +149,8 @@ internal sealed class BrushStrokeTest
 		using ImageSurface coverage = CreateCoverage (20, 20);
 		BrushStroke stroke = new (coverage, new BrushTip (5, 1, true), 0.15);
 
-		Assert.That (stroke.MoveTo (new (-50, -50)).IsEmpty);
-		Assert.That (stroke.MoveTo (new (-50, 200)).IsEmpty);
+		Assert.That (stroke.MoveTo (Point (-50, -50)).IsEmpty);
+		Assert.That (stroke.MoveTo (Point (-50, 200)).IsEmpty);
 		Assert.That (GetTotal (coverage), Is.EqualTo (0));
 	}
 
@@ -164,5 +167,117 @@ internal sealed class BrushStrokeTest
 			for (int x = 0; x < coverage.Width; x++)
 				total += Get (coverage, x, y);
 		return total;
+	}
+
+	/// <summary>
+	/// The width of the stroke follows the pressure of a pen.
+	/// </summary>
+	[Test]
+	public void SizeChangesTheWidth ([Values (0.1, 0.8)] double spacing)
+	{
+		using ImageSurface coverage = CreateCoverage (220, 41);
+		BrushStroke stroke = new (coverage, new BrushTip (30, 1, true), spacing);
+		stroke.MoveTo (Point (10, 20.5, 0));
+		stroke.MoveTo (Point (210, 20.5, 1));
+
+		int GetWidth (int x) => Enumerable.Range (0, 41).Count (y => Get (coverage, x, y) > 127);
+
+		if (spacing == 0.1) {
+			Assert.That (GetWidth (60), Is.EqualTo (7.5).Within (1.5));
+			Assert.That (GetWidth (110), Is.EqualTo (15).Within (1.5));
+		}
+
+		Assert.That (Enumerable.Range (150, 50).Max (GetWidth), Is.InRange (22, 30));
+		Assert.That (Enumerable.Range (10, 40).Max (GetWidth), Is.LessThan (9));
+	}
+
+	private static SmoothBrushStroke CreateSmoothStroke (ImageSurface coverage, BrushTip tip, double spacing = 0.15, double minimumDistance = 4)
+		=> new (coverage, new BrushStroke (coverage, tip, spacing), minimumDistance);
+
+	[Test]
+	public void SmoothStrokeKeepsStraightLines ([Values (0.15, 0.6)] double spacing)
+	{
+		using ImageSurface expected = CreateCoverage (120, 60);
+		using ImageSurface actual = CreateCoverage (120, 60);
+		BrushTip tip = new (9, 0.4, true);
+
+		BrushStroke stroke = new (expected, tip, spacing);
+		SmoothBrushStroke smoothStroke = CreateSmoothStroke (actual, tip, spacing);
+
+		for (int i = 0; i <= 50; i++) {
+			stroke.MoveTo (Point (10 + 2 * i, 10 + 0.8 * i));
+			smoothStroke.MoveTo (Point (10 + 2 * i, 10 + 0.8 * i));
+		}
+
+		for (int y = 0; y < 60; y++)
+			for (int x = 0; x < 120; x++)
+				Assert.That (Get (actual, x, y), Is.EqualTo (Get (expected, x, y)).Within (4), $"{x}, {y}");
+	}
+
+	/// <summary>
+	/// A few points on a circle result in a line that looks like the circle, and not like a polygon.
+	/// </summary>
+	[Test]
+	public void SmoothStrokeIsRound ()
+	{
+		const int COUNT = 10;
+		const double RADIUS = 60;
+
+		StrokePoint GetPoint (int i) => Point (RADIUS * Math.Cos (2 * Math.PI * i / COUNT), RADIUS * Math.Sin (2 * Math.PI * i / COUNT));
+
+		for (int i = 0; i < COUNT; i++)
+			foreach (StrokePoint point in SmoothBrushStroke.CreateCurve (GetPoint (i - 1), GetPoint (i), GetPoint (i + 1), GetPoint (i + 2)))
+				Assert.That (point.Position.Distance (PointD.Zero), Is.EqualTo (RADIUS).Within (0.4)); // The sides of a polygon would be 2.9 pixels closer to the center.
+	}
+
+	/// <summary>
+	/// The provisional end of the stroke must neither be missing nor leave traces.
+	/// </summary>
+	[Test]
+	public void SmoothStrokeReachesThePointer ([Values (0.15, 0.6)] double spacing)
+	{
+		using ImageSurface coverage = CreateCoverage (200, 200);
+		BrushTip tip = new (3, 1, true);
+		SmoothBrushStroke stroke = CreateSmoothStroke (coverage, tip, spacing);
+		Random random = new (1);
+		System.Collections.Generic.List<StrokePoint> points = [];
+
+		for (int i = 0; i < 60; i++) {
+			StrokePoint point = Point (random.Next (5, 195) + 0.5, random.Next (5, 195) + 0.5);
+			points.Add (point);
+			RectangleI area = stroke.MoveTo (point);
+
+			if (spacing == 0.15) {
+				Assert.That (Get (coverage, (int) point.Position.X, (int) point.Position.Y), Is.EqualTo (255));
+				Assert.That (area.Contains ((int) point.Position.X, (int) point.Position.Y));
+			}
+		}
+
+		// The same stroke when all points are already known
+		using ImageSurface expected = CreateCoverage (200, 200);
+		BrushStroke exact = new (expected, tip, spacing);
+		exact.MoveTo (points[0]);
+		for (int i = 1; i < points.Count; i++)
+			foreach (StrokePoint point in SmoothBrushStroke.CreateCurve (i > 1 ? points[i - 2] : null, points[i - 1], points[i], i + 1 < points.Count ? points[i + 1] : null))
+				exact.MoveTo (point);
+
+		Assert.That (coverage.GetData ().SequenceEqual (expected.GetData ()));
+	}
+
+	/// <summary>
+	/// The hand moves up and down by one pixel, which is not visible in the result.
+	/// </summary>
+	[Test]
+	public void SmoothStrokeIgnoresSmallMovements ()
+	{
+		using ImageSurface coverage = CreateCoverage (200, 40);
+		SmoothBrushStroke stroke = CreateSmoothStroke (coverage, new BrushTip (5, 1, true), minimumDistance: 4);
+
+		for (int x = 10; x <= 190; x++)
+			stroke.MoveTo (Point (x + 0.5, 20.5 + x % 2));
+
+		for (int y = 0; y < 40; y++)
+			for (int x = 15; x < 180; x++)
+				Assert.That (Get (coverage, x, y), Is.EqualTo (y is >= 18 and <= 22 ? 255 : 0), $"{x}, {y}");
 	}
 }

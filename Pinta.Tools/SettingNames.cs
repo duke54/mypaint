@@ -80,6 +80,12 @@ internal static class SettingNames
 	internal static string BrushSpacing (string prefix)
 		=> $"{prefix}-brush-spacing";
 
+	internal static string PathSmoothing (string prefix)
+		=> $"{prefix}-path-smoothing";
+
+	internal static string PenPressure (string prefix)
+		=> $"{prefix}-pen-pressure";
+
 	internal static string FillPattern (string prefix)
 		=> $"{prefix}-fill-pattern";
 
