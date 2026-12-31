@@ -28,8 +28,9 @@ public sealed class InkSketchEffect : BaseEffect
 	public override string Icon
 		=> Resources.Icons.EffectsArtisticInkSketch;
 
+	// The blur uses several threads itself.
 	public sealed override bool IsTileable
-		=> true;
+		=> false;
 
 	public override string Name
 		=> Translations.GetString ("Ink Sketch");
@@ -44,10 +45,12 @@ public sealed class InkSketchEffect : BaseEffect
 		=> (InkSketchData) EffectData!;  // NRT - Set in constructor
 
 	private readonly IChromeService chrome;
+	private readonly ISystemService system;
 	private readonly IWorkspaceService workspace;
 	public InkSketchEffect (IServiceProvider services)
 	{
 		chrome = services.GetService<IChromeService> ();
+		system = services.GetService<ISystemService> ();
 		workspace = services.GetService<IWorkspaceService> ();
 
 		EffectData = new InkSketchData ();
@@ -82,33 +85,37 @@ public sealed class InkSketchEffect : BaseEffect
 
 		glow_effect.Render (source, destination, rois);
 
+		foreach (RectangleI roi in rois)
+			ParallelAreas.ForRows (roi, system.RenderThreads, part => DrawOutlines (source, destination, part));
+	}
+
+	private void DrawOutlines (ImageSurface source, ImageSurface destination, RectangleI roi)
+	{
 		int width = source.Width;
 
 		ReadOnlySpan<ColorBgra> sourceData = source.GetReadOnlyPixelData ();
 		Span<ColorBgra> destinationData = destination.GetPixelData ();
 
-		// Create black outlines by finding the edges of objects 
-		foreach (RectangleI roi in rois) {
-			for (int y = roi.Top; y <= roi.Bottom; ++y) {
+		// Create black outlines by finding the edges of objects
+		for (int y = roi.Top; y <= roi.Bottom; ++y) {
 
-				int top = Math.Max (y - Radius, 0);
-				int bottom = Math.Min (y + Radius + 1, destination.Height);
+			int top = Math.Max (y - Radius, 0);
+			int bottom = Math.Min (y + Radius + 1, destination.Height);
 
-				Span<ColorBgra> destinationRow = destinationData.Slice (y * width, width);
+			Span<ColorBgra> destinationRow = destinationData.Slice (y * width, width);
 
-				for (int x = roi.Left; x <= roi.Right; ++x) {
+			for (int x = roi.Left; x <= roi.Right; ++x) {
 
-					int left = Math.Max (x - Radius, 0);
-					int right = Math.Min (x + Radius + 1, destination.Width);
+				int left = Math.Max (x - Radius, 0);
+				int right = Math.Min (x + Radius + 1, destination.Width);
 
-					RectangleI adjustedBounds = RectangleI.FromLTRB (left, top, right, bottom);
-					ColorBgra baseRGB = CreateBaseRGBA (sourceData, width, x, y, adjustedBounds);
-					ColorBgra topLayer = CreateTopLayer (baseRGB);
+				RectangleI adjustedBounds = RectangleI.FromLTRB (left, top, right, bottom);
+				ColorBgra baseRGB = CreateBaseRGBA (sourceData, width, x, y, adjustedBounds);
+				ColorBgra topLayer = CreateTopLayer (baseRGB);
 
-					// Change Blend Mode to Darken
-					ColorBgra originalPixel = destinationRow[x];
-					destinationRow[x] = darken_op.Apply (topLayer, originalPixel);
-				}
+				// Change Blend Mode to Darken
+				ColorBgra originalPixel = destinationRow[x];
+				destinationRow[x] = darken_op.Apply (topLayer, originalPixel);
 			}
 		}
 	}

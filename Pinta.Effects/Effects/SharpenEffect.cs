@@ -41,14 +41,24 @@ public sealed class SharpenEffect : BaseEffect
 		=> chrome.LaunchSimpleEffectDialog (this, workspace);
 
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI roi)
-	{
-		LocalHistogram.RenderRect (Apply, Data.Amount, source, destination, roi);
-	}
+		=> CircularWindow.Render (
+			new Window (),
+			Data.Amount,
+			GetRenderData (() => CircularWindow.GetStraightColors (source)),
+			source,
+			destination,
+			roi);
 
-	private static ColorBgra Apply (ColorBgra src, int area, Span<int> hb, Span<int> hg, Span<int> hr, Span<int> ha)
+	private struct Window () : CircularWindow.IContent
 	{
-		ColorBgra median = LocalHistogram.GetPercentile (50, area, hb, hg, hr, ha);
-		return ColorBgra.Lerp (src, median, -0.5f);
+		private PercentileWindow median = new (50);
+
+		public void Clear () => median.Clear ();
+		public void Add (ColorBgra color) => median.Add (color);
+		public void Remove (ColorBgra color) => median.Remove (color);
+
+		public ColorBgra GetResult (ColorBgra center, ColorBgra original)
+			=> ColorBgra.Lerp (original, median.GetResult (center, original), -0.5f);
 	}
 }
 

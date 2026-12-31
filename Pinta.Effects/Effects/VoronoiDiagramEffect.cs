@@ -48,6 +48,7 @@ public sealed class VoronoiDiagramEffect : BaseEffect
 		ImmutableArray<PointD> ControlPoints,
 		ImmutableArray<PointD> SamplingOffsets,
 		ImmutableArray<ColorBgra> Colors,
+		Func<PointD, PointD, double> DistanceCalculator,
 		Func<PointD, PointD, double> DistanceCalculatorFast,
 		bool ShowPoints,
 		double PointRadiusFast,
@@ -78,6 +79,7 @@ public sealed class VoronoiDiagramEffect : BaseEffect
 			ControlPoints: controlPoints,
 			SamplingOffsets: Sampling.CreateSamplingOffsets (data.Quality),
 			Colors: [.. reversedSortingColors],
+			DistanceCalculator: SpatialPartition.GetDistanceCalculator (data.DistanceMetric),
 			DistanceCalculatorFast: SpatialPartition.GetFastDistanceCalculator (data.DistanceMetric),
 			ShowPoints: data.ShowPoints,
 			PointRadiusFast: SpatialPartition.AdjustDistanceThresholdFast (data.PointSize / 2.0, data.DistanceMetric),
@@ -86,26 +88,34 @@ public sealed class VoronoiDiagramEffect : BaseEffect
 
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI roi)
 	{
-		VoronoiSettings settings = CreateSettings (destination);
+		VoronoiSettings settings = GetRenderData (() => CreateSettings (destination));
 		Span<ColorBgra> destinationData = destination.GetPixelData ();
-		foreach (var kvp in roi.GeneratePixelOffsets (settings.CanvasSize).Select (CreateColor))
-			destinationData[kvp.Key] = kvp.Value;
+		int[] candidateBuffer = new int[settings.ControlPoints.Length];
 
-		KeyValuePair<int, ColorBgra> CreateColor (PixelOffset pixel)
+		for (int y = roi.Top; y <= roi.Bottom; y++) {
+			for (int left = roi.Left; left <= roi.Right; left += SpatialPartition.CandidateRowLength) {
+
+				int count = SpatialPartition.FindCandidates (settings.ControlPoints.AsSpan (), left, y, settings.DistanceCalculator, candidateBuffer);
+				int right = Math.Min (roi.Right, left + SpatialPartition.CandidateRowLength - 1);
+
+				for (int x = left; x <= right; x++)
+					destinationData[y * settings.CanvasSize.Width + x] = CreateColor (new PointI (x, y), candidateBuffer.AsSpan (0, count));
+			}
+		}
+
+		ColorBgra CreateColor (PointI pixel, ReadOnlySpan<int> candidates)
 		{
 			int sampleCount = settings.SamplingOffsets.Length;
 			ColorBgra.Blender aggregate = new ();
 			for (int i = 0; i < sampleCount; i++) {
-				PointD sampleLocation = pixel.coordinates.ToDouble () + settings.SamplingOffsets[i];
-				ColorBgra sample = GetColorForLocation (sampleLocation);
+				PointD sampleLocation = pixel.ToDouble () + settings.SamplingOffsets[i];
+				ColorBgra sample = GetColorForLocation (sampleLocation, candidates);
 				aggregate += sample;
 			}
-			return KeyValuePair.Create (
-				pixel.memoryOffset,
-				aggregate.Blend ());
+			return aggregate.Blend ();
 		}
 
-		ColorBgra GetColorForLocation (PointD location)
+		ColorBgra GetColorForLocation (PointD location, ReadOnlySpan<int> candidates)
 		{
 			// A note about the naming ("relative"):
 			// We don't need to know the actual distance,
@@ -113,10 +123,7 @@ public sealed class VoronoiDiagramEffect : BaseEffect
 			// and which are smaller.
 			double shortestRelativeDistance = double.MaxValue;
 			int closestIndex = 0;
-			for (var i = 0; i < settings.ControlPoints.Length; i++) {
-				// TODO: Acceleration structure that limits the search
-				//       to a relevant subset of points, for better performance.
-				//       Some ideas to consider: quadtree, spatial hashing
+			foreach (int i in candidates) {
 				PointD controlPoint = settings.ControlPoints[i];
 				double relativeDistance = settings.DistanceCalculatorFast (location, controlPoint);
 				if (relativeDistance > shortestRelativeDistance) continue;

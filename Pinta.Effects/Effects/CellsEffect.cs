@@ -93,27 +93,37 @@ public sealed class CellsEffect : BaseEffect
 
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI roi)
 	{
-		CellsSettings settings = CreateSettings (destination);
+		CellsSettings settings = GetRenderData (() => CreateSettings (destination));
 		ReadOnlySpan<ColorBgra> sourceData = source.GetReadOnlyPixelData ();
 		Span<ColorBgra> destinationData = destination.GetPixelData ();
-		foreach (var pixel in roi.GeneratePixelOffsets (settings.CanvasSize)) {
-			ColorBgra original = sourceData[pixel.memoryOffset];
-			destinationData[pixel.memoryOffset] = CreateColor (pixel, original);
+		int[] candidateBuffer = new int[settings.ControlPoints.Length];
+
+		for (int y = roi.Top; y <= roi.Bottom; y++) {
+			for (int left = roi.Left; left <= roi.Right; left += SpatialPartition.CandidateRowLength) {
+
+				int count = SpatialPartition.FindCandidates (settings.ControlPoints.AsSpan (), left, y, settings.DistanceCalculator, candidateBuffer);
+				int right = Math.Min (roi.Right, left + SpatialPartition.CandidateRowLength - 1);
+
+				for (int x = left; x <= right; x++) {
+					int index = y * settings.CanvasSize.Width + x;
+					destinationData[index] = CreateColor (new PointI (x, y), sourceData[index], candidateBuffer.AsSpan (0, count));
+				}
+			}
 		}
 
-		ColorBgra CreateColor (PixelOffset pixel, ColorBgra original)
+		ColorBgra CreateColor (PointI pixel, ColorBgra original, ReadOnlySpan<int> candidates)
 		{
 			int sampleCount = settings.SamplingLocations.Length;
 			ColorBgra.Blender aggregate = new ();
 			for (int i = 0; i < sampleCount; i++) {
-				PointD sampleLocation = pixel.coordinates.ToDouble () + settings.SamplingLocations[i];
-				ColorBgra sample = GetColorForLocation (sampleLocation, original);
+				PointD sampleLocation = pixel.ToDouble () + settings.SamplingLocations[i];
+				ColorBgra sample = GetColorForLocation (sampleLocation, original, candidates);
 				aggregate += sample;
 			}
 			return aggregate.Blend ();
 		}
 
-		ColorBgra GetColorForLocation (PointD location, ColorBgra original)
+		ColorBgra GetColorForLocation (PointD location, ColorBgra original, ReadOnlySpan<int> candidates)
 		{
 			// A note about the naming ("relative"):
 			// We don't need to know the actual distance,
@@ -121,10 +131,7 @@ public sealed class CellsEffect : BaseEffect
 			// and which are smaller.
 			double shortestRelativeDistance = double.MaxValue;
 			int closestIndex = 0;
-			for (var i = 0; i < settings.ControlPoints.Length; i++) {
-				// TODO: Acceleration structure that limits the search
-				//       to a relevant subset of points, for better performance.
-				//       Some ideas to consider: quadtree, spatial hashing
+			foreach (int i in candidates) {
 				PointD controlPoint = settings.ControlPoints[i];
 				double relativeDistance = settings.DistanceCalculatorFast (location, controlPoint);
 				if (relativeDistance > shortestRelativeDistance) continue;

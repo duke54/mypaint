@@ -21,7 +21,8 @@ public sealed class GlowEffect : BaseEffect
 
 	public override string Icon => Resources.Icons.EffectsPhotoGlow;
 
-	public sealed override bool IsTileable => true;
+	// The blur uses several threads itself.
+	public sealed override bool IsTileable => false;
 
 	public override string Name => Translations.GetString ("Glow");
 
@@ -32,10 +33,12 @@ public sealed class GlowEffect : BaseEffect
 	public GlowData Data => (GlowData) EffectData!;  // NRT - Set in constructor
 
 	private readonly IChromeService chrome;
+	private readonly ISystemService system;
 	private readonly IWorkspaceService workspace;
 	public GlowEffect (IServiceProvider services)
 	{
 		chrome = services.GetService<IChromeService> ();
+		system = services.GetService<ISystemService> ();
 		workspace = services.GetService<IWorkspaceService> ();
 		EffectData = new GlowData ();
 		screen_blend_op = new UserBlendOps.ScreenBlendOp ();
@@ -48,26 +51,31 @@ public sealed class GlowEffect : BaseEffect
 	#region Algorithm Code Ported From PDN
 	public override void Render (ImageSurface src, ImageSurface dest, ReadOnlySpan<RectangleI> rois)
 	{
-		GaussianBlurEffect blurEffect = new (services);
-		blurEffect.Data.Radius = Data.Radius;
-		blurEffect.Render (src, dest, rois);
-
 		BrightnessContrastEffect contrastEffect = new (services);
 		contrastEffect.Data.Brightness = Data.Brightness;
 		contrastEffect.Data.Contrast = Data.Contrast;
-		contrastEffect.Render (dest, dest, rois);
 
+		foreach (RectangleI roi in rois) {
+			GaussianBlur.Render (src, dest, roi, Data.Radius, Data.Radius, system.RenderThreads);
+
+			ParallelAreas.ForRows (roi, system.RenderThreads, part => {
+				contrastEffect.Render (dest, dest, [part]);
+				ApplyScreen (src, dest, part);
+			});
+		}
+	}
+
+	private void ApplyScreen (ImageSurface src, ImageSurface dest, RectangleI roi)
+	{
 		var dst_data = dest.GetPixelData ();
 		var src_data = src.GetReadOnlyPixelData ();
 		int src_width = src.Width;
 		int dst_width = dest.Width;
 
-		foreach (RectangleI roi in rois) {
-			for (int y = roi.Top; y <= roi.Bottom; ++y) {
-				var dst_row = dst_data.Slice (y * dst_width + roi.Left, roi.Width);
-				var src_row = src_data.Slice (y * src_width + roi.Left, roi.Width);
-				screen_blend_op.Apply (dst_row, src_row, dst_row);
-			}
+		for (int y = roi.Top; y <= roi.Bottom; ++y) {
+			var dst_row = dst_data.Slice (y * dst_width + roi.Left, roi.Width);
+			var src_row = src_data.Slice (y * src_width + roi.Left, roi.Width);
+			screen_blend_op.Apply (dst_row, src_row, dst_row);
 		}
 	}
 	#endregion

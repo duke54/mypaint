@@ -595,16 +595,32 @@ internal static class Tilings
 		int top = (int) Math.Floor (bounds.Top) - 1;
 		int bottom = (int) Math.Floor (bounds.Bottom) + 1;
 
+		// Each center is needed for all of its neighbors.
+		int columns = right - left + 1 + 2 * DISTANCE;
+		int rows = bottom - top + 1 + 2 * DISTANCE;
+		PointD[] centers = new PointD[columns * rows];
+		for (int row = 0; row < rows; row++)
+			for (int column = 0; column < columns; column++)
+				centers[row * columns + column] = CreateCenter (left - DISTANCE + column, top - DISTANCE + row);
+
+		List<PointD> cell = [];
+		List<PointD> buffer = [];
+
 		for (int y = top; y <= bottom; y++) {
 			for (int x = left; x <= right; x++) {
 
 				PointD center = GetCenter (x, y);
-				List<PointD> cell = [.. Rectangle (x - DISTANCE, y - DISTANCE, 2 * DISTANCE + 1, 2 * DISTANCE + 1)];
+				cell.Clear ();
+				cell.AddRange (Rectangle (x - DISTANCE, y - DISTANCE, 2 * DISTANCE + 1, 2 * DISTANCE + 1));
 
-				for (int offsetY = -DISTANCE; offsetY <= DISTANCE; offsetY++)
-					for (int offsetX = -DISTANCE; offsetX <= DISTANCE; offsetX++)
-						if (offsetX != 0 || offsetY != 0)
-							cell = KeepCloserPart (cell, center, GetCenter (x + offsetX, y + offsetY));
+				for (int offsetY = -DISTANCE; offsetY <= DISTANCE; offsetY++) {
+					for (int offsetX = -DISTANCE; offsetX <= DISTANCE; offsetX++) {
+						if (offsetX == 0 && offsetY == 0)
+							continue;
+						KeepCloserPart (cell, center, GetCenter (x + offsetX, y + offsetY), buffer);
+						(cell, buffer) = (buffer, cell);
+					}
+				}
 
 				if (cell.Count >= 3)
 					yield return [.. cell];
@@ -612,6 +628,9 @@ internal static class Tilings
 		}
 
 		PointD GetCenter (int x, int y)
+			=> centers[(y - top + DISTANCE) * columns + x - left + DISTANCE];
+
+		PointD CreateCenter (int x, int y)
 		{
 			Random random = new (PolygonMosaic.HashCode (PolygonMosaic.HashCode (seed, x), y));
 			return new (
@@ -623,11 +642,11 @@ internal static class Tilings
 	/// <summary>
 	/// Removes the part of a convex polygon that is closer to another center.
 	/// </summary>
-	private static List<PointD> KeepCloserPart (List<PointD> polygon, PointD center, PointD other)
+	private static void KeepCloserPart (List<PointD> polygon, PointD center, PointD other, List<PointD> result)
 	{
 		PointD direction = other - center;
 		PointD middle = new ((center.X + other.X) / 2, (center.Y + other.Y) / 2);
-		List<PointD> result = [];
+		result.Clear ();
 
 		for (int i = 0; i < polygon.Count; i++) {
 
@@ -645,8 +664,6 @@ internal static class Tilings
 					result.Add (new (start.X + (end.X - start.X) * position, start.Y + (end.Y - start.Y) * position));
 			}
 		}
-
-		return result;
 
 		double GetDistance (PointD point)
 			=> (point.X - middle.X) * direction.X + (point.Y - middle.Y) * direction.Y;

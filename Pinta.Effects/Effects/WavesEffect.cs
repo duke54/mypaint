@@ -45,22 +45,13 @@ public sealed class WavesEffect : BaseEffect
 		RectangleI bounds = live_preview.RenderBounds;
 		Warp.Settings settings = Warp.CreateSettings (data, bounds, palette);
 
-		Span<ColorBgra> destinationData = destination.GetPixelData ();
-		ReadOnlySpan<ColorBgra> sourceData = source.GetReadOnlyPixelData ();
-
 		double phase = data.Phase.Degrees / 360;
 		double damping = data.Damping / 100d * 5 / settings.defaultRadius;
 		double angle = data.Angle.ToRadians ().Radians;
 		PointD forward = new (Math.Cos (angle), -Math.Sin (angle));
 		PointD sideways = new (-forward.Y, forward.X);
 
-		foreach (var pixel in Tiling.GeneratePixelOffsets (roi, source.GetSize ()))
-			destinationData[pixel.memoryOffset] = Warp.GetPixelColor (
-				settings,
-				InverseTransform,
-				source,
-				sourceData[pixel.memoryOffset],
-				pixel);
+		Warp.Render (settings, InverseTransform, source, destination, roi);
 
 		PointD InverseTransform (Warp.Settings settings, PointD position)
 			=> position - GetOffset (position);

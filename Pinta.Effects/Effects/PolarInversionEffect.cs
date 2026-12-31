@@ -60,16 +60,7 @@ public sealed class PolarInversionEffect : BaseEffect
 			live_preview.RenderBounds,
 			palette);
 
-		Span<ColorBgra> destinationData = destination.GetPixelData ();
-		ReadOnlySpan<ColorBgra> sourceData = source.GetReadOnlyPixelData ();
-
-		foreach (var pixel in Tiling.GeneratePixelOffsets (roi, source.GetSize ()))
-			destinationData[pixel.memoryOffset] = Warp.GetPixelColor (
-				settings,
-				InverseTransform,
-				source,
-				sourceData[pixel.memoryOffset],
-				pixel);
+		Warp.Render (settings, InverseTransform, source, destination, roi);
 
 		PointD InverseTransform (Warp.Settings settings, PointD transformData)
 		{

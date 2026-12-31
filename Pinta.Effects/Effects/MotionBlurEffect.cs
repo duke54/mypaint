@@ -49,14 +49,8 @@ public sealed class MotionBlurEffect : BaseEffect
 
 	// Algorithm Code Ported From PDN
 
-	private sealed record MotionBlurSettings (
-		Size canvasSize,
-		ImmutableArray<PointD> points);
-
-	private MotionBlurSettings CreateSettings (ImageSurface src)
+	private static ImmutableArray<PointD> CreatePoints (MotionBlurData data)
 	{
-		MotionBlurData data = Data;
-
 		RadiansAngle theta = data.Angle.ToRadians () + new RadiansAngle (Math.PI);
 
 		double alpha = data.Distance;
@@ -83,61 +77,11 @@ public sealed class MotionBlurEffect : BaseEffect
 			}
 		}
 
-		return new (
-			canvasSize: src.GetSize (),
-			points: points.MoveToImmutable ());
+		return points.MoveToImmutable ();
 	}
 
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI roi)
-	{
-		MotionBlurSettings settings = CreateSettings (source);
-
-		Span<ColorBgra> samples = stackalloc ColorBgra[settings.points.Length];
-
-		ReadOnlySpan<ColorBgra> sourceData = source.GetReadOnlyPixelData ();
-		Span<ColorBgra> destinationData = destination.GetPixelData ();
-
-		foreach (var pixel in Tiling.GeneratePixelOffsets (roi, settings.canvasSize))
-			destinationData[pixel.memoryOffset] = GetFinalPixelColor (
-				settings,
-				source,
-				sourceData,
-				samples,
-				pixel);
-	}
-
-	private static ColorBgra GetFinalPixelColor (
-		MotionBlurSettings settings,
-		ImageSurface source,
-		ReadOnlySpan<ColorBgra> sourceData,
-		Span<ColorBgra> samples,
-		in PixelOffset pixel)
-	{
-		int sampleCount = 0;
-
-		for (int j = 0; j < settings.points.Length; ++j) {
-
-			PointD pt = new (
-				settings.points[j].X + pixel.coordinates.X,
-				settings.points[j].Y + pixel.coordinates.Y);
-
-			if (pt.X < 0 || pt.Y < 0 || pt.X > (settings.canvasSize.Width - 1) || pt.Y > (settings.canvasSize.Height - 1))
-				continue;
-
-			samples[sampleCount] = source.GetBilinearSample (
-				sourceData,
-				settings.canvasSize.Width,
-				settings.canvasSize.Height,
-				(float) pt.X,
-				(float) pt.Y);
-
-			++sampleCount;
-		}
-
-		return ColorBgra.Blend (
-			colors: samples[..sampleCount],
-			fallback: ColorBgra.Transparent);
-	}
+		=> GetRenderData (() => new OffsetBlur (CreatePoints (Data))).Render (source, destination, roi);
 
 	public sealed class MotionBlurData : EffectData
 	{

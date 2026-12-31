@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.Intrinsics;
 using System.Threading.Tasks;
 using Cairo;
 using Pinta.Core;
@@ -42,6 +43,7 @@ public sealed class SketchBlurEffect : BaseEffect
 		CircularWindow.Render (
 			new Histogram (Data.Percentile / 100d, range),
 			Data.Radius,
+			GetRenderData (() => CircularWindow.GetStraightColors (source)),
 			source,
 			destination,
 			roi);
@@ -55,12 +57,11 @@ public sealed class SketchBlurEffect : BaseEffect
 	{
 		private const int Values = 256;
 
-		// The colors for each brightness, weighted by the opacity. Transparent pixels don't have a color.
+		// The sum of the colors (weighted by the opacity) and of the opacity for each brightness.
+		// Transparent pixels don't have a color. The largest radius has less than 32,000 pixels, so that
+		// the sums can't exceed the range of the numbers.
+		private readonly Vector128<int>[] sums = new Vector128<int>[Values];
 		private readonly int[] counts = new int[Values];
-		private readonly long[] blue = new long[Values];
-		private readonly long[] green = new long[Values];
-		private readonly long[] red = new long[Values];
-		private readonly long[] weights = new long[Values];
 
 		private readonly int[] opacity = new int[Values];
 
@@ -69,11 +70,8 @@ public sealed class SketchBlurEffect : BaseEffect
 
 		public void Clear ()
 		{
+			Array.Clear (sums);
 			Array.Clear (counts);
-			Array.Clear (blue);
-			Array.Clear (green);
-			Array.Clear (red);
-			Array.Clear (weights);
 			Array.Clear (opacity);
 			color_count = 0;
 			pixel_count = 0;
@@ -90,10 +88,7 @@ public sealed class SketchBlurEffect : BaseEffect
 			int brightness = color.GetIntensityByte ();
 			color_count++;
 			counts[brightness]++;
-			blue[brightness] += color.B * color.A;
-			green[brightness] += color.G * color.A;
-			red[brightness] += color.R * color.A;
-			weights[brightness] += color.A;
+			sums[brightness] += GetWeighted (color);
 		}
 
 		public void Remove (ColorBgra color)
@@ -107,11 +102,11 @@ public sealed class SketchBlurEffect : BaseEffect
 			int brightness = color.GetIntensityByte ();
 			color_count--;
 			counts[brightness]--;
-			blue[brightness] -= color.B * color.A;
-			green[brightness] -= color.G * color.A;
-			red[brightness] -= color.R * color.A;
-			weights[brightness] -= color.A;
+			sums[brightness] -= GetWeighted (color);
 		}
+
+		private static Vector128<int> GetWeighted (ColorBgra color)
+			=> ColorHistogram.Widen (color) * Vector128.Create (color.A, color.A, color.A, 1);
 
 		private readonly byte GetOpacity ()
 		{
@@ -127,7 +122,7 @@ public sealed class SketchBlurEffect : BaseEffect
 			return (byte) Math.Round (sum / selection.Size);
 		}
 
-		public readonly ColorBgra GetResult (ColorBgra center)
+		public readonly ColorBgra GetResult (ColorBgra center, ColorBgra original)
 		{
 			byte alpha = GetOpacity ();
 
@@ -150,17 +145,18 @@ public sealed class SketchBlurEffect : BaseEffect
 				if (part == 0)
 					continue;
 
-				blueSum += part * blue[i];
-				greenSum += part * green[i];
-				redSum += part * red[i];
-				totalWeight += part * weights[i];
+				blueSum += part * sums[i][0];
+				greenSum += part * sums[i][1];
+				redSum += part * sums[i][2];
+				totalWeight += part * sums[i][3];
 			}
 
 			return ColorBgra.FromBgra (
 				(byte) Math.Round (blueSum / totalWeight),
 				(byte) Math.Round (greenSum / totalWeight),
 				(byte) Math.Round (redSum / totalWeight),
-				alpha);
+				alpha)
+				.ToPremultipliedAlpha ();
 		}
 	}
 

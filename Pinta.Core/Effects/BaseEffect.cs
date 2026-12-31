@@ -150,6 +150,32 @@ public abstract class BaseEffect
 
 	#endregion
 
+	/// <summary>
+	/// Holds the value of <see cref="GetRenderData"/>. It is null as long as the settings can still be changed.
+	/// </summary>
+	private RenderData? render_data;
+
+	private sealed class RenderData
+	{
+		public object? Value { get; set; }
+	}
+
+	/// <summary>
+	/// Returns data that depends on the settings and on the whole image, for example a table or a blurred copy.
+	/// While the different parts of an image are rendered, possibly by several threads, it is only created once.
+	/// </summary>
+	protected T GetRenderData<T> (Func<T> create) where T : class
+	{
+		if (render_data is null)
+			return create ();
+
+		lock (render_data) {
+			T result = (T) (render_data.Value ?? create ());
+			render_data.Value = result;
+			return result;
+		}
+	}
+
 	// Effects that have any configuration state which is changed
 	// during live preview, and this this state is stored in
 	// non-value-type fields should override this method.
@@ -162,6 +188,7 @@ public abstract class BaseEffect
 	public virtual BaseEffect Clone ()
 	{
 		BaseEffect effect = (BaseEffect) MemberwiseClone ();
+		effect.render_data = new RenderData ();
 
 		if (effect.EffectData != null)
 			effect.EffectData = EffectData?.Clone ();

@@ -43,19 +43,10 @@ public sealed class SpherizeEffect : BaseEffect
 		SpherizeData data = Data;
 		Warp.Settings settings = Warp.CreateSettings (data, live_preview.RenderBounds, palette);
 
-		Span<ColorBgra> destinationData = destination.GetPixelData ();
-		ReadOnlySpan<ColorBgra> sourceData = source.GetReadOnlyPixelData ();
-
 		double radius = settings.defaultRadius * data.Radius / 100;
 		double amount = data.Amount / 100d;
 
-		foreach (var pixel in Tiling.GeneratePixelOffsets (roi, source.GetSize ()))
-			destinationData[pixel.memoryOffset] = Warp.GetPixelColor (
-				settings,
-				InverseTransform,
-				source,
-				sourceData[pixel.memoryOffset],
-				pixel);
+		Warp.Render (settings, InverseTransform, source, destination, roi);
 
 		PointD InverseTransform (Warp.Settings settings, PointD position)
 		{

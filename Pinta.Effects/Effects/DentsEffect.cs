@@ -108,15 +108,7 @@ public sealed class DentsEffect : BaseEffect
 
 		DentsSettings dentsSettings = CreateSettings (warpSettings, source);
 
-		Span<ColorBgra> destinationData = destination.GetPixelData ();
-		ReadOnlySpan<ColorBgra> sourceData = source.GetReadOnlyPixelData ();
-		foreach (var pixel in Tiling.GeneratePixelOffsets (roi, source.GetSize ()))
-			destinationData[pixel.memoryOffset] = Warp.GetPixelColor (
-				warpSettings,
-				InverseTransform,
-				source,
-				sourceData[pixel.memoryOffset],
-				pixel);
+		Warp.Render (warpSettings, InverseTransform, source, destination, roi);
 
 		PointD InverseTransform (Warp.Settings settings, PointD data)
 		{

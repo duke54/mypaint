@@ -34,9 +34,6 @@ public static class Warp
 		double defaultRadius,
 		double defaultRadius2);
 
-	private static bool IsOnSurface (this ImageSurface source, float u, float v)
-		=> (u >= 0 && u <= (source.Width - 1) && v >= 0 && v <= (source.Height - 1));
-
 	public static Settings CreateSettings (
 		IEffectData warpData,
 		RectangleI selectionBounds,
@@ -58,60 +55,75 @@ public static class Warp
 			defaultRadius2: defaultRadius * defaultRadius);
 	}
 
-	public static ColorBgra GetPixelColor (
+	/// <summary>
+	/// Draws an area, whose pixels come from different positions of the source image.
+	/// </summary>
+	/// <param name="transformInverter">
+	/// Returns the original position for a position in the result. Both are relative to the center.
+	/// </param>
+	public static void Render (
 		Settings settings,
 		TransformInverter transformInverter,
 		ImageSurface source,
-		ColorBgra originalColor,
-		PixelOffset targetPixel)
+		ImageSurface destination,
+		RectangleI area)
 	{
-		PointD relative = new (
-			X: targetPixel.coordinates.X - settings.centerOffset.X,
-			Y: targetPixel.coordinates.Y - settings.centerOffset.Y);
+		// The properties of the surface are slow, so they must not be used for each pixel.
+		int width = source.Width;
+		int height = source.Height;
+		ReadOnlySpan<ColorBgra> sourceData = source.GetReadOnlyPixelData ();
+		Span<ColorBgra> destinationData = destination.GetPixelData ();
 
-		Span<ColorBgra> samples = stackalloc ColorBgra[settings.antiAliasPoints.Count];
+		ReadOnlySpan<PointD> offsets = [.. settings.antiAliasPoints];
+		Span<ColorBgra> samples = stackalloc ColorBgra[offsets.Length];
 
-		int sampleCount = 0;
+		for (int y = area.Top; y <= area.Bottom; y++) {
 
-		for (int p = 0; p < settings.antiAliasPoints.Count; ++p) {
+			for (int x = area.Left; x <= area.Right; x++) {
 
-			PointD initialTd = new (
-				X: relative.X + settings.antiAliasPoints[p].X,
-				Y: relative.Y - settings.antiAliasPoints[p].Y);
+				int index = y * width + x;
 
-			PointD td = transformInverter (settings, initialTd);
+				for (int i = 0; i < offsets.Length; i++) {
 
-			PointF preliminarySample = new (
-				X: (float) (td.X + settings.centerOffset.X),
-				Y: (float) (td.Y + settings.centerOffset.Y));
+					PointD position = new (
+						X: x - settings.centerOffset.X + offsets[i].X,
+						Y: y - settings.centerOffset.Y - offsets[i].Y);
 
-			samples[sampleCount] = GetSample (
-				settings,
-				source,
-				originalColor,
-				preliminarySample);
+					PointD original = transformInverter (settings, position);
 
-			++sampleCount;
+					samples[i] = GetSample (
+						settings,
+						source,
+						sourceData,
+						width,
+						height,
+						sourceData[index],
+						(float) (original.X + settings.centerOffset.X),
+						(float) (original.Y + settings.centerOffset.Y));
+				}
+
+				destinationData[index] = ColorBgra.Blend (samples, fallback: ColorBgra.Transparent);
+			}
 		}
-
-		return ColorBgra.Blend (
-			colors: samples[..sampleCount],
-			fallback: ColorBgra.Transparent);
 	}
 
 	private static ColorBgra GetSample (
 		Settings settings,
 		ImageSurface source,
+		ReadOnlySpan<ColorBgra> sourceData,
+		int width,
+		int height,
 		ColorBgra originalColor,
-		PointF preliminarySample)
+		float x,
+		float y)
 	{
-		if (source.IsOnSurface (preliminarySample.X, preliminarySample.Y))
-			return source.GetBilinearSample (preliminarySample.X, preliminarySample.Y);
+		if (x >= 0 && x <= width - 1 && y >= 0 && y <= height - 1)
+			return source.GetBilinearSample (sourceData, width, height, x, y);
 
 		return settings.edgeBehavior switch {
-			EdgeBehavior.Clamp => source.GetBilinearSampleClamped (preliminarySample.X, preliminarySample.Y),
-			EdgeBehavior.Wrap => source.GetBilinearSampleWrapped (preliminarySample.X, preliminarySample.Y),
-			EdgeBehavior.Reflect => source.GetBilinearSampleReflected (preliminarySample.X, preliminarySample.Y),
+			EdgeBehavior.Clamp => source.GetBilinearSampleClamped (sourceData, width, height, x, y),
+			EdgeBehavior.Wrap => source.GetBilinearSampleWrapped (sourceData, width, height, x, y),
+			EdgeBehavior.Reflect => source.GetBilinearSampleReflected (sourceData, width, height, x, y),
 			EdgeBehavior.Primary => settings.primaryColor,
 			EdgeBehavior.Secondary => settings.secondaryColor,
 			EdgeBehavior.Transparent => ColorBgra.Transparent,

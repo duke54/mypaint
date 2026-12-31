@@ -35,7 +35,13 @@ public sealed class SurfaceBlurEffect : BaseEffect
 		=> chrome.LaunchSimpleEffectDialog (this, workspace);
 
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI roi)
-		=> CircularWindow.Render (new Histogram (Data.Threshold), Data.Radius, source, destination, roi);
+		=> CircularWindow.Render (
+			new Histogram (Data.Threshold),
+			Data.Radius,
+			GetRenderData (() => CircularWindow.GetStraightColors (source)),
+			source,
+			destination,
+			roi);
 
 	private readonly struct Histogram : CircularWindow.IContent
 	{
@@ -82,7 +88,7 @@ public sealed class SurfaceBlurEffect : BaseEffect
 			red[color.R] -= color.A;
 		}
 
-		public ColorBgra GetResult (ColorBgra center)
+		public ColorBgra GetResult (ColorBgra center, ColorBgra original)
 			=>
 				center.A == 0
 				? ColorBgra.Zero
@@ -90,7 +96,8 @@ public sealed class SurfaceBlurEffect : BaseEffect
 					GetAverage (blue, center.B),
 					GetAverage (green, center.G),
 					GetAverage (red, center.R),
-					center.A);
+					center.A)
+				.ToPremultipliedAlpha ();
 
 		private byte GetAverage (int[] histogram, int center)
 		{

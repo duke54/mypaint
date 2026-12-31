@@ -112,14 +112,34 @@ public sealed class MandelbrotFractalEffect : BaseEffect
 	{
 		MandelbrotSettings settings = CreateSettings (destination);
 		Span<ColorBgra> destinationData = destination.GetPixelData ();
-		foreach (var pixel in Tiling.GeneratePixelOffsets (roi, settings.CanvasSize))
-			destinationData[pixel.memoryOffset] = GetPixelColor (settings, pixel.coordinates);
+
+		// The samples of some pixels are calculated together, which is faster.
+		int samples = PIXELS_PER_STEP * settings.Count;
+		double[] real = new double[samples];
+		double[] imaginary = new double[samples];
+		double[] values = new double[samples];
+
+		for (int y = roi.Top; y <= roi.Bottom; y++) {
+			for (int left = roi.Left; left <= roi.Right; left += PIXELS_PER_STEP) {
+
+				int pixels = Math.Min (PIXELS_PER_STEP, roi.Right - left + 1);
+
+				for (int i = 0; i < pixels; i++)
+					SetSamples (settings, new PointI (left + i, y), real.AsSpan (i * settings.Count), imaginary.AsSpan (i * settings.Count));
+
+				int used = pixels * settings.Count;
+				fractal.Compute (real.AsSpan (0, used), imaginary.AsSpan (0, used), settings.Factor, values);
+
+				for (int i = 0; i < pixels; i++)
+					destinationData[y * settings.CanvasSize.Width + left + i] = GetPixelColor (settings, values.AsSpan (i * settings.Count, settings.Count));
+			}
+		}
 	}
 
-	private static ColorBgra GetPixelColor (in MandelbrotSettings settings, PointI target)
-	{
-		ColorBgra.Blender aggregate = new ();
+	private const int PIXELS_PER_STEP = 32;
 
+	private static void SetSamples (in MandelbrotSettings settings, PointI target, Span<double> real, Span<double> imaginary)
+	{
 		double baseU = ((2.0 * target.X) - settings.CanvasSize.Width) * settings.InverseHeight;
 		double baseV = ((2.0 * target.Y) - settings.CanvasSize.Height) * settings.InverseHeight;
 
@@ -133,13 +153,19 @@ public sealed class MandelbrotFractalEffect : BaseEffect
 
 			PointD rotatedRel = rel.Transformed (settings.Rotation);
 
-			double m = fractal.Compute (
-				r: (rotatedRel.X * settings.InverseZoom) + offset_basis.X,
-				i: (rotatedRel.Y * settings.InverseZoom) + offset_basis.Y,
-				factor: settings.Factor);
+			real[i] = (rotatedRel.X * settings.InverseZoom) + offset_basis.X;
+			imaginary[i] = (rotatedRel.Y * settings.InverseZoom) + offset_basis.Y;
+		}
+	}
+
+	private static ColorBgra GetPixelColor (in MandelbrotSettings settings, ReadOnlySpan<double> values)
+	{
+		ColorBgra.Blender aggregate = new ();
+
+		foreach (double value in values) {
 
 			double c = Math.Clamp (
-				64 + settings.Factor * m,
+				64 + settings.Factor * value,
 				settings.Gradient.Range.Lower,
 				settings.Gradient.Range.Upper);
 

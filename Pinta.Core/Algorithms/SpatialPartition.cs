@@ -40,6 +40,44 @@ public static class SpatialPartition
 	}
 
 	/// <summary>
+	/// The number of neighboring pixels in a row for which <see cref="FindCandidates"/> is used together.
+	/// </summary>
+	public const int CandidateRowLength = 32;
+
+	/// <summary>
+	/// Finds the points that can be the closest one for a location in a part of a row of pixels. In most cases,
+	/// these are only a few of all points.
+	/// </summary>
+	/// <param name="candidates">Receives the indices of the points in ascending order. It needs space for all points.</param>
+	/// <returns>The number of candidates</returns>
+	public static int FindCandidates (
+		ReadOnlySpan<PointD> points,
+		int left,
+		int y,
+		Func<PointD, PointD, double> distanceCalculator,
+		Span<int> candidates)
+	{
+		// All locations inside of the pixels are closer than this to the center, for each of the metrics.
+		const double RADIUS = CandidateRowLength / 2.0 + 2;
+
+		PointD center = new (left + CandidateRowLength / 2.0, y + 0.5);
+
+		double shortest = double.MaxValue;
+		foreach (PointD point in points)
+			shortest = Math.Min (shortest, distanceCalculator (center, point));
+
+		// For a location, the distances to two points can differ from the ones of the center by at most the radius.
+		double limit = shortest + 2 * RADIUS;
+		int count = 0;
+
+		for (int i = 0; i < points.Length; i++)
+			if (distanceCalculator (center, points[i]) <= limit)
+				candidates[count++] = i;
+
+		return count;
+	}
+
+	/// <summary>
 	/// Adjusts a distance for comparison with the
 	/// values returned by the 'fast' distance calculators
 	/// </summary>

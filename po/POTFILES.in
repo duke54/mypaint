@@ -99,6 +99,7 @@ Pinta.Core/Classes/SelectionModeHandler.cs
 Pinta.Core/Classes/SelectionTextFormat.cs
 Pinta.Core/Classes/ShapeBox.cs
 Pinta.Core/Classes/SplineInterpolator.cs
+Pinta.Core/Classes/StoredPixels.cs
 Pinta.Core/Classes/SurfaceDiff.cs
 Pinta.Core/Classes/ToolBlending.cs
 Pinta.Core/Classes/ToolFill.cs
@@ -282,8 +283,11 @@ Pinta.Effects/Adjustments/SepiaEffect.cs
 Pinta.Effects/Adjustments/TemperatureTintEffect.cs
 Pinta.Effects/Algorithms/BoxBlur.cs
 Pinta.Effects/Algorithms/CircularWindow.cs
+Pinta.Effects/Algorithms/ColorHistogram.cs
+Pinta.Effects/Algorithms/DiscBlur.cs
 Pinta.Effects/Algorithms/DitherMatrix.cs
-Pinta.Effects/Algorithms/LocalHistogram.cs
+Pinta.Effects/Algorithms/GaussianBlur.cs
+Pinta.Effects/Algorithms/OffsetBlur.cs
 Pinta.Effects/Algorithms/PolygonMosaic.cs
 Pinta.Effects/Algorithms/Tilings.cs
 Pinta.Effects/Algorithms/Warp.cs
@@ -359,6 +363,7 @@ Pinta.Effects/Utilities/GradientExtensions.cs
 Pinta.Effects/Utilities/GradientHelper.cs
 Pinta.Effects/Utilities/ObjectShape.cs
 Pinta.Effects/Utilities/PaletteHelper.cs
+Pinta.Effects/Utilities/ParallelAreas.cs
 Pinta.Effects/Utilities/SrgbUtility.cs
 Pinta.Effects/Utilities/SurfaceExtensions.cs
 Pinta.Gui.Addins/AddinInfoView.cs

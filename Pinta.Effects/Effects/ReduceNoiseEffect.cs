@@ -8,6 +8,7 @@
 /////////////////////////////////////////////////////////////////////////////////
 
 using System;
+using System.Runtime.Intrinsics;
 using System.Threading.Tasks;
 using Cairo;
 using Pinta.Core;
@@ -47,36 +48,55 @@ public sealed class ReduceNoiseEffect : BaseEffect
 	}
 
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI roi)
+		=> CircularWindow.Render (
+			new Window (-0.2 * Data.Strength),
+			Data.Radius,
+			GetRenderData (() => CircularWindow.GetStraightColors (source)),
+			source,
+			destination,
+			roi);
+
+	/// <summary>
+	/// Determines which part of the surrounding pixels has smaller values than the pixel in the center.
+	/// </summary>
+	private struct Window (double strength) : CircularWindow.IContent
 	{
-		int radius = Data.Radius;
-		double strength = -0.2 * Data.Strength;
+		private ColorHistogram histogram = new ();
+		private ColorHistogram.Marker marker;
 
-		LocalHistogram.RenderRect (Apply, radius, source, destination, roi);
-
-		// --- Methods ---
-
-		ColorBgra Apply (ColorBgra color, int area, Span<int> hb, Span<int> hg, Span<int> hr, Span<int> ha)
+		public void Clear ()
 		{
-			ColorBgra straightColor = color.ToStraightAlpha ();
+			histogram.Clear ();
+			marker.Clear ();
+		}
+
+		public void Add (ColorBgra color)
+		{
+			histogram.Add (color, 1);
+			marker.Add (ColorHistogram.Widen (color));
+		}
+
+		public void Remove (ColorBgra color)
+		{
+			histogram.Add (color, -1);
+			marker.Remove (ColorHistogram.Widen (color));
+		}
+
+		public ColorBgra GetResult (ColorBgra center, ColorBgra original)
+		{
+			Vector128<int> smaller = marker.MoveTo (histogram, center);
+
 			ColorBgra normalized =
 				ColorBgra.FromBgra (
-					GetPercentileChannel (hb, area, straightColor.B),
-					GetPercentileChannel (hg, area, straightColor.G),
-					GetPercentileChannel (hr, area, straightColor.R),
-					straightColor.A)
+					(byte) (smaller[0] * 255 / histogram.Area),
+					(byte) (smaller[1] * 255 / histogram.Area),
+					(byte) (smaller[2] * 255 / histogram.Area),
+					center.A)
 				.ToPremultipliedAlpha ();
-			double lerp = strength * (1 - 0.75 * color.GetIntensity ());
-			return ColorBgra.Lerp (color, normalized, lerp);
-		}
-	}
 
-	private static byte GetPercentileChannel (Span<int> hc, int area, byte straightChannel)
-	{
-		int cc = 0;
-		for (int i = 0; i < straightChannel; i++)
-			cc += hc[i];
-		cc = cc * 255 / area;
-		return (byte) cc;
+			double lerp = strength * (1 - 0.75 * original.GetIntensity ());
+			return ColorBgra.Lerp (original, normalized, lerp);
+		}
 	}
 
 	public sealed class ReduceNoiseData : EffectData

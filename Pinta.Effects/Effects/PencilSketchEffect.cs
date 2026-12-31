@@ -16,15 +16,14 @@ namespace Pinta.Effects;
 
 public sealed class PencilSketchEffect : BaseEffect
 {
-	private readonly GaussianBlurEffect blur_effect;
 	private readonly UnaryPixelOps.Desaturate desaturate_op;
 	private readonly InvertColorsEffect invert_effect;
-	private readonly BrightnessContrastEffect bac_adjustment;
 	private readonly UserBlendOps.ColorDodgeBlendOp color_dodge_op;
 
 	public override string Icon => Resources.Icons.EffectsArtisticPencilSketch;
 
-	public sealed override bool IsTileable => true;
+	// The blur uses several threads itself.
+	public sealed override bool IsTileable => false;
 
 	public override string Name => Translations.GetString ("Pencil Sketch");
 
@@ -35,18 +34,18 @@ public sealed class PencilSketchEffect : BaseEffect
 	public PencilSketchData Data => (PencilSketchData) EffectData!;  // NRT - Set in constructor
 
 	private readonly IChromeService chrome;
+	private readonly ISystemService system;
 	private readonly IWorkspaceService workspace;
 	public PencilSketchEffect (IServiceProvider services)
 	{
 		chrome = services.GetService<IChromeService> ();
+		system = services.GetService<ISystemService> ();
 		workspace = services.GetService<IWorkspaceService> ();
 
 		EffectData = new PencilSketchData ();
 
-		blur_effect = new GaussianBlurEffect (services);
 		desaturate_op = new UnaryPixelOps.Desaturate ();
 		invert_effect = new InvertColorsEffect (services);
-		bac_adjustment = new BrightnessContrastEffect (services);
 		color_dodge_op = new UserBlendOps.ColorDodgeBlendOp ();
 	}
 
@@ -56,26 +55,27 @@ public sealed class PencilSketchEffect : BaseEffect
 	#region Algorithm Code Ported From PDN
 	public override void Render (ImageSurface src, ImageSurface dest, ReadOnlySpan<RectangleI> rois)
 	{
-		bac_adjustment.Data.Brightness = -Data.ColorRange;
-		bac_adjustment.Data.Contrast = -Data.ColorRange;
-		bac_adjustment.Render (src, dest, rois);
+		foreach (RectangleI roi in rois) {
+			GaussianBlur.Render (src, dest, roi, Data.PencilTipSize, Data.PencilTipSize, system.RenderThreads);
 
-		blur_effect.Data.Radius = Data.PencilTipSize;
-		blur_effect.Render (src, dest, rois);
+			ParallelAreas.ForRows (roi, system.RenderThreads, part => {
+				invert_effect.Render (dest, dest, [part]);
+				desaturate_op.Apply (dest, dest, [part]);
+				ApplyDodge (src, dest, part);
+			});
+		}
+	}
 
-		invert_effect.Render (dest, dest, rois);
-		desaturate_op.Apply (dest, dest, rois);
-
+	private void ApplyDodge (ImageSurface src, ImageSurface dest, RectangleI roi)
+	{
 		var dst_data = dest.GetPixelData ();
 		var src_data = src.GetReadOnlyPixelData ();
 
 		Size canvasSize = src.GetSize ();
 
-		foreach (RectangleI roi in rois) {
-			foreach (var pixel in Tiling.GeneratePixelOffsets (roi, canvasSize)) {
-				ColorBgra srcGrey = desaturate_op.Apply (src_data[pixel.memoryOffset]);
-				dst_data[pixel.memoryOffset] = color_dodge_op.Apply (srcGrey, dst_data[pixel.memoryOffset]);
-			}
+		foreach (var pixel in Tiling.GeneratePixelOffsets (roi, canvasSize)) {
+			ColorBgra srcGrey = desaturate_op.Apply (src_data[pixel.memoryOffset]);
+			dst_data[pixel.memoryOffset] = color_dodge_op.Apply (srcGrey, dst_data[pixel.memoryOffset]);
 		}
 	}
 	#endregion

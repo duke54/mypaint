@@ -86,7 +86,29 @@ public sealed class DocumentHistory
 
 		edit.Redo.Sensitive = false;
 
+		ReduceMemory ();
+
 		HistoryItemAdded?.Invoke (this, new HistoryItemAddedEventArgs (newItem));
+	}
+
+	/// <summary>
+	/// The number of steps in both directions that can be undone or redone without reading a file.
+	/// </summary>
+	private const int FAST_STEPS = 3;
+
+	/// <summary>
+	/// Only the steps near the current one stay in memory. All other steps have left this range before,
+	/// so that it is sufficient to look at the ones next to it.
+	/// </summary>
+	private void ReduceMemory ()
+	{
+		int earlier = Pointer - FAST_STEPS;
+		if (earlier >= 0)
+			history[earlier].ReduceMemory ();
+
+		int later = Pointer + FAST_STEPS + 1;
+		if (later < history.Count)
+			history[later].ReduceMemory ();
 	}
 
 	public void Undo ()
@@ -110,6 +132,8 @@ public sealed class DocumentHistory
 			edit.Undo.Sensitive = false;
 
 		edit.Redo.Sensitive = true;
+
+		ReduceMemory ();
 
 		ActionUndone?.Invoke (this, EventArgs.Empty);
 	}
@@ -135,6 +159,8 @@ public sealed class DocumentHistory
 
 		if (history.Count > 1)
 			edit.Undo.Sensitive = true;
+
+		ReduceMemory ();
 
 		ActionRedone?.Invoke (this, EventArgs.Empty);
 	}

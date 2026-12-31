@@ -57,7 +57,7 @@ public sealed class RadialBlurEffect : BaseEffect
 		int fcx,
 		int fcy,
 		int n,
-		int fsr);
+		int fr);
 
 	private RadialBlurSettings CreateSettings (ImageSurface source)
 	{
@@ -71,7 +71,7 @@ public sealed class RadialBlurEffect : BaseEffect
 			fcx: (sourceSize.Width << 15) + (int) (offset.Horizontal * (sourceSize.Width << 15)),
 			fcy: (sourceSize.Height << 15) + (int) (offset.Vertical * (sourceSize.Height << 15)),
 			n: n,
-			fsr: fr / n);
+			fr: fr);
 	}
 
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI rect)
@@ -108,10 +108,20 @@ public sealed class RadialBlurEffect : BaseEffect
 		PointI o1 = f;
 		PointI o2 = f;
 
-		for (int i = 0; i < settings.n; ++i) {
+		// Near the center, the distance between the samples would be much smaller than a pixel.
+		const double SAMPLES_PER_PIXEL = 4;
+		const int LARGEST_STEP = 16384; // A quarter radian, where the approximation is still precise
 
-			o1 = Rotated (o1, settings.fsr);
-			o2 = Rotated (o2, -settings.fsr);
+		double radius = Math.Sqrt ((double) f.X * f.X + (double) f.Y * f.Y) / 65536;
+		int needed = (int) Math.Ceiling (radius * Math.Abs (settings.fr) / 65536 * SAMPLES_PER_PIXEL);
+		int smallest = Math.Abs (settings.fr) / LARGEST_STEP + 1;
+		int n = Math.Min (settings.n, Math.Max (needed, smallest));
+		int fsr = settings.fr / n;
+
+		for (int i = 0; i < n; ++i) {
+
+			o1 = Rotated (o1, fsr);
+			o2 = Rotated (o2, -fsr);
 
 			PointI p1 = new (
 				X: o1.X + settings.fcx + 32768 >> 16,

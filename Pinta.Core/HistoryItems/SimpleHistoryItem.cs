@@ -24,6 +24,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
+using System;
 using Cairo;
 
 namespace Pinta.Core;
@@ -31,6 +32,12 @@ namespace Pinta.Core;
 public sealed class SimpleHistoryItem : BaseHistoryItem
 {
 	private readonly SurfaceDiff? surface_diff;
+
+	/// <summary>
+	/// The pixels of <see cref="old_surface"/> after it was moved to a file
+	/// </summary>
+	private StoredSurface? stored_surface;
+
 	ImageSurface? old_surface;
 	int layer_index;
 
@@ -72,6 +79,11 @@ public sealed class SimpleHistoryItem : BaseHistoryItem
 			surface_diff.ApplyAndSwap (surf);
 			PintaCore.Workspace.Invalidate (surface_diff.GetBounds ());
 		} else {
+			if (stored_surface is not null) {
+				old_surface = stored_surface.Load ();
+				stored_surface = null;
+			}
+
 			// Undo to the "old" surface
 			doc.Layers[layer_index].Surface = old_surface!; // NRT - Will be not-null if surface_diff is null
 
@@ -79,6 +91,44 @@ public sealed class SimpleHistoryItem : BaseHistoryItem
 			old_surface = surf;
 
 			PintaCore.Workspace.Invalidate ();
+		}
+	}
+
+	public override void ReduceMemory ()
+	{
+		surface_diff?.ReduceMemory ();
+
+		if (old_surface is null || old_surface.Width * old_surface.Height < StoredPixels.MinimumFileLength)
+			return;
+
+		stored_surface = new StoredSurface (old_surface);
+		old_surface = null;
+	}
+
+	/// <summary>
+	/// A complete surface whose pixels are in a file, if possible.
+	/// </summary>
+	private sealed class StoredSurface
+	{
+		private readonly Format format;
+		private readonly Size size;
+		private readonly StoredPixels pixels;
+
+		public StoredSurface (ImageSurface surface)
+		{
+			format = surface.Format;
+			size = surface.GetSize ();
+			pixels = new StoredPixels (surface.GetReadOnlyPixelData ().ToArray ());
+			pixels.MoveToFileAsync ();
+			surface.Dispose ();
+		}
+
+		public ImageSurface Load ()
+		{
+			ImageSurface result = CairoExtensions.CreateImageSurface (format, size.Width, size.Height);
+			pixels.Load ().AsSpan ().CopyTo (result.GetPixelData ());
+			result.MarkDirty ();
+			return result;
 		}
 	}
 

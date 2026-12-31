@@ -26,6 +26,7 @@
 
 using System;
 using System.Collections;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Cairo;
 
@@ -39,13 +40,13 @@ public sealed class SurfaceDiff
 
 	private readonly BitArray bitmask;
 	private readonly RectangleI bounds;
-	private readonly ColorBgra[] pixels;
+	private readonly StoredPixels stored_pixels;
 
 	private SurfaceDiff (BitArray bitmask, RectangleI bounds, ColorBgra[] pixels)
 	{
 		this.bitmask = bitmask;
 		this.bounds = bounds;
-		this.pixels = pixels;
+		stored_pixels = new (pixels);
 	}
 
 	public static SurfaceDiff? Create (ImageSurface original, ImageSurface updated, bool force = false)
@@ -167,25 +168,16 @@ public sealed class SurfaceDiff
 					.GetPixelData ()
 					.Slice (offset, size.Width);
 
-				// These variables start in an 'inverted' state
-				// (i.e. left > right), but their values are only
-				// used if a change in the updated row was detected,
-				// at which point these values are updated, and
-				// then it becomes left <= right
-				int rowLeft = size.Width;
-				int rowRight = -1;
+				// The comparison of all bytes at once is much faster than the one of single pixels.
+				int same = MemoryMarshal.AsBytes (originalRow).CommonPrefixLength (MemoryMarshal.AsBytes (updatedRow));
+				int rowLeft = same / ColorBgra.SizeOf;
 
-				bool changeInRow = false;
-
-				for (int i = 0; i < size.Width; ++i) {
-					if (originalRow[i] == updatedRow[i]) continue;
-					changeInRow = true;
-					rowLeft = Math.Min (rowLeft, i);
-					rowRight = Math.Max (rowRight, i);
-				}
-
-				if (!changeInRow)
+				if (rowLeft == size.Width)
 					return newBounds;
+
+				int rowRight = size.Width - 1;
+				while (originalRow[rowRight] == updatedRow[rowRight])
+					rowRight--;
 
 				RectangleI newRect = RectangleI.FromLTRB (rowLeft, row, rowRight, row);
 
@@ -224,10 +216,15 @@ public sealed class SurfaceDiff
 	public RectangleI GetBounds ()
 		=> bounds;
 
+	/// <inheritdoc cref="StoredPixels.MoveToFileAsync"/>
+	public Task ReduceMemory ()
+		=> stored_pixels.MoveToFileAsync ();
+
 	private void ApplyAndSwap (ImageSurface destination, bool swap)
 	{
 		destination.Flush ();
 
+		ColorBgra[] pixels = stored_pixels.Load ();
 		int destinationWidth = destination.Width;
 		Span<ColorBgra> destinationData = destination.GetPixelData ();
 		int maskIndex = 0;

@@ -46,10 +46,9 @@ partial class CairoExtensions
 			surf.Width,
 			surf.Height);
 
-		using Context g = new (newsurf);
-
-		g.SetSourceSurface (surf, 0, 0);
-		g.Paint ();
+		surf.Flush ();
+		surf.GetReadOnlyPixelData ().CopyTo (newsurf.GetPixelData ());
+		newsurf.MarkDirty ();
 
 		return newsurf;
 	}

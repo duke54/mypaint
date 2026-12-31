@@ -42,14 +42,14 @@ namespace Pinta.Effects;
 
 public sealed class SoftenPortraitEffect : BaseEffect
 {
-	private readonly GaussianBlurEffect blur_effect;
 	private readonly BrightnessContrastEffect bac_adjustment;
 	private readonly UnaryPixelOps.Desaturate desaturate_op;
 	private readonly UserBlendOps.OverlayBlendOp overlay_op;
 
 	public override string Icon => Resources.Icons.EffectsPhotoSoftenPortrait;
 
-	public sealed override bool IsTileable => true;
+	// The blur uses several threads itself.
+	public sealed override bool IsTileable => false;
 
 	public override string Name => Translations.GetString ("Soften Portrait");
 
@@ -60,15 +60,16 @@ public sealed class SoftenPortraitEffect : BaseEffect
 	public SoftenPortraitData Data => (SoftenPortraitData) EffectData!;  // NRT - Set in constructor
 
 	private readonly IChromeService chrome;
+	private readonly ISystemService system;
 	private readonly IWorkspaceService workspace;
 	public SoftenPortraitEffect (IServiceProvider services)
 	{
 		chrome = services.GetService<IChromeService> ();
+		system = services.GetService<ISystemService> ();
 		workspace = services.GetService<IWorkspaceService> ();
 
 		EffectData = new SoftenPortraitData ();
 
-		blur_effect = new GaussianBlurEffect (services);
 		bac_adjustment = new BrightnessContrastEffect (services);
 		desaturate_op = new UnaryPixelOps.Desaturate ();
 		overlay_op = new UserBlendOps.OverlayBlendOp ();
@@ -98,13 +99,19 @@ public sealed class SoftenPortraitEffect : BaseEffect
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI roi)
 	{
 		SoftenPortraitSettings settings = CreateSettings ();
-		blur_effect.Data.Radius = settings.blurRadius;
 		bac_adjustment.Data.Brightness = settings.brightness;
 		bac_adjustment.Data.Contrast = settings.contrast;
 
-		blur_effect.Render (source, destination, [roi]);
-		bac_adjustment.Render (destination, destination, [roi]);
+		GaussianBlur.Render (source, destination, roi, settings.blurRadius, settings.blurRadius, system.RenderThreads);
 
+		ParallelAreas.ForRows (roi, system.RenderThreads, part => {
+			bac_adjustment.Render (destination, destination, [part]);
+			ApplyOverlay (source, destination, part, settings);
+		});
+	}
+
+	private void ApplyOverlay (ImageSurface source, ImageSurface destination, RectangleI roi, SoftenPortraitSettings settings)
+	{
 		ReadOnlySpan<ColorBgra> src_data = source.GetReadOnlyPixelData ();
 		Span<ColorBgra> dst_data = destination.GetPixelData ();
 

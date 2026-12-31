@@ -40,19 +40,14 @@ public sealed class MedianEffect : BaseEffect
 	public override Task<bool> LaunchConfiguration ()
 		=> chrome.LaunchSimpleEffectDialog (this, workspace);
 
-	// Algorithm Code Ported From PDN
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI roi)
-	{
-		int radius = Data.Radius;
-		int percentile = Data.Percentile;
-
-		LocalHistogram.RenderRect (Apply, radius, source, destination, roi);
-
-		// === Methods ===
-
-		ColorBgra Apply (ColorBgra src, int area, Span<int> hb, Span<int> hg, Span<int> hr, Span<int> ha)
-			=> LocalHistogram.GetPercentile (percentile, area, hb, hg, hr, ha);
-	}
+		=> CircularWindow.Render (
+			new PercentileWindow (Data.Percentile),
+			Data.Radius,
+			GetRenderData (() => CircularWindow.GetStraightColors (source)),
+			source,
+			destination,
+			roi);
 
 	public sealed class MedianData : EffectData
 	{

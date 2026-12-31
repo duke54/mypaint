@@ -61,6 +61,14 @@ public class BaseHistoryItem
 	{
 	}
 
+	/// <summary>
+	/// Called when the item is no longer one of the latest steps, so that it is unlikely to be needed soon.
+	/// Items with a lot of data can move it to a file.
+	/// </summary>
+	public virtual void ReduceMemory ()
+	{
+	}
+
 	protected static void Swap<T> (ref T x, ref T y)
 	{
 		T temp = x;
