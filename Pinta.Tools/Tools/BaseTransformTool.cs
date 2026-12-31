@@ -76,6 +76,8 @@ public abstract class BaseTransformTool : BaseTool
 
 	public override IEnumerable<IToolHandle> Handles => [handle];
 
+	protected override bool ShowSelectionFlipButtons => true;
+
 	/// <summary>
 	/// Whether the whole image is moved if there is no selection.
 	/// </summary>

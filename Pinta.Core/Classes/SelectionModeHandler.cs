@@ -83,10 +83,13 @@ public sealed class SelectionModeHandler
 	public event EventHandler? QualityChanged;
 
 	/// <summary>
-	/// Loads the quality of the selection, which affects all tools.
+	/// Loads the settings that affect all tools.
 	/// </summary>
-	public static void LoadQuality (ISettingsService settings)
-		=> DocumentSelection.UseAntialiasing = settings.GetSetting (SettingNames.SELECTION_QUALITY, 0) == 0;
+	public void LoadSettings (ISettingsService settings)
+	{
+		DocumentSelection.UseAntialiasing = settings.GetSetting (SettingNames.SELECTION_QUALITY, 0) == 0;
+		FlipScope = settings.GetSetting (SettingNames.SELECTION_FLIP_SCOPE, 0) == 0 ? SelectionFlipScope.Global : SelectionFlipScope.Local;
+	}
 
 	/// <summary>
 	/// Adds the button for the quality of the selection.
@@ -107,6 +110,62 @@ public sealed class SelectionModeHandler
 		}
 
 		tb.Append (quality_button);
+	}
+
+	private SelectionFlipScope flip_scope = SelectionFlipScope.Global;
+
+	/// <summary>
+	/// How a selection that consists of several areas is flipped.
+	/// </summary>
+	public SelectionFlipScope FlipScope {
+		get => flip_scope;
+		set {
+			if (flip_scope == value)
+				return;
+
+			flip_scope = value;
+			FlipScopeChanged?.Invoke (this, EventArgs.Empty);
+		}
+	}
+
+	public event EventHandler? FlipScopeChanged;
+
+	private Gtk.Widget[]? flip_widgets;
+
+	/// <summary>
+	/// Adds the commands that flip the selected areas.
+	/// </summary>
+	public void BuildFlipToolbar (Gtk.Box tb)
+	{
+		flip_widgets ??= [
+			GtkExtensions.CreateToolBarSeparator (),
+			CreateFlipButton (PintaCore.Actions.Edit.FlipSelectionHorizontal),
+			CreateFlipButton (PintaCore.Actions.Edit.FlipSelectionVertical),
+			CreateFlipScopeButton ()];
+
+		foreach (Gtk.Widget widget in flip_widgets)
+			tb.Append (widget);
+	}
+
+	private static Gtk.Button CreateFlipButton (Command command)
+	{
+		Gtk.Button button = command.CreateToolBarItem (force_icon_only: true);
+
+		// The keyboard still belongs to the tool after a click.
+		button.FocusOnClick = false;
+		return button;
+	}
+
+	private ToolBarDropDownButton CreateFlipScopeButton ()
+	{
+		ToolBarDropDownButton button = new ();
+		button.AddItem (EditActions.GetLabel (SelectionFlipScope.Global), Resources.Icons.SelectionFlipGlobal);
+		button.AddItem (EditActions.GetLabel (SelectionFlipScope.Local), Resources.Icons.SelectionFlipLocal);
+		button.SelectedIndex = (int) FlipScope;
+
+		button.SelectedItemChanged += (_, _) => FlipScope = (SelectionFlipScope) button.SelectedIndex;
+		FlipScopeChanged += (_, _) => button.SelectedIndex = (int) FlipScope;
+		return button;
 	}
 
 	/// <summary>
@@ -199,6 +258,7 @@ public sealed class SelectionModeHandler
 			settings.PutSetting (SettingNames.SELECTION_COMBINE_MODE, selection_combo_box.ComboBox.Active);
 
 		settings.PutSetting (SettingNames.SELECTION_QUALITY, DocumentSelection.UseAntialiasing ? 0 : 1);
+		settings.PutSetting (SettingNames.SELECTION_FLIP_SCOPE, (int) FlipScope);
 	}
 }
 

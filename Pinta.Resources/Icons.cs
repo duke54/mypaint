@@ -304,6 +304,8 @@ public static class Icons
 	public const string ToolRectangleRounded = "tool-rectangle-rounded";
 	public const string SelectionAntialiased = "selection-antialiased-symbolic";
 	public const string SelectionPixelated = "selection-pixelated-symbolic";
+	public const string SelectionFlipGlobal = "selection-flip-global-symbolic";
+	public const string SelectionFlipLocal = "selection-flip-local-symbolic";
 	public const string SelectionSizeAny = "selection-size-any-symbolic";
 	public const string SelectionSizeFixed = "selection-size-fixed-symbolic";
 	public const string SelectionSizeRatio = "selection-size-ratio-symbolic";

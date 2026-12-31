@@ -94,6 +94,7 @@ Pinta.Core/Classes/Rectangle.cs
 Pinta.Core/Classes/RenderHandle.cs
 Pinta.Core/Classes/ScaleFactor.cs
 Pinta.Core/Classes/Scanline.cs
+Pinta.Core/Classes/SelectionFlip.cs
 Pinta.Core/Classes/SelectionModeHandler.cs
 Pinta.Core/Classes/SelectionTextFormat.cs
 Pinta.Core/Classes/ShapeBox.cs

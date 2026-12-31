@@ -88,7 +88,7 @@ public sealed class DocumentSelection
 		get {
 			if (selection_path == null) {
 				using Context g = CairoExtensions.CreatePathContext ();
-				AppendPolygons (g);
+				AppendPolygons (g, SelectionPolygons);
 				selection_path = g.CopyPath ();
 			}
 
@@ -115,20 +115,34 @@ public sealed class DocumentSelection
 	/// </summary>
 	public void Clip (Context g)
 	{
+		g.AppendPath (SelectionPath);
+		ClipPath (g);
+	}
+
+	/// <summary>
+	/// Limits the following drawing operations to some of the selected areas.
+	/// </summary>
+	internal static void Clip (Context g, List<List<IntPoint>> polygons)
+	{
+		AppendPolygons (g, polygons);
+		ClipPath (g);
+	}
+
+	private static void ClipPath (Context g)
+	{
 		Antialias antialias = g.Antialias;
 
 		// Cairo stores this value together with the clip region.
 		g.Antialias = UseAntialiasing ? Antialias.Default : Antialias.None;
 		g.FillRule = FillRule.EvenOdd;
-		g.AppendPath (SelectionPath);
 		g.Clip ();
 
 		g.Antialias = antialias;
 	}
 
-	private void AppendPolygons (Context g)
+	private static void AppendPolygons (Context g, List<List<IntPoint>> polygons)
 	{
-		foreach (List<IntPoint> polygon in SelectionPolygons) {
+		foreach (List<IntPoint> polygon in polygons) {
 
 			if (polygon.Count == 0)
 				continue;
@@ -192,20 +206,6 @@ public sealed class DocumentSelection
 	/// </summary>
 	public DocumentSelection Transform (Matrix transform)
 	{
-		var newPolygons = new List<List<IntPoint>> ();
-
-		foreach (var ipL in SelectionPolygons) {
-			var newPolygon = new List<IntPoint> ();
-
-			foreach (IntPoint ip in ipL) {
-				(double x, double y) = GetPosition (ip);
-				transform.TransformPoint (ref x, ref y);
-				newPolygon.Add (CreatePolygonPoint (x, y));
-			}
-
-			newPolygons.Add (newPolygon);
-		}
-
 		// Note this currently doesn't behave well with rotations, since we only
 		// store an axis-aligned bounding rectangle.
 		RectangleD transformedBounds = RectangleD.FromPoints (
@@ -213,10 +213,29 @@ public sealed class DocumentSelection
 			transform.TransformPoint (HandleBounds.EndLocation ()));
 
 		return new () {
-			SelectionPolygons = newPolygons,
+			SelectionPolygons = TransformPolygons (SelectionPolygons, transform),
 			HandleBounds = transformedBounds,
 			visible = visible,
 		};
+	}
+
+	internal static List<List<IntPoint>> TransformPolygons (List<List<IntPoint>> polygons, Matrix transform)
+	{
+		List<List<IntPoint>> result = new (polygons.Count);
+
+		foreach (List<IntPoint> polygon in polygons) {
+			List<IntPoint> transformed = new (polygon.Count);
+
+			foreach (IntPoint point in polygon) {
+				(double x, double y) = GetPosition (point);
+				transform.TransformPoint (ref x, ref y);
+				transformed.Add (CreatePolygonPoint (x, y));
+			}
+
+			result.Add (transformed);
+		}
+
+		return result;
 	}
 
 	/// <summary>
@@ -386,7 +405,9 @@ public sealed class DocumentSelection
 	/// <summary>
 	/// Returns a rectangle that encloses the entire selection.
 	/// </summary>
-	public RectangleD GetBounds ()
+	public RectangleD GetBounds () => GetBounds (SelectionPolygons);
+
+	internal static RectangleD GetBounds (List<List<IntPoint>> polygons)
 	{
 		double minX = double.MaxValue;
 		double minY = double.MaxValue;
@@ -394,7 +415,7 @@ public sealed class DocumentSelection
 		double maxY = double.MinValue;
 
 		// Calculate the minimum rectangular bounds that surround the current selection.
-		foreach (List<IntPoint> li in SelectionPolygons) {
+		foreach (List<IntPoint> li in polygons) {
 			foreach (IntPoint ip in li) {
 				(double x, double y) = GetPosition (ip);
 				minX = Math.Min (minX, x);

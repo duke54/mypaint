@@ -182,6 +182,12 @@ public abstract class BaseTool
 		=> ShowAlphaBlendingButton || IsSelectionTool;
 
 	/// <summary>
+	/// Specifies if the toolbar buttons that flip the selected areas should be shown for this tool.
+	/// </summary>
+	protected virtual bool ShowSelectionFlipButtons
+		=> IsSelectionTool;
+
+	/// <summary>
 	/// Specifies if the toolbar button for the fill pattern should be shown for this tool.
 	/// </summary>
 	protected virtual bool ShowFillPatternButton
@@ -527,6 +533,9 @@ public abstract class BaseTool
 			toolbar.Append (AlphaBlendingDropDown);
 		if (ShowSelectionQualityButton)
 			workspace.SelectionHandler.BuildQualityToolbar (toolbar);
+
+		if (ShowSelectionFlipButtons)
+			workspace.SelectionHandler.BuildFlipToolbar (toolbar);
 	}
 
 	internal void DoCommit (Document? document) => OnCommit (document);

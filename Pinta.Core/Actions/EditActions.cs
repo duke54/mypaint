@@ -53,6 +53,13 @@ public sealed class EditActions
 	public Command FillSelection { get; }
 	public Command InvertSelection { get; }
 	public Command OffsetSelection { get; }
+	public Command FlipSelectionHorizontal { get; }
+	public Command FlipSelectionVertical { get; }
+
+	/// <summary>
+	/// The choice of the <see cref="SelectionFlipScope"/>. The state is its number.
+	/// </summary>
+	public Gio.SimpleAction FlipSelectionScope { get; }
 	public Command SelectAll { get; }
 	public Command Deselect { get; }
 	public Command LoadPalette { get; }
@@ -209,6 +216,23 @@ public sealed class EditActions
 			Resources.Icons.EditSelectionOffset,
 			shortcuts: ["<Primary><Shift>O"]);
 
+		FlipSelectionHorizontal = new Command (
+			"flipselectionhorizontal",
+			Translations.GetString ("Flip Selected Horizontal"),
+			null,
+			Resources.Icons.ImageFlipHorizontal);
+
+		FlipSelectionVertical = new Command (
+			"flipselectionvertical",
+			Translations.GetString ("Flip Selected Vertical"),
+			null,
+			Resources.Icons.ImageFlipVertical);
+
+		FlipSelectionScope = Gio.SimpleAction.NewStateful (
+			"flipselectionscope",
+			GtkExtensions.IntVariantType,
+			GLib.Variant.NewInt32 ((int) SelectionFlipScope.Global));
+
 		SelectAll = new Command (
 			"selectall",
 			Translations.GetString ("Select All"),
@@ -281,6 +305,26 @@ public sealed class EditActions
 		return menu;
 	}
 
+	private Gio.Menu CreateFlipMenu ()
+	{
+		Gio.Menu scope_section = Gio.Menu.New ();
+		scope_section.Append (GetLabel (SelectionFlipScope.Global), $"app.{FlipSelectionScope.Name}({(int) SelectionFlipScope.Global})");
+		scope_section.Append (GetLabel (SelectionFlipScope.Local), $"app.{FlipSelectionScope.Name}({(int) SelectionFlipScope.Local})");
+
+		Gio.Menu menu = Gio.Menu.New ();
+		menu.AppendItem (FlipSelectionHorizontal.CreateMenuItem ());
+		menu.AppendItem (FlipSelectionVertical.CreateMenuItem ());
+		menu.AppendSection (Translations.GetString ("Several Selected Areas"), scope_section);
+		return menu;
+	}
+
+	internal static string GetLabel (SelectionFlipScope scope)
+		=> scope switch {
+			SelectionFlipScope.Global => Translations.GetString ("Global: Across One Common Axis"),
+			SelectionFlipScope.Local => Translations.GetString ("Local: Each Area Across Its Own Axis"),
+			_ => throw new ArgumentOutOfRangeException (nameof (scope)),
+		};
+
 	public void RegisterActions (Gtk.Application app, Gio.Menu menu)
 	{
 		Gio.Menu paste_section = Gio.Menu.New ();
@@ -307,6 +351,7 @@ public sealed class EditActions
 		selection_section.AppendItem (FillSelection.CreateMenuItem ());
 		selection_section.AppendItem (InvertSelection.CreateMenuItem ());
 		selection_section.AppendItem (OffsetSelection.CreateMenuItem ());
+		selection_section.AppendSubmenu (Translations.GetString ("Flip Selected"), CreateFlipMenu ());
 		selection_section.AppendItem (SelectAll.CreateMenuItem ());
 		selection_section.AppendItem (Deselect.CreateMenuItem ());
 
@@ -344,10 +389,14 @@ public sealed class EditActions
 			FillSelection,
 			InvertSelection,
 			OffsetSelection,
+			FlipSelectionHorizontal,
+			FlipSelectionVertical,
 			LoadPalette,
 			SavePalette,
 			ResetPalette,
 			ResizePalette]);
+
+		app.AddAction (FlipSelectionScope);
 	}
 
 	public void CreateHistoryWindowToolBar (Gtk.Box toolbar)
@@ -373,6 +422,17 @@ public sealed class EditActions
 		SavePalette.Activated += HandlerPintaCoreActionsEditSavePaletteActivated;
 		ResetPalette.Activated += HandlerPintaCoreActionsEditResetPaletteActivated;
 		InvertSelection.Activated += HandleInvertSelectionActivated;
+		FlipSelectionHorizontal.Activated += (_, _) => FlipSelection (FlipSelectionHorizontal, isHorizontal: true);
+		FlipSelectionVertical.Activated += (_, _) => FlipSelection (FlipSelectionVertical, isHorizontal: false);
+
+		// The options bar contains the same choice.
+		SelectionModeHandler handler = workspace.SelectionHandler;
+		handler.FlipScopeChanged += (_, _) => ShowFlipScope ();
+		FlipSelectionScope.OnNotify += (_, args) => {
+			if (args.Pspec.GetName () == "state")
+				handler.FlipScope = (SelectionFlipScope) FlipSelectionScope.GetState ()!.GetInt32 ();
+		};
+		ShowFlipScope ();
 
 		workspace.ActiveDocumentChanged += WorkspaceActiveDocumentChanged;
 
@@ -387,8 +447,13 @@ public sealed class EditActions
 			FillSelection.Sensitive = visible;
 			InvertSelection.Sensitive = visible;
 			OffsetSelection.Sensitive = visible;
+			FlipSelectionHorizontal.Sensitive = visible;
+			FlipSelectionVertical.Sensitive = visible;
 		};
 	}
+
+	private void ShowFlipScope ()
+		=> FlipSelectionScope.ChangeState (GLib.Variant.NewInt32 ((int) workspace.SelectionHandler.FlipScope));
 
 	#region Action Handlers
 	private void HandlePintaCoreActionsEditFillSelectionActivated (object sender, EventArgs e)
@@ -703,6 +768,40 @@ public sealed class EditActions
 
 		doc.History.PushNewItem (historyItem);
 		doc.Workspace.Invalidate ();
+	}
+
+	/// <summary>
+	/// Mirrors the selected areas of the current layer.
+	/// </summary>
+	private void FlipSelection (Command command, bool isHorizontal)
+	{
+		tools.Commit ();
+
+		Document document = workspace.ActiveDocument;
+
+		if (!document.Selection.Visible)
+			return;
+
+		SelectionFlipScope scope = workspace.SelectionHandler.FlipScope;
+		SelectionFlip flip = new (document.Selection, isHorizontal, scope);
+
+		SelectionHistoryItem selection_item = new (workspace, command.IconName!, command.Label);
+		selection_item.TakeSnapshot ();
+
+		int layer_index = document.Layers.CurrentUserLayerIndex;
+		ImageSurface surface = document.Layers.CurrentUserLayer.Surface;
+		ImageSurface old_surface = surface.Clone ();
+		flip.Apply (surface);
+
+		// The areas that existed before the latest one are needed when its handles are moved.
+		document.PreviousSelection = new SelectionFlip (document.PreviousSelection, isHorizontal, scope).Selection;
+		document.Selection = flip.Selection;
+
+		CompoundHistoryItem item = new (command.IconName!, command.Label);
+		item.Push (new SimpleHistoryItem (command.IconName!, command.Label, old_surface, layer_index));
+		item.Push (selection_item);
+		document.History.PushNewItem (item);
+		document.Workspace.Invalidate ();
 	}
 
 	/// <summary>
