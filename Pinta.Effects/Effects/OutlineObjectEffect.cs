@@ -10,7 +10,7 @@ namespace Pinta.Effects;
 
 public sealed class OutlineObjectEffect : BaseEffect
 {
-	public override string Icon => Resources.Icons.EffectsStylizeOutline;
+	public override string Icon => Resources.Icons.EffectsObjectOutline;
 
 	// Takes two passes, so must be multithreaded internally
 	public sealed override bool IsTileable => false;

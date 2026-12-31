@@ -359,3 +359,16 @@ popover.menu modelbutton {
     border-radius: 3px;
     min-height: 26px;
 }
+
+/* The rows of the Layers window. A line shows the new position while a layer is dragged. */
+.layer-row {
+    padding: 8px 2px;
+}
+
+.layer-row.drop-above {
+    box-shadow: inset 0 2px 0 currentColor;
+}
+
+.layer-row.drop-below {
+    box-shadow: inset 0 -2px 0 currentColor;
+}

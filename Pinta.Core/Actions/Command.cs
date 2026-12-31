@@ -81,8 +81,18 @@ public class Command
 			: [.. shortcuts];
 	}
 
+	/// <summary>
+	/// The icon is only visible in menus that use <see cref="MenuIcons"/>.
+	/// </summary>
 	public Gio.MenuItem CreateMenuItem ()
-		=> Gio.MenuItem.New (Label, FullName);
+	{
+		Gio.MenuItem result = Gio.MenuItem.New (Label, FullName);
+
+		if (IconName is not null)
+			result.SetIcon (Gio.ThemedIcon.New (IconName));
+
+		return result;
+	}
 }
 
 public sealed class ToggleCommand : Command

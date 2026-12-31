@@ -490,6 +490,11 @@ public sealed class TextTool : BaseTool
 		is_editing = false;
 	}
 
+	public override bool HasUnfinishedChanges => is_editing;
+
+	// While a text is edited, the spacebar adds a space.
+	public override bool UsesSpacebar => is_editing;
+
 	protected override void OnCommit (Document? document)
 	{
 		im_context.FocusOut ();

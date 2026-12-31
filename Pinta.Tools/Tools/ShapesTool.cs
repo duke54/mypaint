@@ -16,7 +16,6 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	internal const int DEFAULT_CORNER_SIZE = 10;
 
 	private const string SHAPES_DIRECTORY = "Shapes";
-	private const double ROTATION_STEP = Math.PI / 12;
 
 	private readonly IToolService tools;
 	private readonly IWorkspaceService workspace;
@@ -59,6 +58,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	private bool is_creating;
 	private MouseButton drag_button;
 	private PointD drag_start;
+	private BoxDrag box_drag;
 	private ShapeDrawing? drawing_before_drag;
 
 	private bool is_updating_toolbar;
@@ -71,7 +71,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 		chrome = services.GetService<IChromeService> ();
 
 		catalog = new ShapeCatalog (System.IO.Path.Combine (Settings.GetUserSettingsDirectory (), SHAPES_DIRECTORY));
-		handle = new ShapeEditHandle (workspace);
+		handle = new ShapeEditHandle (workspace, Resources);
 
 		palette.PrimaryColorChanged += (_, _) => UpdateColors ();
 		palette.SecondaryColorChanged += (_, _) => UpdateColors ();
@@ -82,7 +82,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	public override string WideIcon => Pinta.Resources.Icons.ToolShapesWide;
 	public override string StatusBarText => Translations.GetString (
 		"Click and drag to draw a shape. Hold Shift for regular proportions, and Ctrl or Alt to draw from the center." +
-		"\nDrag the handles to resize or rotate the shape, or drag inside of the shape to move it. Press Enter to finish.");
+		"\nDrag the handles to resize the shape, drag inside of the shape to move it, or drag next to the shape to rotate it. Press Enter to finish.");
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_O);
 	public override Gdk.Cursor DefaultCursor => GdkExtensions.CursorFromName (Pinta.Resources.StandardCursors.Crosshair);
 	public override int Priority => 41;
@@ -109,7 +109,9 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 		drag_button = e.MouseButton;
 		drag_start = e.PointDouble;
 		drawing_before_drag = editor?.Drawing;
-		handle.KeepRotationPlace = part.Action == ShapeHandleAction.Rotate;
+
+		if (editor is not null)
+			box_drag = new BoxDrag (part, editor.Drawing.Box, e.PointDouble, handle.Pivot);
 
 		UpdateCursor (part);
 	}
@@ -146,7 +148,14 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 		if (editor is null || drawing_before_drag is null)
 			return;
 
-		UpdateDrawing (editor, drawing_before_drag with { Box = GetDraggedBox (drawing_before_drag.Box, e) });
+		if (drag_part.Action == ShapeHandleAction.MovePivot) {
+			RectangleI changedWindowArea = handle.GetInvalidateRect ();
+			handle.Pivot = e.PointDouble;
+			document.Workspace.InvalidateWindowRect (changedWindowArea.Union (handle.GetInvalidateRect ()));
+			return;
+		}
+
+		UpdateDrawing (editor, drawing_before_drag with { Box = box_drag.MoveTo (e.PointDouble, e.IsShiftPressed, IsCentered (e)) });
 	}
 
 	protected override void OnMouseUp (Document document, ToolMouseEventArgs e)
@@ -155,7 +164,6 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 			return;
 
 		is_dragging = false;
-		handle.KeepRotationPlace = false;
 
 		if (editor is not null) {
 
@@ -247,50 +255,12 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	private void UpdateCursor (ShapeHandlePart part)
 		=> SetCursor (handle.GetCursor (part, is_dragging) ?? DefaultCursor);
 
-	private ShapeBox GetDraggedBox (ShapeBox box, ToolMouseEventArgs e)
-	{
-		PointD position = e.PointDouble;
-
-		switch (drag_part.Action) {
-
-			case ShapeHandleAction.Move:
-				return box with { Center = box.Center + (position - drag_start).Rounded () };
-
-			case ShapeHandleAction.Rotate:
-				double angle = box.Angle + GetDirection (position, box.Center) - GetDirection (drag_start, box.Center);
-
-				if (e.IsShiftPressed)
-					angle = Math.Round (angle / ROTATION_STEP) * ROTATION_STEP;
-
-				return box with { Angle = Math.IEEERemainder (angle, 2 * Math.PI) };
-
-			case ShapeHandleAction.Resize:
-				double? aspectRatio =
-					e.IsShiftPressed && box.Width != 0 && box.Height != 0
-					? Math.Abs (box.Width / box.Height)
-					: null;
-
-				return box.Resize (
-					drag_part.Horizontal,
-					drag_part.Vertical,
-					box.Angle == 0 ? position.Rounded () : position,
-					aspectRatio,
-					IsCentered (e));
-
-			default:
-				return box;
-		}
-	}
-
 	/// <summary>
 	/// Some window managers use the Alt key together with the mouse for moving windows.
 	/// Therefore, the Ctrl key has the same meaning.
 	/// </summary>
 	private static bool IsCentered (ToolMouseEventArgs e)
 		=> e.IsAltPressed || e.IsControlPressed;
-
-	private static double GetDirection (PointD position, PointD center)
-		=> Math.Atan2 (position.Y - center.Y, position.X - center.X);
 
 	private bool MoveShape (ToolKeyEventArgs e, int x, int y)
 	{
@@ -490,7 +460,6 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	private void FinishEditing ()
 	{
 		is_dragging = false;
-		handle.KeepRotationPlace = false;
 		drawing_before_drag = null;
 		last_history_item = null;
 
@@ -502,6 +471,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 
 		RectangleI windowArea = handle.GetInvalidateRect ();
 		handle.Active = false;
+		handle.ResetPivot ();
 
 		if (workspace.HasOpenDocuments && workspace.ActiveDocument == document)
 			document.Workspace.InvalidateWindowRect (windowArea);
@@ -551,6 +521,8 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 
 		return b.IsEmpty ? a : a.Union (b);
 	}
+
+	public override bool HasUnfinishedChanges => editor is not null;
 
 	protected override void OnCommit (Document? document)
 		=> FinishEditing ();

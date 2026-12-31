@@ -125,6 +125,8 @@ public abstract class ShapeTool : BaseTool
 		base.OnAfterSave (document);
 	}
 
+	public override bool HasUnfinishedChanges => BaseEditEngine.HasEditableShapes;
+
 	protected override void OnCommit (Document? document)
 	{
 		EditEngine.HandleCommit ();

@@ -7,7 +7,7 @@ namespace Pinta.Effects;
 
 public sealed class TemperatureTintEffect : BaseEffect
 {
-	public override string Icon => Resources.Icons.AdjustmentsHueSaturation;
+	public override string Icon => Resources.Icons.AdjustmentsTemperature;
 
 	public sealed override bool IsTileable => true;
 

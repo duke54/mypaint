@@ -455,6 +455,11 @@ public abstract class BaseEditEngine
 		DrawAllShapes ();
 	}
 
+	/// <summary>
+	/// Whether there are shapes that can still be edited.
+	/// </summary>
+	public static bool HasEditableShapes => SEngines.Count > 0;
+
 	public virtual void HandleCommit ()
 	{
 		//Finalize every editable shape not yet finalized.
@@ -497,9 +502,6 @@ public abstract class BaseEditEngine
 			case Gdk.Constants.KEY_Return:
 			case Gdk.Constants.KEY_KP_Enter:
 				FinalizeAllShapes ();
-				return true;
-			case Gdk.Constants.KEY_space:
-				HandleSpace (e);
 				return true;
 			case Gdk.Constants.KEY_Up:
 				HandleUp ();
@@ -614,58 +616,6 @@ public abstract class BaseEditEngine
 		DrawActiveShape (true, false, true, false, false);
 	}
 
-	private void HandleSpace (ToolKeyEventArgs e)
-	{
-		ControlPoint? selPoint = SelectedPoint;
-
-		if (selPoint == null)
-			return;
-
-		//This can be assumed not to be null since selPoint was not null.
-		ShapeEngine selEngine = SelectedShapeEngine!; // NRT - ^^
-
-		//Create a new ShapesModifyHistoryItem so that the adding of a control point can be undone.
-		workspace.ActiveDocument.History.PushNewItem (
-			new ShapesModifyHistoryItem (
-				this,
-				owner.Icon,
-				ShapeName + " " + Translations.GetString ("Point Added")
-			)
-		);
-
-		bool shiftKey = e.IsShiftPressed;
-		bool ctrlKey = e.IsControlPressed;
-
-		PointD newPointPos;
-
-		if (ctrlKey) {
-			//Ctrl + space combo: same position as currently selected point.
-			newPointPos = new PointD (selPoint.Position.X, selPoint.Position.Y);
-		} else {
-			shape_origin = new PointD (selPoint.Position.X, selPoint.Position.Y);
-
-			if (shiftKey) {
-				CalculateModifiedCurrentPoint ();
-			}
-
-			//Space only: position of mouse (after any potential shift alignment).
-			newPointPos = new PointD (current_point.X, current_point.Y);
-		}
-
-		//Place the new point on the outside-most end, order-wise.
-		if (SelectedPointIndex < selEngine.ControlPoints.Count / 2d) {
-			selEngine.ControlPoints.Insert (SelectedPointIndex,
-			    new ControlPoint (new PointD (newPointPos.X, newPointPos.Y), DefaultMidPointTension));
-		} else {
-			selEngine.ControlPoints.Insert (SelectedPointIndex + 1,
-			    new ControlPoint (new PointD (newPointPos.X, newPointPos.Y), DefaultMidPointTension));
-
-			++SelectedPointIndex;
-		}
-
-		DrawActiveShape (true, false, true, shiftKey, false, e.IsControlPressed);
-	}
-
 	private void HandleDelete ()
 	{
 		if (SelectedPointIndex < 0)
@@ -740,7 +690,6 @@ public abstract class BaseEditEngine
 			case Gdk.Constants.KEY_Delete:
 			case Gdk.Constants.KEY_Return:
 			case Gdk.Constants.KEY_KP_Enter:
-			case Gdk.Constants.KEY_space:
 			case Gdk.Constants.KEY_Up:
 			case Gdk.Constants.KEY_Down:
 			case Gdk.Constants.KEY_Left:

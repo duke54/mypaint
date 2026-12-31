@@ -66,8 +66,11 @@ public sealed partial class LayersListViewItem
 			layers.Add (document.Layers.SelectionLayer);
 
 		// Directly use the layer's surface if there isn't any blending required.
-		if (layers.Count == 1)
-			return layers[0].Surface;
+		if (layers.Count == 1) {
+			ImageSurface layer = layers[0].Surface;
+			int reduction = Math.Max (layer.Width / widthRequest, layer.Height / heightRequest) / 2;
+			return reduction > 1 ? layer.CreateReducedSurface (reduction) : layer;
+		}
 
 		canvas_renderer ??= new CanvasRenderer (
 			PintaCore.LivePreview,
@@ -157,11 +160,23 @@ public sealed class LayersListViewItemWidget : Gtk.Box
 		menuGesture.SetButton (Gdk.Constants.BUTTON_SECONDARY);
 		menuGesture.OnPressed += MenuGesture_OnPressed;
 
+		// The value is the index of the layer that is dragged.
+		Gtk.DragSource dragSource = Gtk.DragSource.New ();
+		dragSource.SetActions (Gdk.DragAction.Move);
+		dragSource.OnPrepare += HandleDragPrepare;
+		dragSource.OnDragBegin += HandleDragBegin;
+
+		Gtk.DropTarget dropTarget = Gtk.DropTarget.New (GObject.Type.Int, Gdk.DragAction.Move);
+		dropTarget.OnMotion += HandleDropMotion;
+		dropTarget.OnLeave += (_, _) => ShowDropPosition (null);
+		dropTarget.OnDrop += HandleDrop;
+
 		// --- Initialization (Gtk.Widget)
 
-		MarginTop = MarginBottom = 8;
-		MarginStart = MarginEnd = 2;
+		AddCssClass (CSS_CLASS);
 		this.AddController (menuGesture);
+		this.AddController (dragSource);
+		this.AddController (dropTarget);
 
 		// --- Initialization (Gtk.Box)
 
@@ -179,6 +194,92 @@ public sealed class LayersListViewItemWidget : Gtk.Box
 		item_label = itemLabel;
 		visible_button = visibleButton;
 	}
+
+	#region Dragging
+
+	private const string CSS_CLASS = "layer-row";
+	private const string DROP_ABOVE_CLASS = "drop-above";
+	private const string DROP_BELOW_CLASS = "drop-below";
+
+	private Gdk.ContentProvider? HandleDragPrepare (Gtk.DragSource sender, Gtk.DragSource.PrepareSignalArgs args)
+	{
+		if (item?.UserLayer is null || !PintaCore.Workspace.HasOpenDocuments)
+			return null;
+
+		DocumentLayers layers = PintaCore.Workspace.ActiveDocument.Layers;
+
+		if (layers.Count () < 2)
+			return null;
+
+		return Gdk.ContentProvider.NewForValue (new GObject.Value (layers.IndexOf (item.UserLayer)));
+	}
+
+	private void HandleDragBegin (Gtk.DragSource sender, Gtk.DragSource.DragBeginSignalArgs args)
+	{
+		// The layer is shown at the mouse pointer.
+		sender.SetIcon (Gtk.WidgetPaintable.New (this), 0, 0);
+	}
+
+	private bool IsUpperHalf (double y)
+		=> y < GetHeight () / 2.0;
+
+	private Gdk.DragAction HandleDropMotion (Gtk.DropTarget sender, Gtk.DropTarget.MotionSignalArgs args)
+	{
+		ShowDropPosition (IsUpperHalf (args.Y));
+		return Gdk.DragAction.Move;
+	}
+
+	/// <summary>
+	/// Shows a line at the new position of the layer.
+	/// </summary>
+	private void ShowDropPosition (bool? isAbove)
+	{
+		RemoveCssClass (DROP_ABOVE_CLASS);
+		RemoveCssClass (DROP_BELOW_CLASS);
+
+		if (isAbove.HasValue)
+			AddCssClass (isAbove.Value ? DROP_ABOVE_CLASS : DROP_BELOW_CLASS);
+	}
+
+	private bool HandleDrop (Gtk.DropTarget sender, Gtk.DropTarget.DropSignalArgs args)
+	{
+		ShowDropPosition (null);
+
+		if (item?.UserLayer is null || !PintaCore.Workspace.HasOpenDocuments)
+			return false;
+
+		DocumentLayers layers = PintaCore.Workspace.ActiveDocument.Layers;
+		int oldIndex = args.Value.GetInt ();
+		int targetIndex = layers.IndexOf (item.UserLayer);
+
+		if (oldIndex < 0 || oldIndex >= layers.Count () || targetIndex < 0)
+			return false;
+
+		int newIndex = GetNewIndex (oldIndex, targetIndex, IsUpperHalf (args.Y));
+
+		// The list must not be changed before the end of the drag operation, because this deletes its widgets.
+		GLib.Functions.IdleAdd (GLib.Constants.PRIORITY_DEFAULT, () => {
+			PintaCore.Actions.Layers.MoveLayer (oldIndex, newIndex);
+			return false;
+		});
+
+		return true;
+	}
+
+	/// <param name="oldIndex">The index of the layer that is dragged.</param>
+	/// <param name="targetIndex">The index of the layer at the mouse pointer.</param>
+	/// <param name="isAbove">Whether the layer is placed above or below the other one.</param>
+	/// <returns>The index after the movement, which takes into account that the layer leaves its old position.</returns>
+	public static int GetNewIndex (int oldIndex, int targetIndex, bool isAbove)
+	{
+		if (oldIndex == targetIndex)
+			return oldIndex;
+
+		int index = isAbove ? targetIndex + 1 : targetIndex;
+		return oldIndex < index ? index - 1 : index;
+	}
+
+	#endregion
 
 	private void MenuGesture_OnPressed (
 		Gtk.GestureClick _,
@@ -223,6 +324,7 @@ public sealed class LayersListViewItemWidget : Gtk.Box
 		menu.AppendSection (null, propertiesSection);
 
 		Gtk.PopoverMenu popover = Gtk.PopoverMenu.NewFromModel (menu);
+		MenuIcons.Enable (popover);
 		popover.SetParent (this);
 		popover.Popup ();
 	}

@@ -256,15 +256,21 @@ public sealed class Document
 
 		hist.TakeSnapshot ();
 
-		Layer layer = Layers.SelectionLayer;
-
-		using Context g = new (Layers.CurrentUserLayer.Surface);
-		layer.DrawWithOperator (g, Operator.Over, opacity: 1.0, transform: true);
+		DrawSelectionLayer ();
 
 		Layers.DestroySelectionLayer ();
 		Workspace.Invalidate ();
 
 		Workspace.History.PushNewItem (hist);
+	}
+
+	/// <summary>
+	/// Adds the content that is being moved to the current layer.
+	/// </summary>
+	public void DrawSelectionLayer ()
+	{
+		using Context g = new (Layers.CurrentUserLayer.Surface);
+		Layers.SelectionLayer.DrawWithOperator (g, Operator.Over, opacity: 1.0, transform: true);
 	}
 
 	// Flip image horizontally

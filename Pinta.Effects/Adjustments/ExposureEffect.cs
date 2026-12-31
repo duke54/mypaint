@@ -7,7 +7,7 @@ namespace Pinta.Effects;
 
 public sealed class ExposureEffect : BaseEffect
 {
-	public override string Icon => Resources.Icons.AdjustmentsBrightnessContrast;
+	public override string Icon => Resources.Icons.AdjustmentsExposure;
 
 	public sealed override bool IsTileable => true;
 

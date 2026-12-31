@@ -14,13 +14,16 @@ internal sealed class OpenRecentAction : IActionHandler
 	private readonly ChromeManager chrome;
 	private readonly WorkspaceManager workspace;
 	private readonly RecentFileManager recent_files;
+	private readonly RecentThumbnails thumbnails;
 
 	internal OpenRecentAction (
 		FileActions file,
 		ChromeManager chrome,
 		WorkspaceManager workspace,
-		RecentFileManager recentFiles)
+		RecentFileManager recentFiles,
+		RecentThumbnails thumbnails)
 	{
+		this.thumbnails = thumbnails;
 		this.file = file;
 		this.chrome = chrome;
 		this.workspace = workspace;
@@ -83,7 +86,17 @@ internal sealed class OpenRecentAction : IActionHandler
 	}
 
 	private void FilesChanged (object? sender, EventArgs e)
-		=> UpdateMenu ();
+	{
+		// The first file has just been opened or saved.
+		if (recent_files.FileUris.FirstOrDefault () is string uri
+			&& workspace.ActiveDocumentOrDefault is Document document
+			&& document.File?.GetUri () == uri)
+			thumbnails.Update (uri, document);
+
+		thumbnails.KeepOnly (recent_files.FileUris);
+
+		UpdateMenu ();
+	}
 
 	private void UpdateMenu ()
 	{
@@ -114,6 +127,10 @@ internal sealed class OpenRecentAction : IActionHandler
 			// An underscore would be interpreted as a keyboard shortcut.
 			Gio.MenuItem item = Gio.MenuItem.New (label.Replace ("_", "__"), null);
 			item.SetActionAndTargetValue ($"app.{file.OpenRecent.Name}", GLib.Variant.NewString (recentFile.GetUri ()));
+
+			if (thumbnails.Load (recentFile.GetUri ()) is Gio.Icon thumbnail)
+				item.SetIcon (thumbnail);
+
 			fileSection.AppendItem (item);
 		}
 

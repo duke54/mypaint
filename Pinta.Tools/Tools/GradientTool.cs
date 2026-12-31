@@ -344,6 +344,8 @@ public sealed class GradientTool : BaseTool, IDrawingEditor<GradientDrawing>
 		document.Workspace.InvalidateWindowRect (dirty);
 	}
 
+	public override bool HasUnfinishedChanges => editor is not null;
+
 	protected override void OnCommit (Document? document)
 		=> FinishEditing ();
 

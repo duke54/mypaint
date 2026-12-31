@@ -95,9 +95,20 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 
 		// Before the active document has changed, the current tool should commit unfinished changes.
 		workspace_manager.PreActiveDocumentChanged += (_, _) => Commit ();
+
+		workspace_manager.DocumentActivated += (_, e) => {
+			e.Document.History.HistoryItemAdded += (_, _) => UpdateFinishButton ();
+			e.Document.History.ActionUndone += (_, _) => UpdateFinishButton ();
+			e.Document.History.ActionRedone += (_, _) => UpdateFinishButton ();
+		};
 	}
 
+	private const int PAN_STEP = 20;
+	private const int LARGE_PAN_STEP = 10 * PAN_STEP;
+
 	private bool is_panning;
+	private MouseButton pan_button;
+	private bool is_spacebar_pressed;
 	private Gdk.Cursor? stored_cursor;
 
 	/// <summary>
@@ -186,6 +197,7 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 	public void Commit ()
 	{
 		CurrentTool?.DoCommit (workspace_manager.ActiveDocumentOrDefault);
+		UpdateFinishButton ();
 	}
 
 	public void SetCurrentTool (BaseTool tool)
@@ -214,6 +226,9 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 
 		chrome_manager.ToolToolBar.Append (ToolWidgetsScroll);
 		tool.DoBuildToolBar (ToolWidgetsBox);
+
+		chrome_manager.ToolToolBar.Append (FinishButton);
+		UpdateFinishButton ();
 
 		workspace_manager.Invalidate ();
 		chrome_manager.SetStatusBarText ($" {tool.Name}: {tool.StatusBarText}");
@@ -289,15 +304,90 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 
 	public void DoMouseUp (Document document, ToolMouseEventArgs args)
 	{
-		if (!TryMouseUpPanOverride (document, args))
-			CurrentTool?.DoMouseUp (document, args);
+		if (TryMouseUpPanOverride (document, args))
+			return;
+
+		CurrentTool?.DoMouseUp (document, args);
+		UpdateFinishButton ();
 	}
 
 	public bool DoKeyDown (Document document, ToolKeyEventArgs args)
-		=> CurrentTool?.DoKeyDown (document, args) ?? false;
+	{
+		if (TryKeyDownPanOverride (document, args))
+			return true;
+
+		bool result = CurrentTool?.DoKeyDown (document, args) ?? false;
+		UpdateFinishButton ();
+		return result;
+	}
 
 	public bool DoKeyUp (Document document, ToolKeyEventArgs args)
-		=> CurrentTool?.DoKeyUp (document, args) ?? false;
+	{
+		if (is_spacebar_pressed && args.Key.Value == Gdk.Constants.KEY_space) {
+			ReleaseSpacebar ();
+			return true;
+		}
+
+		return CurrentTool?.DoKeyUp (document, args) ?? false;
+	}
+
+	/// <summary>
+	/// While the spacebar is pressed, the canvas can be moved with the mouse or with the arrow keys.
+	/// </summary>
+	private bool TryKeyDownPanOverride (Document document, ToolKeyEventArgs args)
+	{
+		if (args.Key.Value == Gdk.Constants.KEY_space) {
+
+			if (CurrentTool is null || CurrentTool.UsesSpacebar || args.IsControlPressed || args.IsAltPressed)
+				return false;
+
+			// This is also called repeatedly while the key is pressed.
+			if (is_spacebar_pressed || !TryGetPanTool (out BaseTool? pan))
+				return true;
+
+			is_spacebar_pressed = true;
+
+			if (!is_panning) {
+				stored_cursor = document.Workspace.Canvas.Cursor;
+				document.Workspace.Canvas.Cursor = pan.DefaultCursor;
+			}
+
+			return true;
+		}
+
+		if (!is_spacebar_pressed)
+			return false;
+
+		int step = args.IsControlPressed ? LARGE_PAN_STEP : PAN_STEP;
+
+		PointI? movement = args.Key.Value switch {
+			Gdk.Constants.KEY_Left or Gdk.Constants.KEY_KP_Left => new (-step, 0),
+			Gdk.Constants.KEY_Right or Gdk.Constants.KEY_KP_Right => new (step, 0),
+			Gdk.Constants.KEY_Up or Gdk.Constants.KEY_KP_Up => new (0, -step),
+			Gdk.Constants.KEY_Down or Gdk.Constants.KEY_KP_Down => new (0, step),
+			_ => null,
+		};
+
+		if (movement is not PointI delta)
+			return false;
+
+		document.Workspace.ScrollCanvas (delta);
+		return true;
+	}
+
+	/// <summary>
+	/// Has to be called if the window can't receive the release of the spacebar.
+	/// </summary>
+	public void ReleaseSpacebar ()
+	{
+		if (!is_spacebar_pressed)
+			return;
+
+		is_spacebar_pressed = false;
+
+		if (!is_panning && workspace_manager.HasOpenDocuments)
+			workspace_manager.ActiveWorkspace.Canvas.Cursor = stored_cursor;
+	}
 
 	public void DoAfterSave (Document document)
 		=> CurrentTool?.DoAfterSave (document);
@@ -316,11 +406,18 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 		if (is_panning)
 			return true;
 
-		if (args.MouseButton != MouseButton.Middle || !TryGetPanTool (out BaseTool? pan))
+		bool usesPanTool = args.MouseButton == MouseButton.Middle || (is_spacebar_pressed && args.MouseButton == MouseButton.Left);
+
+		if (!usesPanTool || !TryGetPanTool (out BaseTool? pan))
 			return false;
 
 		is_panning = true;
-		stored_cursor = document.Workspace.Canvas.Cursor;
+		pan_button = args.MouseButton;
+
+		// The spacebar has already changed the cursor.
+		if (!is_spacebar_pressed)
+			stored_cursor = document.Workspace.Canvas.Cursor;
+
 		document.Workspace.Canvas.Cursor = pan.DefaultCursor;
 		pan.DoMouseDown (document, args);
 		return true;
@@ -328,11 +425,14 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 
 	private bool TryMouseMovePanOverride (Document document, ToolMouseEventArgs args)
 	{
-		if (!is_panning || !TryGetPanTool (out var pan))
+		if (!TryGetPanTool (out var pan))
 			return false;
 
-		pan.DoMouseMove (document, args);
-		return true;
+		if (is_panning)
+			pan.DoMouseMove (document, args);
+
+		// The tool must not change the cursor while the spacebar is pressed.
+		return is_panning || is_spacebar_pressed;
 	}
 
 	private bool TryMouseUpPanOverride (Document document, ToolMouseEventArgs args)
@@ -340,13 +440,13 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 		if (!is_panning || !TryGetPanTool (out var pan))
 			return false;
 
-		// Ignore any mouse button releases that aren't Middle
-		if (args.MouseButton != MouseButton.Middle)
+		// Ignore the release of any other mouse button
+		if (args.MouseButton != pan_button)
 			return true;
 
 		is_panning = false;
 		pan.DoMouseUp (document, args);
-		document.Workspace.Canvas.Cursor = stored_cursor;
+		document.Workspace.Canvas.Cursor = is_spacebar_pressed ? pan.DefaultCursor : stored_cursor;
 		return true;
 	}
 
@@ -379,6 +479,7 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 	private Gtk.Separator? tool_sep;
 	private Gtk.Box? tool_widgets_box;
 	private Gtk.ScrolledWindow? tool_widgets_scroll;
+	private Gtk.Button? finish_button;
 
 	private Gtk.Label ToolLabel => tool_label ??= CreateToolLabel ();
 	private ToolSelectorButton ToolSelector => tool_selector ??= new ToolSelectorButton (this);
@@ -393,9 +494,42 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 			HasFrame = false,
 			OverlayScrolling = true,
 			WindowPlacement = Gtk.CornerType.BottomRight,
-			Hexpand = true,
+			PropagateNaturalWidth = true,
 			Halign = Gtk.Align.Fill,
 		};
+
+	/// <summary>
+	/// A button that ends the editing of the last change. It is only visible if there is such a change.
+	/// </summary>
+	private Gtk.Button FinishButton => finish_button ??= CreateFinishButton ();
+
+	private Gtk.Button CreateFinishButton ()
+	{
+		Gtk.Box content = Gtk.Box.New (Gtk.Orientation.Horizontal, 6);
+		content.Append (Gtk.Image.NewFromIconName (Pinta.Resources.Icons.ToolFinish));
+		content.Append (Gtk.Label.New (Translations.GetString ("Finish")));
+
+		Gtk.Button result = Gtk.Button.New ();
+		result.Child = content;
+		result.TooltipText = Translations.GetString ("End the editing of the last change (Enter)");
+		result.AddCssClass (AdwaitaStyles.Flat);
+		result.FocusOnClick = false;
+		result.MarginStart = 6;
+
+		result.OnClicked += (_, _) => {
+			Commit ();
+			workspace_manager.ActiveDocumentOrDefault?.Workspace.GrabFocusToCanvas ();
+		};
+
+		return result;
+	}
+
+	private void UpdateFinishButton ()
+	{
+		// The button doesn't exist before the first tool is selected.
+		if (finish_button is not null)
+			finish_button.Visible = CurrentTool?.HasUnfinishedChanges == true;
+	}
 
 	private Gtk.Label CreateToolLabel ()
 	{

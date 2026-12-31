@@ -37,6 +37,12 @@ internal sealed class LayerDrawing
 	public ImageSurface Coverage { get; }
 
 	/// <summary>
+	/// If the drawing replaces the content of the layer, only the pixels of this pattern are replaced.
+	/// This is null if all pixels are replaced.
+	/// </summary>
+	public HatchPattern? ReplacedPattern { get; init; }
+
+	/// <summary>
 	/// Updates the current layer in the given area, and redraws the canvas.
 	/// </summary>
 	/// <param name="setSource">Sets the color or the image of the drawing as the source of the context.</param>
@@ -77,8 +83,8 @@ internal sealed class LayerDrawing
 				case null:
 					// Remove the covered part of the original content, and add the drawing instead.
 					g.Operator = Operator.DestOut;
-					g.SetSourceSurface (Coverage, 0, 0);
-					g.Paint ();
+					new ToolFill (Color.Black, Color.Transparent, ReplacedPattern).SetAsSource (g);
+					g.MaskSurface (Coverage, 0, 0);
 					g.Operator = Operator.Add;
 					paint (g);
 					break;

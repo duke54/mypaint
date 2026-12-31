@@ -40,7 +40,11 @@ public sealed class DocumentWorkspace
 		ZoomIn,
 		ZoomOut,
 		ZoomManually,
+		ZoomToScale,
 	}
+
+	private const double MINIMUM_SCALE = 0.01;
+	private const double MAXIMUM_SCALE = 36;
 
 	internal DocumentWorkspace (
 		ActionManager actions,
@@ -347,6 +351,14 @@ public sealed class DocumentWorkspace
 		ZoomOutAroundViewPoint (CanvasPointToView (canvas_point));
 	}
 
+	/// <summary>
+	/// Changes the scale without a change of the position of the given point in the window.
+	/// </summary>
+	public void ZoomToScale (double scale, in PointD canvas_point)
+	{
+		ZoomAndRecenterView (ZoomType.ZoomToScale, CanvasPointToView (canvas_point), Math.Clamp (scale, MINIMUM_SCALE, MAXIMUM_SCALE));
+	}
+
 	public void ZoomManually ()
 	{
 		ZoomAroundCenter (ZoomType.ZoomManually);
@@ -397,7 +409,8 @@ public sealed class DocumentWorkspace
 	/// Zoom in/out around a specific point.
 	/// </summary>
 	/// <param name="center_point">Center point to zoom around, in view coordinates</param>
-	private void ZoomAndRecenterView (ZoomType zoomType, PointD center_point)
+	/// <param name="scale">The new scale for <see cref="ZoomType.ZoomToScale"/></param>
+	private void ZoomAndRecenterView (ZoomType zoomType, PointD center_point, double scale = 1)
 	{
 		if (zoomType == ZoomType.ZoomOut && (ViewSize.Width == 1 || ViewSize.Height == 1))
 			return; //Can't zoom in past a 1x1 px canvas
@@ -458,6 +471,9 @@ public sealed class DocumentWorkspace
 				i++;
 			}
 		}
+
+		if (zoomType == ZoomType.ZoomToScale)
+			actions.View.ZoomComboBox.ComboBox.GetEntry ().SetText (ViewActions.ToPercent (scale));
 
 		actions.View.UpdateCanvasScale ();
 

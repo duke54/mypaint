@@ -307,6 +307,7 @@ internal sealed class ImageListItem : Gtk.Overlay
 	private void ShowMenu (Gio.MenuModel menu, double x, double y)
 	{
 		Gtk.PopoverMenu popover = Gtk.PopoverMenu.NewFromModel (menu);
+		MenuIcons.Enable (popover);
 		popover.SetParent (this);
 		popover.SetPointingTo (new Gdk.Rectangle { X = (int) x, Y = (int) y, Width = 1, Height = 1 });
 		popover.Popup ();

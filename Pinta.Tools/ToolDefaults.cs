@@ -296,6 +296,7 @@ public static class ToolDefaults
 				FactoryDefault = 0,
 				SettingKeys = [
 					SettingNames.FillPattern (Prefix<PaintBrushTool> ()),
+					SettingNames.FillPattern (Prefix<EraserTool> ()),
 					SettingNames.FillPattern (Prefix<PaintBucketTool> ()),
 					SettingNames.FillPattern (Prefix<TextTool> ()),
 					SettingNames.FillPattern (Prefix<FreeformShapeTool> ()),
@@ -599,7 +600,7 @@ public static class ToolDefaults
 				Kind = ToolOptionKind.Choice,
 				Label = Translations.GetString ("Sampling"),
 				FactoryDefault = 0,
-				SettingKeys = [SettingNames.COLOR_PICKER_SAMPLE_TYPE],
+				SettingKeys = [SettingNames.COLOR_PICKER_SAMPLE_TYPE, .. flood_tools.Select (SettingNames.FloodToolSampling)],
 				Choices = CreateChoices (
 					Translations.GetString ("Layer"),
 					Translations.GetString ("Image")),

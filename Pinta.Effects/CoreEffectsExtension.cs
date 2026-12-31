@@ -48,6 +48,7 @@ internal sealed class CoreEffectsExtension : IExtension
 		PintaCore.Effects.RegisterAdjustment (new AutoLevelEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new BlackAndWhiteEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new BrightnessContrastEffect (services));
+		PintaCore.Effects.RegisterAdjustment (new ColorBalanceEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new CurvesEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new ExposureEffect (services));
 		PintaCore.Effects.RegisterAdjustment (new HighlightsShadowsEffect (services));
@@ -62,6 +63,7 @@ internal sealed class CoreEffectsExtension : IExtension
 		// Add the effects
 		PintaCore.Effects.RegisterEffect (new AddNoiseEffect (services));
 		PintaCore.Effects.RegisterEffect (new AlignObjectEffect (services));
+		PintaCore.Effects.RegisterEffect (new BevelObjectEffect (services));
 		PintaCore.Effects.RegisterEffect (new BulgeEffect (services));
 		PintaCore.Effects.RegisterEffect (new CellsEffect (services));
 		PintaCore.Effects.RegisterEffect (new CloudsEffect (services));
@@ -76,7 +78,9 @@ internal sealed class CoreEffectsExtension : IExtension
 		PintaCore.Effects.RegisterEffect (new GaussianBlurEffect (services));
 		PintaCore.Effects.RegisterEffect (new GlowEffect (services));
 		PintaCore.Effects.RegisterEffect (new FeatherEffect (services));
+		PintaCore.Effects.RegisterEffect (new GridEffect (services));
 		PintaCore.Effects.RegisterEffect (new HalftoneEffect (services));
+		PintaCore.Effects.RegisterEffect (new InnerShadowEffect (services));
 		PintaCore.Effects.RegisterEffect (new LinocutEffect (services));
 		PintaCore.Effects.RegisterEffect (new MorphologyEffect (services));
 		PintaCore.Effects.RegisterEffect (new MosaicEffect (services));
@@ -121,6 +125,7 @@ internal sealed class CoreEffectsExtension : IExtension
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<AutoLevelEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<BlackAndWhiteEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<BrightnessContrastEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfAdjustment<ColorBalanceEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<CurvesEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<ExposureEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfAdjustment<HighlightsShadowsEffect> ();
@@ -135,6 +140,7 @@ internal sealed class CoreEffectsExtension : IExtension
 		// Remove the effects
 		PintaCore.Effects.UnregisterInstanceOfEffect<AddNoiseEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<AlignObjectEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfEffect<BevelObjectEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<BulgeEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<CellsEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<CloudsEffect> ();
@@ -149,7 +155,9 @@ internal sealed class CoreEffectsExtension : IExtension
 		PintaCore.Effects.UnregisterInstanceOfEffect<GaussianBlurEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<GlowEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<FeatherEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfEffect<GridEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<HalftoneEffect> ();
+		PintaCore.Effects.UnregisterInstanceOfEffect<InnerShadowEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<LinocutEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<MorphologyEffect> ();
 		PintaCore.Effects.UnregisterInstanceOfEffect<MosaicEffect> ();

@@ -12,6 +12,11 @@ public enum ShapeHandleAction
 	Resize,
 	Rotate,
 	Move,
+
+	/// <summary>
+	/// Moves the center of the rotation.
+	/// </summary>
+	MovePivot,
 }
 
 /// <summary>
@@ -22,19 +27,28 @@ public enum ShapeHandleAction
 public readonly record struct ShapeHandlePart (ShapeHandleAction Action, int Horizontal = 0, int Vertical = 0);
 
 /// <summary>
-/// Draws the box around a shape with the handles for changing its size and its rotation.
+/// Draws the box around a shape or a selection with the handles for changing its size, and the center of the rotation.
+/// The zone outside of the box is used for the rotation.
 /// </summary>
 public sealed class ShapeEditHandle : IToolHandle
 {
 	/// <summary>
-	/// The distance between the box and the handle for the rotation on the screen.
+	/// The width of the zone for the rotation on the screen.
 	/// </summary>
-	private const double ROTATION_HANDLE_DISTANCE = 26;
+	private const double ROTATION_ZONE_WIDTH = 32;
 
 	/// <summary>
 	/// The handles in the middle of a side are hidden if the side is shorter on the screen.
 	/// </summary>
 	private const double MINIMUM_SIDE_LENGTH = 32;
+
+	/// <summary>
+	/// If the box is smaller, the center of the rotation is hidden, because it would be in the way when the box is moved.
+	/// </summary>
+	private const double MINIMUM_SIZE_FOR_PIVOT = 48;
+
+	private const double PIVOT_RADIUS = 6;
+	private const double PIVOT_GRAB_RADIUS = 9;
 
 	private static readonly Gdk.RGBA dark_line_color = new () { Red = 0, Green = 0, Blue = 0, Alpha = 0.8f };
 	private static readonly Gdk.RGBA light_line_color = new () { Red = 1, Green = 1, Blue = 1, Alpha = 0.8f };
@@ -55,17 +69,17 @@ public sealed class ShapeEditHandle : IToolHandle
 
 	private readonly IWorkspaceService workspace;
 	private readonly ImmutableArray<(MoveHandle Handle, ShapeHandlePart Part)> handles;
-	private readonly MoveHandle rotation_handle;
+	private readonly Lazy<Gdk.Cursor> rotation_cursor;
 
 	private ShapeBox box;
 
 	/// <summary>
-	/// The place of the handle for the rotation. The values are multiplied with half of the height of the box,
-	/// and with the distance on the screen.
+	/// The place of the center of the rotation before the rotation, as a part of the size of the box.
+	/// Therefore, it moves together with the box.
 	/// </summary>
-	private (int Side, int Direction) rotation_place = (-1, -1);
+	private PointD pivot = PointD.Zero;
 
-	public ShapeEditHandle (IWorkspaceService workspace)
+	public ShapeEditHandle (IWorkspaceService workspace, IResourceService resources)
 	{
 		this.workspace = workspace;
 
@@ -73,15 +87,10 @@ public sealed class ShapeEditHandle : IToolHandle
 		(int, int)[] directions = [(1, 1), (-1, -1), (1, -1), (-1, 1), (1, 0), (0, 1), (-1, 0), (0, -1)];
 
 		handles = [.. directions.Select (d => (new MoveHandle (workspace), new ShapeHandlePart (ShapeHandleAction.Resize, d.Item1, d.Item2)))];
-		rotation_handle = new MoveHandle (workspace);
+		rotation_cursor = new (() => Gdk.Cursor.NewFromTexture (resources.GetIcon ("Cursor.Rotate.png"), 12, 12, null));
 	}
 
 	public bool Active { get; set; }
-
-	/// <summary>
-	/// The handle for the rotation must not jump to a different place while it is being dragged.
-	/// </summary>
-	public bool KeepRotationPlace { get; set; }
 
 	public ShapeBox Box {
 		get => box;
@@ -89,6 +98,27 @@ public sealed class ShapeEditHandle : IToolHandle
 			box = value;
 			UpdateHandles ();
 		}
+	}
+
+	/// <summary>
+	/// The center of the rotation on the canvas.
+	/// </summary>
+	public PointD Pivot {
+		get => box.ToCanvas (new (pivot.X * box.Width, pivot.Y * box.Height));
+		set {
+			PointD local = box.ToLocal (value);
+			pivot = new (
+				box.Width == 0 ? 0 : local.X / box.Width,
+				box.Height == 0 ? 0 : local.Y / box.Height);
+		}
+	}
+
+	/// <summary>
+	/// Moves the center of the rotation back to the center of the box.
+	/// </summary>
+	public void ResetPivot ()
+	{
+		pivot = PointD.Zero;
 	}
 
 	public void Draw (Gtk.Snapshot snapshot)
@@ -105,12 +135,6 @@ public sealed class ShapeEditHandle : IToolHandle
 		foreach (PointD corner in corners)
 			builder.LineTo ((float) corner.X, (float) corner.Y);
 
-		PointD top = workspace.CanvasPointToView (box.ToCanvas (new (0, rotation_place.Side * Math.Abs (box.Height) / 2)));
-		PointD rotation = workspace.CanvasPointToView (rotation_handle.CanvasPosition);
-
-		builder.MoveTo ((float) top.X, (float) top.Y);
-		builder.LineTo ((float) rotation.X, (float) rotation.Y);
-
 		Gsk.Path path = builder.ToPath ();
 
 		// The line is visible on dark and on light images.
@@ -120,8 +144,34 @@ public sealed class ShapeEditHandle : IToolHandle
 		dashed.SetDash ([4, 4]);
 		snapshot.AppendStroke (path, dashed, dark_line_color);
 
+		if (IsPivotVisible ())
+			DrawPivot (snapshot);
+
 		foreach (MoveHandle handle in GetVisibleHandles ())
 			handle.Draw (snapshot);
+	}
+
+	/// <summary>
+	/// Draws a circle with a cross.
+	/// </summary>
+	private void DrawPivot (Gtk.Snapshot snapshot)
+	{
+		PointD position = workspace.CanvasPointToView (Pivot);
+
+		float x = (float) position.X;
+		float y = (float) position.Y;
+		const float RADIUS = (float) PIVOT_RADIUS;
+
+		Gsk.PathBuilder builder = Gsk.PathBuilder.New ();
+		builder.AddCircle (position.ToGraphenePoint (), RADIUS);
+		builder.MoveTo (x - RADIUS, y);
+		builder.LineTo (x + RADIUS, y);
+		builder.MoveTo (x, y - RADIUS);
+		builder.LineTo (x, y + RADIUS);
+
+		Gsk.Path path = builder.ToPath ();
+		snapshot.AppendStroke (path, Gsk.Stroke.New (3), light_line_color);
+		snapshot.AppendStroke (path, Gsk.Stroke.New (1), dark_line_color);
 	}
 
 	/// <summary>
@@ -140,22 +190,37 @@ public sealed class ShapeEditHandle : IToolHandle
 			if (handle.Active && handle.ContainsPoint (position))
 				return part;
 
-		if (rotation_handle.ContainsPoint (position))
-			return new (ShapeHandleAction.Rotate);
+		if (IsPivotVisible () && workspace.CanvasPointToView (Pivot).Distance (position) <= PIVOT_GRAB_RADIUS)
+			return new (ShapeHandleAction.MovePivot);
 
-		return box.Contains (canvasPosition) ? new (ShapeHandleAction.Move) : default;
+		if (box.Contains (canvasPosition))
+			return new (ShapeHandleAction.Move);
+
+		return GetDistance (canvasPosition) * GetScale () <= ROTATION_ZONE_WIDTH
+			? new (ShapeHandleAction.Rotate)
+			: default;
+	}
+
+	/// <summary>
+	/// Computes the distance between a position on the canvas and the box.
+	/// </summary>
+	private double GetDistance (PointD canvasPosition)
+	{
+		PointD p = box.ToLocal (canvasPosition);
+		double x = Math.Max (0, Math.Abs (p.X) - Math.Abs (box.Width) / 2);
+		double y = Math.Max (0, Math.Abs (p.Y) - Math.Abs (box.Height) / 2);
+		return Math.Sqrt (x * x + y * y);
 	}
 
 	public Gdk.Cursor? GetCursor (ShapeHandlePart part, bool isDragging)
 	{
-		string? name = part.Action switch {
-			ShapeHandleAction.Move => Pinta.Resources.StandardCursors.Move,
-			ShapeHandleAction.Rotate => isDragging ? Pinta.Resources.StandardCursors.Grabbing : Pinta.Resources.StandardCursors.Grab,
-			ShapeHandleAction.Resize => GetDirectionCursor (part),
+		return part.Action switch {
+			ShapeHandleAction.Move => GdkExtensions.CursorFromName (Pinta.Resources.StandardCursors.Move),
+			ShapeHandleAction.MovePivot => GdkExtensions.CursorFromName (isDragging ? Pinta.Resources.StandardCursors.Grabbing : Pinta.Resources.StandardCursors.Grab),
+			ShapeHandleAction.Resize => GdkExtensions.CursorFromName (GetDirectionCursor (part)),
+			ShapeHandleAction.Rotate => rotation_cursor.Value,
 			_ => null,
 		};
-
-		return name is null ? null : GdkExtensions.CursorFromName (name);
 	}
 
 	/// <summary>
@@ -164,11 +229,30 @@ public sealed class ShapeEditHandle : IToolHandle
 	public RectangleI GetInvalidateRect ()
 	{
 		UpdateHandles ();
-		return MoveHandle.UnionInvalidateRects (handles.Select (h => h.Handle).Append (rotation_handle));
+
+		RectangleI result = MoveHandle.UnionInvalidateRects (handles.Select (h => h.Handle));
+
+		if (!IsPivotVisible ())
+			return result;
+
+		PointD position = workspace.CanvasPointToView (Pivot);
+		const double MARGIN = PIVOT_RADIUS + 2;
+		return result.Union (new RectangleD (position.X - MARGIN, position.Y - MARGIN, 2 * MARGIN, 2 * MARGIN).ToInt ());
 	}
 
 	private IEnumerable<MoveHandle> GetVisibleHandles ()
-		=> handles.Select (h => h.Handle).Where (h => h.Active).Append (rotation_handle);
+		=> handles.Select (h => h.Handle).Where (h => h.Active);
+
+	/// <summary>
+	/// After the center of the rotation has been moved, it is always visible, because it can't be guessed.
+	/// </summary>
+	private bool IsPivotVisible ()
+	{
+		double scale = GetScale ();
+		return
+			pivot != PointD.Zero
+			|| (Math.Abs (box.Width) * scale >= MINIMUM_SIZE_FOR_PIVOT && Math.Abs (box.Height) * scale >= MINIMUM_SIZE_FOR_PIVOT);
+	}
 
 	private void UpdateHandles ()
 	{
@@ -183,37 +267,7 @@ public sealed class ShapeEditHandle : IToolHandle
 				: part.Vertical == 0 ? showVertical
 				: true;
 		}
-
-		if (!KeepRotationPlace)
-			rotation_place = FindRotationPlace (scale);
-
-		rotation_handle.CanvasPosition = GetRotationPosition (rotation_place, scale);
 	}
-
-	/// <summary>
-	/// Only the area of the image is visible, so the handle is placed above, below, or inside of the box.
-	/// </summary>
-	private (int Side, int Direction) FindRotationPlace (double scale)
-	{
-		(int, int) above = (-1, -1);
-
-		if (!workspace.HasOpenDocuments)
-			return above;
-
-		Size size = workspace.ActiveDocument.ImageSize;
-		RectangleD image = new (0, 0, size.Width, size.Height);
-
-		(int, int)[] places = [above, (1, 1), (-1, 1)];
-
-		foreach (var place in places)
-			if (image.ContainsPoint (GetRotationPosition (place, scale)))
-				return place;
-
-		return above;
-	}
-
-	private PointD GetRotationPosition ((int Side, int Direction) place, double scale)
-		=> box.ToCanvas (new (0, place.Side * Math.Abs (box.Height) / 2 + place.Direction * ROTATION_HANDLE_DISTANCE / scale));
 
 	private double GetScale ()
 	{

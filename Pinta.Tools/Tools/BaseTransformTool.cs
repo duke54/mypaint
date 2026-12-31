@@ -25,134 +25,215 @@
 // THE SOFTWARE.
 
 using System;
+using System.Collections.Generic;
 using Cairo;
 using Pinta.Core;
 
 namespace Pinta.Tools;
 
+/// <summary>
+/// Base class for the tools that move, resize and rotate the selection or its content.
+/// </summary>
 public abstract class BaseTransformTool : BaseTool
 {
-	private readonly int rotate_steps = 32;
+	/// <summary>
+	/// The smallest size of a box. A smaller size would make it impossible to enlarge the content again.
+	/// </summary>
+	private const double MINIMUM_SIZE = 1;
+
+	private readonly IWorkspaceService workspace;
+	private readonly ShapeEditHandle handle;
+
 	private readonly Matrix transform = CairoExtensions.CreateIdentityMatrix ();
-	private RectangleD source_rect;
-	private PointD original_point;
-	private bool is_dragging = false;
-	private bool is_rotating = false;
-	private bool is_scaling = false;
-	private bool using_mouse = false;
+
+	private bool is_activated;
 
 	/// <summary>
-	/// Whether the mouse has been moved since the button was pressed. A click must not change anything.
+	/// Whether the mouse button is pressed. Nothing is changed before the mouse has been moved.
 	/// </summary>
-	private bool has_moved = false;
+	private bool using_mouse;
+	private MouseButton drag_button;
+	private BoxDrag box_drag;
+	private bool is_copying;
+
+	/// <summary>
+	/// Whether the selection is being changed with the mouse or with the keyboard.
+	/// </summary>
+	private bool is_transforming;
+
+	private ShapeBox current_box;
 
 	/// <summary>
 	/// Initializes a new instance of the <see cref="BaseTransformTool"/> class.
 	/// </summary>
 	public BaseTransformTool (IServiceProvider services) : base (services)
 	{
+		workspace = services.GetService<IWorkspaceService> ();
+		handle = new ShapeEditHandle (workspace, Resources);
+
+		workspace.SelectionChanged += (_, _) => UpdateHandle ();
+	}
+
+	public override IEnumerable<IToolHandle> Handles => [handle];
+
+	/// <summary>
+	/// Whether the whole image is moved if there is no selection.
+	/// </summary>
+	protected virtual bool UsesImageWithoutSelection => false;
+
+	protected override void OnActivated (Document? document)
+	{
+		base.OnActivated (document);
+
+		is_activated = true;
+		handle.ResetPivot ();
+		UpdateHandle ();
+	}
+
+	protected override void OnDeactivated (Document? document, BaseTool? newTool)
+	{
+		base.OnDeactivated (document, newTool);
+
+		is_activated = false;
+		handle.Active = false;
+	}
+
+	/// <summary>
+	/// Shows the handles at the current place of the selection.
+	/// </summary>
+	private void UpdateHandle ()
+	{
+		if (!is_activated || is_transforming)
+			return;
+
+		Document? document = workspace.HasOpenDocuments ? workspace.ActiveDocument : null;
+		RectangleI changedWindowArea = GetWindowArea ();
+
+		if (document is not null && GetBox (document) is ShapeBox box) {
+
+			// The center of the rotation is only kept while the same selection is changed with a move tool.
+			if (document.Selection.TransformBox is null && box != handle.Box)
+				handle.ResetPivot ();
+
+			handle.Box = box;
+			handle.Active = true;
+
+		} else {
+			handle.Active = false;
+		}
+
+		document?.Workspace.InvalidateWindowRect (changedWindowArea.Union (GetWindowArea ()));
+	}
+
+	private RectangleI GetWindowArea ()
+		=> handle.Active ? handle.GetInvalidateRect () : RectangleI.Zero;
+
+	private ShapeBox? GetBox (Document document)
+	{
+		DocumentSelection selection = document.Selection;
+
+		if (selection.Visible && selection.SelectionPolygons.Count > 0)
+			return selection.TransformBox ?? ShapeBox.FromRectangle (GetSourceRectangle (document));
+
+		return UsesImageWithoutSelection
+			? ShapeBox.FromRectangle (new RectangleD (0, 0, document.ImageSize.Width, document.ImageSize.Height))
+			: null;
 	}
 
 	protected override void OnMouseDown (
 		Document document,
 		ToolMouseEventArgs e)
 	{
-		if (IsActive)
+		if (using_mouse || is_transforming || e.MouseButton is not (MouseButton.Left or MouseButton.Right))
 			return;
 
-		original_point = e.PointDouble;
-
-		if (!document.Workspace.PointInCanvas (e.PointDouble))
+		if (GetBox (document) is not ShapeBox box)
 			return;
 
-		if (e.MouseButton == MouseButton.Right)
-			is_rotating = true;
-		else if (e.IsControlPressed)
-			is_scaling = true;
-		else
-			is_dragging = true;
+		ShapeHandlePart part = GetPartAt (e);
+
+		if (part.Action == ShapeHandleAction.None && !document.Workspace.PointInCanvas (e.PointDouble))
+			return;
 
 		using_mouse = true;
-		has_moved = false;
+		is_copying = e.IsControlPressed;
+		drag_button = e.MouseButton;
+		current_box = box;
+
+		// A small selection is difficult to hit, so it can be moved from anywhere.
+		box_drag = new BoxDrag (
+			part.Action == ShapeHandleAction.None ? new (ShapeHandleAction.Move) : part,
+			box,
+			e.PointDouble,
+			handle.Pivot);
+
+		UpdateCursor (box_drag.Part);
+	}
+
+	/// <summary>
+	/// With the right mouse button, the selection is always rotated.
+	/// </summary>
+	private ShapeHandlePart GetPartAt (ToolMouseEventArgs e)
+		=> e.MouseButton == MouseButton.Right
+		? new (ShapeHandleAction.Rotate)
+		: handle.GetPartAt (e.PointDouble);
+
+	private void UpdateCursor (ShapeHandlePart part)
+	{
+		Gdk.Cursor? cursor = part.Action == ShapeHandleAction.Move ? null : handle.GetCursor (part, using_mouse);
+		SetCursor (cursor ?? DefaultCursor);
 	}
 
 	protected override void OnMouseMove (
 		Document document,
 		ToolMouseEventArgs e)
 	{
-		if (!IsActive || !using_mouse)
+		if (!using_mouse) {
+			if (!is_transforming)
+				UpdateCursor (handle.GetPartAt (e.PointDouble));
 			return;
+		}
 
-		if (!has_moved) {
+		if (box_drag.Part.Action == ShapeHandleAction.MovePivot) {
+			RectangleI changedWindowArea = GetWindowArea ();
+			handle.Pivot = e.PointDouble;
+			document.Workspace.InvalidateWindowRect (changedWindowArea.Union (GetWindowArea ()));
+			return;
+		}
 
-			if (e.PointDouble == original_point)
+		if (!is_transforming) {
+
+			// A click must not change anything.
+			if (e.PointDouble == box_drag.Start)
 				return;
 
-			has_moved = true;
-			OnStartTransform (document);
+			StartTransform (document, is_copying);
 		}
 
-		bool constrain = e.IsShiftPressed;
+		ShapeBox box = LimitSize (box_drag.MoveTo (e.PointDouble, e.IsShiftPressed, e.IsAltPressed));
 
-		PointD center = source_rect.GetCenter ();
-
-		// The cursor position can be a subpixel value. Round to an integer
-		// so that we only translate by entire pixels.
-		// (Otherwise, blurring / anti-aliasing may be introduced)
-
-		double dx = Math.Floor (e.PointDouble.X - original_point.X);
-		double dy = Math.Floor (e.PointDouble.Y - original_point.Y);
-
-		PointD c1 = original_point - center;
-		PointD c2 = e.PointDouble - center;
-
-		RadiansAngle angle = new (Math.Atan2 (c1.Y, c1.X) - Math.Atan2 (c2.Y, c2.X));
-
-		transform.InitIdentity ();
-
-		if (is_scaling) {
-
-			double sx = (c1.X + dx) / c1.X;
-			double sy = (c1.Y + dy) / c1.Y;
-
-			if (constrain) {
-
-				double max_scale = Math.Max (Math.Abs (sx), Math.Abs (sy));
-
-				sx = max_scale * Math.Sign (sx);
-				sy = max_scale * Math.Sign (sy);
-			}
-
-			transform.Translate (center.X, center.Y);
-			transform.Scale (sx, sy);
-			transform.Translate (-center.X, -center.Y);
-		} else if (is_rotating) {
-
-			if (constrain)
-				angle = Utility.GetNearestStepAngle (angle, rotate_steps);
-
-			transform.Translate (center.X, center.Y);
-			transform.Rotate (-angle.Radians);
-			transform.Translate (-center.X, -center.Y);
-
-		} else {
-			transform.Translate (dx, dy);
-		}
-
-		OnUpdateTransform (document, transform);
+		UpdateTransform (document, box);
 	}
+
+	private static ShapeBox LimitSize (ShapeBox box)
+		=> box with {
+			Width = Math.CopySign (Math.Max (Math.Abs (box.Width), MINIMUM_SIZE), box.Width),
+			Height = Math.CopySign (Math.Max (Math.Abs (box.Height), MINIMUM_SIZE), box.Height),
+		};
 
 	protected override void OnMouseUp (
 		Document document,
 		ToolMouseEventArgs e)
 	{
-		if (!IsActive || !using_mouse)
+		if (!using_mouse || e.MouseButton != drag_button)
 			return;
 
-		if (has_moved)
-			OnFinishTransform (document, transform);
-		else
-			ResetState ();
+		using_mouse = false;
+
+		if (is_transforming)
+			FinishTransform (document);
+
+		UpdateCursor (handle.GetPartAt (e.PointDouble));
 	}
 
 	protected override bool OnKeyDown (
@@ -162,34 +243,41 @@ public abstract class BaseTransformTool : BaseTool
 		if (using_mouse) // Don't handle the arrow keys while already interacting via the mouse.
 			return base.OnKeyDown (document, e);
 
-		double dx = 0.0;
-		double dy = 0.0;
+		if (e.IsAltPressed)
+			return base.OnKeyDown (document, e);
+
+		double distance = e.IsControlPressed ? 10 : 1;
+		PointD movement;
 
 		switch (e.Key.Value) {
 			case Gdk.Constants.KEY_Left:
-				dx = -1;
+				movement = new (-distance, 0);
 				break;
 			case Gdk.Constants.KEY_Right:
-				dx = 1;
+				movement = new (distance, 0);
 				break;
 			case Gdk.Constants.KEY_Up:
-				dy = -1;
+				movement = new (0, -distance);
 				break;
 			case Gdk.Constants.KEY_Down:
-				dy = 1;
+				movement = new (0, distance);
 				break;
 			default:
 				// Otherwise, let the key be handled elsewhere.
 				return base.OnKeyDown (document, e);
 		}
 
-		if (!IsActive) {
-			is_dragging = true;
-			OnStartTransform (document);
+		if (!is_transforming) {
+
+			if (GetBox (document) is not ShapeBox box)
+				return true;
+
+			current_box = box;
+			box_drag = new BoxDrag (new (ShapeHandleAction.Move), box, PointD.Zero, handle.Pivot);
+			StartTransform (document, copy: false);
 		}
 
-		transform.Translate (dx, dy);
-		OnUpdateTransform (document, transform);
+		UpdateTransform (document, current_box with { Center = current_box.Center + movement });
 
 		return true;
 	}
@@ -198,20 +286,49 @@ public abstract class BaseTransformTool : BaseTool
 		Document document,
 		ToolKeyEventArgs e)
 	{
-		if (IsActive && !using_mouse)
-			OnFinishTransform (document, transform);
+		if (is_transforming && !using_mouse)
+			FinishTransform (document);
 
 		return base.OnKeyUp (document, e);
 	}
 
-	protected abstract RectangleD GetSourceRectangle (Document document);
-
-	protected virtual void OnStartTransform (Document document)
+	private void StartTransform (Document document, bool copy)
 	{
-		source_rect = GetSourceRectangle (document);
+		is_transforming = true;
 		transform.InitIdentity ();
+		OnStartTransform (document, copy);
 	}
 
+	private void UpdateTransform (Document document, ShapeBox box)
+	{
+		current_box = box;
+		transform.InitMatrix (box_drag.Box.GetTransform (box));
+
+		OnUpdateTransform (document, transform);
+
+		document.Selection.TransformBox = box;
+
+		RectangleI changedWindowArea = GetWindowArea ();
+		handle.Box = box;
+		handle.Active = true;
+		document.Workspace.InvalidateWindowRect (changedWindowArea.Union (GetWindowArea ()));
+	}
+
+	private void FinishTransform (Document document)
+	{
+		OnFinishTransform (document, transform);
+
+		is_transforming = false;
+		UpdateHandle ();
+	}
+
+	protected abstract RectangleD GetSourceRectangle (Document document);
+
+	/// <param name="copy">Whether the original content stays at its place.</param>
+	protected virtual void OnStartTransform (Document document, bool copy)
+	{ }
+
+	/// <param name="transform">The change since the beginning.</param>
 	protected virtual void OnUpdateTransform (
 		Document document,
 		Matrix transform)
@@ -220,19 +337,5 @@ public abstract class BaseTransformTool : BaseTool
 	protected virtual void OnFinishTransform (
 		Document document,
 		Matrix transform)
-	{
-		ResetState ();
-	}
-
-	private void ResetState ()
-	{
-		is_dragging = false;
-		is_rotating = false;
-		is_scaling = false;
-		using_mouse = false;
-	}
-
-	private bool IsActive
-		=> is_dragging || is_rotating || is_scaling;
+	{ }
 }
-

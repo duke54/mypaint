@@ -39,6 +39,7 @@ public sealed class CanvasWindow : Gtk.Grid
 	private readonly Ruler horizontal_ruler;
 	private readonly Ruler vertical_ruler;
 	private readonly Gtk.ScrolledWindow scrolled_window;
+	private readonly HandlesLayer handles_layer;
 	private readonly Gtk.EventControllerMotion motion_controller;
 	private readonly Gtk.GestureDrag drag_controller;
 	private readonly Gtk.GestureZoom gesture_zoom;
@@ -51,14 +52,37 @@ public sealed class CanvasWindow : Gtk.Grid
 
 	private PointD current_canvas_pos = PointD.Zero;
 	private double cumulative_zoom_amount;
-	private double last_scale_delta;
+
+	private bool is_zooming;
+	private double scale_before_gesture = 1;
 
 	private const uint AUTO_SCROLL_INTERVAL = 30; // Milliseconds
 	private const int AUTO_SCROLL_MAX_STEP = 40; // Pixels
 	private const int AUTO_SCROLL_EDGE = 4; // Pixels inside of the window that also trigger scrolling
 
+	/// <summary>
+	/// An operation that was started by the first finger.
+	/// </summary>
+	private sealed record TouchOperation (long StartTime, int HistoryPointer)
+	{
+		public bool HasEnded { get; init; }
+
+		/// <summary>
+		/// The second finger was detected before the end of the operation.
+		/// </summary>
+		public bool IsCanceled { get; init; }
+	}
+
+	private TouchOperation? touch_operation;
+	private PointD? touch_center;
+
+	/// <summary>
+	/// The time in milliseconds between two fingers that belong to the same gesture.
+	/// </summary>
+	private const int MAXIMUM_TOUCH_DELAY = 500;
+
 	private const double ZOOM_THRESHOLD_SCROLL = 1.25;
-	private const double ZOOM_THRESHOLD_PINCH = 0.15;
+	private const double ZOOM_THRESHOLD_PINCH = 0.1;
 
 	public PintaCanvas Canvas { get; }
 
@@ -76,9 +100,9 @@ public sealed class CanvasWindow : Gtk.Grid
 	{
 		Gtk.GestureZoom gestureZoom = Gtk.GestureZoom.New ();
 		gestureZoom.SetPropagationPhase (Gtk.PropagationPhase.Bubble);
+		gestureZoom.OnBegin += HandleGestureZoomBegin;
+		gestureZoom.OnUpdate += HandleGestureZoomUpdate;
 		gestureZoom.OnScaleChanged += HandleGestureZoomScaleChanged;
-		gestureZoom.OnEnd += (_, _) => cumulative_zoom_amount = last_scale_delta = 0;
-		gestureZoom.OnCancel += (_, _) => cumulative_zoom_amount = last_scale_delta = 0;
 
 		Gtk.EventControllerScroll scrollController = Gtk.EventControllerScroll.New (Gtk.EventControllerScrollFlags.BothAxes); // Both axes must be captured so the zoom gesture can cancel them
 		scrollController.OnScroll += HandleScrollEvent;
@@ -115,6 +139,14 @@ public sealed class CanvasWindow : Gtk.Grid
 			Child = viewPort,
 		};
 
+		HandlesLayer handlesLayer = new (tools, GetCanvasPosition);
+
+		Gtk.Overlay canvasOverlay = Gtk.Overlay.New ();
+		canvasOverlay.Child = scrolledWindow;
+		canvasOverlay.AddOverlay (handlesLayer);
+
+		DisableTouchScrolling (scrolledWindow);
+
 		Ruler horizontalRuler = new (Gtk.Orientation.Horizontal) {
 			Metric = MetricType.Pixels,
 			Visible = false,
@@ -145,7 +177,7 @@ public sealed class CanvasWindow : Gtk.Grid
 
 		Attach (horizontalRuler, 1, 0, 1, 1);
 		Attach (verticalRuler, 0, 1, 1, 1);
-		Attach (scrolledWindow, 1, 1, 1, 1);
+		Attach (canvasOverlay, 1, 1, 1, 1);
 
 		// --- References to keep
 
@@ -157,6 +189,7 @@ public sealed class CanvasWindow : Gtk.Grid
 		this.preferences = preferences;
 
 		scrolled_window = scrolledWindow;
+		handles_layer = handlesLayer;
 		gesture_zoom = gestureZoom;
 		horizontal_ruler = horizontalRuler;
 		vertical_ruler = verticalRuler;
@@ -187,6 +220,12 @@ public sealed class CanvasWindow : Gtk.Grid
 		document.Workspace.ViewSizeChanged += UpdateRulerRange;
 		document.SelectionChanged += UpdateRulerSelection;
 
+		canvas.HandlesInvalidated += (_, _) => handlesLayer.QueueUpdate ();
+		VisibleAreaChanged += (_, _) => {
+			handlesLayer.QueueUpdate ();
+			canvas.SetVisibleArea (GetVisibleCanvasArea ());
+		};
+
 		document.ResolutionChanged += (_, _) => UpdateRulerResolution ();
 		UpdateRulerResolution ();
 	}
@@ -210,6 +249,7 @@ public sealed class CanvasWindow : Gtk.Grid
 	{
 		preferences.Changed -= OnPreferencesChanged;
 		StopAutoScroll ();
+		handles_layer.CancelUpdate ();
 		Canvas.DisconnectHandlers ();
 	}
 
@@ -323,30 +363,99 @@ public sealed class CanvasWindow : Gtk.Grid
 		tools.DoMouseMove (document, tool_args);
 	}
 
+	/// <summary>
+	/// By default, a finger would draw only if the whole image is visible, and move the image otherwise.
+	/// Here, one finger always uses the current tool, and two fingers move the image.
+	/// </summary>
+	private static void DisableTouchScrolling (Gtk.ScrolledWindow scrolledWindow)
+	{
+		Gio.ListModel controllers = scrolledWindow.ObserveControllers ();
+
+		for (uint i = 0; i < controllers.GetNItems (); i++) {
+			// The controller for the mouse wheel and the touchpad isn't a gesture.
+			if (controllers.GetObject (i) is Gtk.GestureSingle gesture)
+				gesture.SetPropagationPhase (Gtk.PropagationPhase.None);
+		}
+	}
+
+	private static bool IsTouchscreen (Gtk.EventController controller)
+		=> controller.GetCurrentEventDevice ()?.GetSource () == Gdk.InputSource.Touchscreen;
+
+	private void HandleGestureZoomBegin (Gtk.Gesture gesture, EventArgs e)
+	{
+		is_zooming = false;
+		scale_before_gesture = document.Workspace.Scale;
+		touch_center = null;
+
+		if (!IsTouchscreen (gesture))
+			return;
+
+		touch_center = GetTouchCenter ();
+
+		// The first finger has already started to draw.
+		if (touch_operation is null)
+			return;
+
+		if (touch_operation.HasEnded)
+			CancelTouchOperation ();
+		else
+			touch_operation = touch_operation with { IsCanceled = true };
+	}
+
+	private PointD? GetTouchCenter ()
+		=> gesture_zoom.GetBoundingBoxCenter (out double x, out double y) ? new PointD (x, y) : null;
+
+	/// <summary>
+	/// The image follows the movement of two fingers.
+	/// </summary>
+	private void HandleGestureZoomUpdate (Gtk.Gesture gesture, EventArgs e)
+	{
+		if (touch_center is not PointD previous || GetTouchCenter () is not PointD center)
+			return;
+
+		// The remaining part of a pixel is used for the next movement.
+		PointI delta = new ((int) (previous.X - center.X), (int) (previous.Y - center.Y));
+
+		if (delta != PointI.Zero) {
+			document.Workspace.ScrollCanvas (delta);
+			touch_center = new PointD (previous.X - delta.X, previous.Y - delta.Y);
+		}
+
+		// The zoom also uses the position between the fingers.
+		this.TranslateCoordinates (Canvas, center, out PointD viewPoint);
+		current_canvas_pos = document.Workspace.ViewPointToCanvas (viewPoint);
+	}
+
+	/// <summary>
+	/// Removes the part of a drawing that was created before the second finger has touched the screen.
+	/// </summary>
+	private void CancelTouchOperation ()
+	{
+		if (touch_operation is not TouchOperation operation)
+			return;
+
+		touch_operation = null;
+
+		if (Environment.TickCount64 - operation.StartTime > MAXIMUM_TOUCH_DELAY)
+			return;
+
+		if (document.History.Pointer == operation.HistoryPointer + 1)
+			document.History.Undo ();
+	}
+
+	/// <summary>
+	/// The size of the image follows the distance between two fingers on the touchscreen or on the touchpad.
+	/// </summary>
 	private void HandleGestureZoomScaleChanged (object? sender, EventArgs e)
 	{
-		// Allow the user to zoom in/out by pinching the trackpad
-		double pinchDelta = gesture_zoom.GetScaleDelta () - 1 - last_scale_delta;
-		if (pinchDelta < 0) {
-			if (cumulative_zoom_amount > 0)
-				cumulative_zoom_amount = 0; // Reset the counter if the user changes direction so that changing direction doesn't take extra movement
+		double scale = scale_before_gesture * gesture_zoom.GetScaleDelta ();
 
-			cumulative_zoom_amount += pinchDelta;
-			if (cumulative_zoom_amount <= -ZOOM_THRESHOLD_PINCH) {
-				document.Workspace.ZoomOutAroundCanvasPoint (current_canvas_pos);
-				cumulative_zoom_amount = 0;
-			}
-		} else {
-			if (cumulative_zoom_amount < 0)
-				cumulative_zoom_amount = 0;
+		// A small movement isn't intended if the fingers only move the image.
+		if (!is_zooming && Math.Abs (gesture_zoom.GetScaleDelta () - 1) < ZOOM_THRESHOLD_PINCH)
+			return;
 
-			cumulative_zoom_amount += pinchDelta;
-			if (cumulative_zoom_amount >= ZOOM_THRESHOLD_PINCH) {
-				document.Workspace.ZoomInAroundCanvasPoint (current_canvas_pos);
-				cumulative_zoom_amount = 0;
-			}
-		}
-		last_scale_delta = gesture_zoom.GetScaleDelta () - 1;
+		is_zooming = true;
+		document.Workspace.ZoomToScale (scale, current_canvas_pos);
 	}
 
 	public bool IsMouseOnCanvas
@@ -426,11 +535,42 @@ public sealed class CanvasWindow : Gtk.Grid
 		return new RectangleI (position.ToInt (), new Size (width, height));
 	}
 
+	/// <summary>
+	/// The position of the upper left corner of the image within the area that can be scrolled.
+	/// </summary>
+	private PointI GetCanvasPosition ()
+	{
+		Gtk.Widget viewport = scrolled_window.Child!;
+		DocumentWorkspace workspace = document.Workspace;
+
+		return new (
+			GetStart (scrolled_window.Hadjustment!, viewport.GetWidth (), workspace.ViewSize.Width, workspace.ScrollMargin.X),
+			GetStart (scrolled_window.Vadjustment!, viewport.GetHeight (), workspace.ViewSize.Height, workspace.ScrollMargin.Y));
+	}
+
+	/// <summary>
+	/// The visible part of the canvas in the coordinates of the canvas.
+	/// </summary>
+	private RectangleI GetVisibleCanvasArea ()
+	{
+		Gtk.Widget viewport = scrolled_window.Child!;
+		DocumentWorkspace workspace = document.Workspace;
+
+		PointI position = GetCanvasPosition ();
+		var (left, width) = GetVisibleRange (scrolled_window.Hadjustment!, viewport.GetWidth (), workspace.ViewSize.Width, workspace.ScrollMargin.X);
+		var (top, height) = GetVisibleRange (scrolled_window.Vadjustment!, viewport.GetHeight (), workspace.ViewSize.Height, workspace.ScrollMargin.Y);
+
+		return new RectangleI (left - position.X, top - position.Y, width, height);
+	}
+
+	private static int GetStart (Gtk.Adjustment adjustment, int windowLength, int viewLength, int margin)
+		=> viewLength < windowLength
+		? (windowLength - viewLength) / 2
+		: margin - (int) adjustment.Value;
+
 	private static (int Start, int Length) GetVisibleRange (Gtk.Adjustment adjustment, int windowLength, int viewLength, int margin)
 	{
-		int start = viewLength < windowLength
-			? (windowLength - viewLength) / 2
-			: margin - (int) adjustment.Value;
+		int start = GetStart (adjustment, windowLength, viewLength, margin);
 
 		int visibleStart = Math.Clamp (start, 0, windowLength);
 		int visibleEnd = Math.Clamp (start + viewLength, 0, windowLength);
@@ -512,6 +652,10 @@ public sealed class CanvasWindow : Gtk.Grid
 			WindowPoint = viewPoint,
 			RootPoint = rootPoint,
 		};
+
+		touch_operation = IsTouchscreen (gesture)
+			? new TouchOperation (Environment.TickCount64, document.History.Pointer)
+			: null;
 
 		tools.DoMouseDown (document, tool_args);
 	}
@@ -636,6 +780,14 @@ public sealed class CanvasWindow : Gtk.Grid
 		};
 
 		tools.DoMouseUp (document, tool_args);
+
+		if (touch_operation is null)
+			return;
+
+		if (touch_operation.IsCanceled)
+			CancelTouchOperation ();
+		else
+			touch_operation = touch_operation with { HasEnded = true };
 	}
 
 	public bool DoKeyPressEvent (

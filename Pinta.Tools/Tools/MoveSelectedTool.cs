@@ -46,15 +46,13 @@ public sealed class MoveSelectedTool : BaseTransformTool
 		workspace = services.GetService<IWorkspaceService> ();
 	}
 
-	public override string Name => Translations.GetString ("Move Selected Pixels");
+	public override string Name => Translations.GetString ("Move Pixels");
 	public override string Icon => Pinta.Resources.Icons.ToolMove;
 	// Translators: {0} is 'Ctrl', or a platform-specific key such as 'Command' on macOS.
 	public override string StatusBarText => Translations.GetString (
-		"Left click and drag the selection to move selected content." +
-		"\nHold {0} to scale instead of move." +
-		"\nRight click and drag the selection to rotate selected content." +
-		"\nHold Shift to rotate in steps." +
-		"\nUse arrow keys to move selected content by a single pixel.",
+		"Drag the selection to move its content, drag the handles to resize it, or drag next to the selection or with the right mouse button to rotate it. Hold {0} to use a copy." +
+		"\nHold Shift to keep the proportions or to rotate in steps, and Alt to resize from the center." +
+		"\nUse the arrow keys to move the content by a single pixel, or together with {0} by 10 pixels.",
 		system_manager.CtrlLabel ());
 
 	public override Gdk.Cursor DefaultCursor => Gdk.Cursor.NewFromTexture (Resources.GetIcon (Pinta.Resources.Icons.ToolMoveCursor), 0, 0, null);
@@ -112,6 +110,8 @@ public sealed class MoveSelectedTool : BaseTransformTool
 	protected override RectangleD GetSourceRectangle (Document document)
 		=> document.Selection.GetBounds ();
 
+	protected override bool UsesImageWithoutSelection => true;
+
 	protected override void OnActivated (Document? document)
 	{
 		base.OnActivated (document);
@@ -120,9 +120,19 @@ public sealed class MoveSelectedTool : BaseTransformTool
 			document.Layers.SelectionSampling = Sampling;
 	}
 
-	protected override void OnStartTransform (Document document)
+	protected override bool OnKeyDown (Document document, ToolKeyEventArgs e)
 	{
-		base.OnStartTransform (document);
+		if (e.Key.Value is Gdk.Constants.KEY_Return or Gdk.Constants.KEY_KP_Enter && document.Layers.ShowSelectionLayer) {
+			document.FinishSelection ();
+			return true;
+		}
+
+		return base.OnKeyDown (document, e);
+	}
+
+	protected override void OnStartTransform (Document document, bool copy)
+	{
+		base.OnStartTransform (document, copy);
 
 		// The document could have been opened after the tool was selected.
 		document.Layers.SelectionSampling = Sampling;
@@ -137,9 +147,15 @@ public sealed class MoveSelectedTool : BaseTransformTool
 		original_transform.InitMatrix (document.Layers.SelectionLayer.Transform);
 
 		hist = new MovePixelsHistoryItem (Icon, Name, document);
-		hist.TakeSnapshot (!document.Layers.ShowSelectionLayer);
+		hist.TakeSnapshot (!document.Layers.ShowSelectionLayer, copy);
 
-		if (!document.Layers.ShowSelectionLayer) {
+		if (document.Layers.ShowSelectionLayer) {
+
+			// Leave a copy of the content that has already been moved.
+			if (copy)
+				document.DrawSelectionLayer ();
+
+		} else {
 			// Copy the selection to the temp layer
 			document.Layers.CreateSelectionLayer ();
 			document.Layers.ShowSelectionLayer = true;
@@ -151,10 +167,12 @@ public sealed class MoveSelectedTool : BaseTransformTool
 			ImageSurface surf = document.Layers.CurrentUserLayer.Surface;
 			CopySelectedPixels (document, surf, document.Layers.SelectionLayer.Surface);
 
-			using Context surf_ctx = new (surf);
-			document.Selection.Clip (surf_ctx);
-			surf_ctx.Operator = Cairo.Operator.Clear;
-			surf_ctx.Paint ();
+			if (!copy) {
+				using Context surf_ctx = new (surf);
+				document.Selection.Clip (surf_ctx);
+				surf_ctx.Operator = Cairo.Operator.Clear;
+				surf_ctx.Paint ();
+			}
 		}
 
 		document.Workspace.Invalidate ();
@@ -226,6 +244,9 @@ public sealed class MoveSelectedTool : BaseTransformTool
 		original_selection = null;
 		original_transform.InitIdentity ();
 	}
+
+	public override bool HasUnfinishedChanges
+		=> workspace.HasOpenDocuments && workspace.ActiveDocument.Layers.ShowSelectionLayer;
 
 	protected override void OnCommit (Document? document)
 	{

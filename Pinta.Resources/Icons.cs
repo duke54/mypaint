@@ -97,12 +97,17 @@ public static class Icons
 	public const string AdjustmentsAutoLevel = "adjustments-autolevel";
 	public const string AdjustmentsBlackAndWhite = "adjustments-blackandwhite";
 	public const string AdjustmentsBrightnessContrast = "adjustments-brightnesscontrast-symbolic";
+	public const string AdjustmentsColorBalance = "adjustments-colorbalance";
 	public const string AdjustmentsCurves = "adjustments-curves";
+	public const string AdjustmentsExposure = "adjustments-exposure";
+	public const string AdjustmentsHighlightsShadows = "adjustments-highlightsshadows";
 	public const string AdjustmentsHueSaturation = "adjustments-huesaturation";
+	public const string AdjustmentsInvertAlpha = "adjustments-invertalpha";
 	public const string AdjustmentsInvertColors = "adjustments-invertcolors";
 	public const string AdjustmentsLevels = "adjustments-levels";
 	public const string AdjustmentsPosterize = "adjustments-posterize";
 	public const string AdjustmentsSepia = "adjustments-sepia";
+	public const string AdjustmentsTemperature = "adjustments-temperature";
 
 	public const string AntiAliasingEnabled = "tool-antialiasing-enabled-symbolic";
 	public const string AntiAliasingDisabled = "tool-antialiasing-disabled-symbolic";
@@ -133,7 +138,7 @@ public static class Icons
 	public const string EditSelectionOffset = "edit-selection-offset";
 	public const string EditSelectionNone = "ui-deselect";
 
-	public const string EffectsAlignObject = "tool-move";
+	public const string EffectsAlignObject = "effects-object-align";
 	public const string EffectsArtisticInkSketch = "effects-artistic-inksketch";
 	public const string EffectsArtisticLinocut = "effects-artistic-linocut";
 	public const string EffectsArtisticMosaic = "effects-artistic-mosaic";
@@ -145,6 +150,9 @@ public static class Icons
 	public const string EffectsBlursGaussianBlur = "effects-blurs-gaussianblur";
 	public const string EffectsBlursMotionBlur = "effects-blurs-motionblur";
 	public const string EffectsBlursRadialBlur = "effects-blurs-radialblur";
+	public const string EffectsBlursSketchBlur = "effects-blurs-sketch";
+	public const string EffectsBlursSquareBlur = "effects-blurs-square";
+	public const string EffectsBlursSurfaceBlur = "effects-blurs-surface";
 	public const string EffectsBlursUnfocus = "effects-blurs-unfocus";
 	public const string EffectsBlursZoomBlur = "effects-blurs-zoomblur";
 	public const string EffectsColorDithering = "effects-color-dithering";
@@ -164,6 +172,11 @@ public static class Icons
 	public const string EffectsNoiseAddNoise = "effects-noise-addnoise";
 	public const string EffectsNoiseMedian = "effects-noise-median";
 	public const string EffectsNoiseReduceNoise = "effects-noise-reducenoise";
+	public const string EffectsObjectBevel = "effects-object-bevel";
+	public const string EffectsObjectDropShadow = "effects-object-dropshadow";
+	public const string EffectsObjectFeather = "effects-object-feather";
+	public const string EffectsObjectInnerShadow = "effects-object-innershadow";
+	public const string EffectsObjectOutline = "effects-object-outline";
 	public const string EffectsPhotoGlow = "effects-photo-glow";
 	public const string EffectsPhotoRedEyeRemove = "effects-photo-redeyeremove";
 	public const string EffectsPhotoSharpen = "effects-photo-sharpen";
@@ -172,6 +185,7 @@ public static class Icons
 	public const string EffectsPhotoVignette = "effects-photo-vignette";
 	public const string EffectsRenderCells = "effects-render-cells";
 	public const string EffectsRenderClouds = "effects-render-clouds";
+	public const string EffectsRenderGrid = "effects-render-grid";
 	public const string EffectsRenderJuliaFractal = "effects-render-juliafractal";
 	public const string EffectsRenderMandelbrotFractal = "effects-render-mandelbrotfractal";
 	public const string EffectsRenderTurbulence = "effects-render-turbulence";
@@ -272,6 +286,7 @@ public static class Icons
 	public const string ToolColorPickerPreviousTool = "go-previous-symbolic";
 	public const string ToolEllipse = "tool-ellipse";
 	public const string ToolEraser = "tool-eraser";
+	public const string ToolFinish = "tool-finish";
 	public const string ToolFreeformShape = "tool-freeformshape";
 	public const string ToolGradient = "tool-gradient";
 	public const string ToolLine = "tool-line";

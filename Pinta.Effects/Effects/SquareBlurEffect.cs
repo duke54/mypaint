@@ -10,7 +10,7 @@ namespace Pinta.Effects;
 /// </summary>
 public sealed class SquareBlurEffect : BaseEffect
 {
-	public override string Icon => Resources.Icons.EffectsBlursGaussianBlur;
+	public override string Icon => Resources.Icons.EffectsBlursSquareBlur;
 
 	public sealed override bool IsTileable => false;
 

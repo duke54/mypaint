@@ -47,7 +47,7 @@ public sealed class ColorPickerTool : BaseTool
 
 	public override string Name => Translations.GetString ("Color Picker");
 	public override string Icon => Pinta.Resources.Icons.ToolColorPicker;
-	public override string StatusBarText => Translations.GetString ("Left click to set primary color.\nRight click to set secondary color.");
+	public override string StatusBarText => Translations.GetString ("Left click to set primary color.\nRight click to set secondary color. Hold Ctrl to use the colors of the whole image.");
 	public override bool CursorChangesOnZoom => true;
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_K);
 	public override int Priority => 31;
@@ -92,7 +92,7 @@ public sealed class ColorPickerTool : BaseTool
 		if (!document.Workspace.PointInCanvas (e.PointDouble))
 			return;
 
-		Color color = GetColorFromPoint (document, e.Point);
+		Color color = GetColorFromPoint (document, e.Point, SampleLayerOnly && !e.IsControlPressed);
 
 		if (button_down == MouseButton.Left)
 			palette.SetColor (true, color, false);
@@ -108,7 +108,7 @@ public sealed class ColorPickerTool : BaseTool
 		if (!document.Workspace.PointInCanvas (e.PointDouble))
 			return;
 
-		Color color = GetColorFromPoint (document, e.Point);
+		Color color = GetColorFromPoint (document, e.Point, SampleLayerOnly && !e.IsControlPressed);
 
 		if (button_down == MouseButton.Left)
 			palette.SetColor (true, color, false);
@@ -146,23 +146,23 @@ public sealed class ColorPickerTool : BaseTool
 			settings.PutSetting (SettingNames.COLOR_PICKER_SAMPLE_TYPE, sample_type.SelectedIndex);
 	}
 
-	private Color GetColorFromPoint (Document document, PointI point)
+	private Color GetColorFromPoint (Document document, PointI point, bool sampleLayer)
 	{
-		ImmutableArray<ColorBgra> pixels = GetPixelsFromPoint (document, point);
+		ImmutableArray<ColorBgra> pixels = GetPixelsFromPoint (document, point, sampleLayer);
 		if (pixels.Length == 0)
 			return Color.Transparent;
 		else
 			return ColorBgra.Blend (pixels.AsSpan ()).ToCairoColor ();
 	}
 
-	private ImmutableArray<ColorBgra> GetPixelsFromPoint (Document document, PointI point)
+	private ImmutableArray<ColorBgra> GetPixelsFromPoint (Document document, PointI point, bool sampleLayer)
 	{
 		int size = SampleSize;
 		int half = size / 2;
 
 		// Short circuit for single pixel
 		if (size == 1)
-			return [GetPixel (document, point)];
+			return [GetPixel (document, point, sampleLayer)];
 
 		// Find the pixels we need (clamp to the size of the image)
 		RectangleI rect = new (point.X - half, point.Y - half, size, size);
@@ -174,14 +174,14 @@ public sealed class ColorPickerTool : BaseTool
 
 		for (int i = intersected.Left; i <= intersected.Right; i++)
 			for (int j = intersected.Top; j <= intersected.Bottom; j++)
-				pixels.Add (GetPixel (document, new (i, j)));
+				pixels.Add (GetPixel (document, new (i, j), sampleLayer));
 
 		return pixels.MoveToImmutable ();
 	}
 
-	private ColorBgra GetPixel (Document document, PointI position)
+	private static ColorBgra GetPixel (Document document, PointI position, bool sampleLayer)
 	{
-		if (SampleLayerOnly)
+		if (sampleLayer)
 			return document.Layers.CurrentUserLayer.Surface.GetColorBgra (position);
 		else
 			return document.GetComputedPixel (position);

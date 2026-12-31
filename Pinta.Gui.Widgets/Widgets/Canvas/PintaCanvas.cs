@@ -33,7 +33,7 @@ namespace Pinta.Gui.Widgets;
 
 public sealed class PintaCanvas : Gtk.Picture
 {
-	private readonly CanvasRenderer cr;
+	private readonly CanvasImage canvas_image;
 	private readonly Document document;
 	private readonly ICanvasGridService canvas_grid;
 
@@ -43,9 +43,8 @@ public sealed class PintaCanvas : Gtk.Picture
 	private int transparent_pattern_brightness;
 	private Gdk.Texture transparent_pattern_texture;
 
-	private Cairo.ImageSurface? canvas_surface;
-	private Gdk.Texture? canvas_texture;
 	private RectangleI? modified_area;
+	private RectangleI visible_area = RectangleI.Zero;
 
 	private Gsk.Path? selection_path;
 	private uint selection_animation_timer_id;
@@ -67,11 +66,11 @@ public sealed class PintaCanvas : Gtk.Picture
 		canvas_grid = canvasGrid;
 		this.document = document;
 
-		cr = new (
+		canvas_image = new (new CanvasRenderer (
 			PintaCore.LivePreview,
 			PintaCore.Workspace,
 			enableLivePreview: true,
-			enableBackgroundPattern: false);
+			enableBackgroundPattern: false));
 
 		document.Workspace.ViewSizeChanged += OnViewSizeChanged;
 		document.Workspace.CanvasInvalidated += OnCanvasInvalidated;
@@ -99,6 +98,13 @@ public sealed class PintaCanvas : Gtk.Picture
 			? new RectangleI (PointI.Zero, document.ImageSize)
 			: e.Rectangle;
 
+		// The handles can be outside of the image.
+		HandlesInvalidated?.Invoke (this, EventArgs.Empty);
+		rect = rect.Intersect (new RectangleI (PointI.Zero, document.ImageSize));
+
+		if (rect.IsEmpty)
+			return;
+
 		// If an update is already queued, just extend the region to update.
 		if (modified_area.HasValue) {
 			modified_area = modified_area.Value.Union (rect);
@@ -108,6 +114,11 @@ public sealed class PintaCanvas : Gtk.Picture
 		modified_area = rect;
 		QueueUpdate ();
 	}
+
+	/// <summary>
+	/// Raised if the handles of the tool may have changed.
+	/// </summary>
+	public event EventHandler? HandlesInvalidated;
 
 	/// <summary>
 	/// Queue an update after a change to the document's selection.
@@ -152,9 +163,8 @@ public sealed class PintaCanvas : Gtk.Picture
 		Gtk.Snapshot snapshot = Gtk.Snapshot.New ();
 
 		DrawTransparentBackground (snapshot, canvasViewBounds);
-		DrawCanvasTexture (snapshot, modified_area, canvasViewBounds);
+		DrawCanvasImage (snapshot, modified_area);
 		DrawSelection (snapshot, canvasViewBounds);
-		DrawHandles (snapshot, canvasViewBounds);
 		DrawCanvasGrid (snapshot, canvasViewBounds);
 		DrawCanvasAxonometricGrid (snapshot, canvasViewBounds);
 
@@ -171,28 +181,17 @@ public sealed class PintaCanvas : Gtk.Picture
 		QueueDraw ();
 	}
 
-	private static Gdk.Texture CreateTextureFromSurface (
-		Cairo.ImageSurface surface,
-		Gdk.Texture? updateTexture = null,
-		Cairo.Region? updateRegion = null)
+	private static Gdk.Texture CreateTransparentPatternTexture (int brightness)
 	{
-		// TODO - can we avoid copying the full image into GLib.Bytes on each update?
-		GLib.Bytes bytes = GLib.Bytes.New (surface.GetData ());
-		Gdk.MemoryTextureBuilder builder = new () {
-			Bytes = bytes,
-			Stride = (ulong) surface.Stride,
-			Width = surface.Width,
-			Height = surface.Height,
-			Format = Gdk.MemoryFormat.B8g8r8a8Premultiplied,
-			UpdateTexture = updateTexture,
-			UpdateRegion = updateRegion ?? CairoExtensions.CreateRegion (RectangleI.Zero)
-		};
+		using Cairo.ImageSurface surface = CairoExtensions.CreateTransparentBackgroundSurface (size: 16, brightness / 100.0);
 
-		return builder.Build ();
+		return Gdk.MemoryTexture.New (
+			surface.Width,
+			surface.Height,
+			Gdk.MemoryFormat.B8g8r8a8Premultiplied,
+			GLib.Bytes.New (surface.GetData ()),
+			(nuint) surface.Stride);
 	}
-
-	private static Gdk.Texture CreateTransparentPatternTexture (int brightness) =>
-		CreateTextureFromSurface (CairoExtensions.CreateTransparentBackgroundSurface (size: 16, brightness / 100.0));
 
 	private void OnPreferencesChanged (object? sender, EventArgs e)
 	{
@@ -204,8 +203,8 @@ public sealed class PintaCanvas : Gtk.Picture
 		transparent_pattern_texture = CreateTransparentPatternTexture (brightness);
 		transparent_pattern_brightness = brightness;
 
-		// The texture for the image is created when the canvas is invalidated for the first time.
-		if (canvas_texture is not null)
+		// The image is created when the canvas is invalidated for the first time.
+		if (!canvas_image.IsEmpty)
 			QueueUpdate ();
 	}
 
@@ -223,44 +222,26 @@ public sealed class PintaCanvas : Gtk.Picture
 		snapshot.Pop ();
 	}
 
-	private void DrawCanvasTexture (Gtk.Snapshot snapshot, RectangleI? modifiedArea, Graphene.Rect canvasViewBounds)
+	private void DrawCanvasImage (Gtk.Snapshot snapshot, RectangleI? modifiedArea)
 	{
-		// Update the texture if the canvas contents have changed.
-		if (modifiedArea.HasValue) {
-			// Compute the flattened image for the modified region.
-			if (canvas_surface is null ||
-			    canvas_surface.Width != document.ImageSize.Width ||
-			    canvas_surface.Height != document.ImageSize.Height) {
+		// Compute the flattened image for the modified region.
+		if (modifiedArea.HasValue)
+			canvas_image.Update (document.ImageSize, document.Layers.GetLayersToPaint ().ToList (), modifiedArea.Value);
 
-				canvas_surface?.Dispose ();
-				canvas_surface = CairoExtensions.CreateImageSurface (Cairo.Format.Argb32, document.ImageSize.Width, document.ImageSize.Height);
+		canvas_image.ScreenScale = GetScaleFactor ();
+		canvas_image.Draw (snapshot, document.Workspace.ViewSize, visible_area);
+	}
 
-				canvas_texture?.Dispose ();
-				canvas_texture = null;
-			}
+	/// <summary>
+	/// Has to be called if a different part of the image is visible, for example after scrolling.
+	/// </summary>
+	/// <param name="area">The visible part of the canvas in its own coordinates.</param>
+	public void SetVisibleArea (RectangleI area)
+	{
+		visible_area = area;
 
-			// Note we are always rendering without scaling, since the scaling is applied when drawing the texture later.
-			// TODO - in the future we could experiment with creating a separate texture per layer and using gtk_snapshot_push_blend() to blend on the GPU
-			cr.Initialize (document.ImageSize, document.ImageSize);
-
-			List<Layer> layers = document.Layers.GetLayersToPaint ().ToList ();
-			cr.Render (layers, canvas_surface, offset: PointI.Zero, clipRect: modifiedArea);
-
-			Gdk.Texture? updateTexture = canvas_texture;
-			Cairo.Region? updateRegion = (updateTexture is not null)
-				? CairoExtensions.CreateRegion (modifiedArea.Value)
-				: null;
-			canvas_texture = CreateTextureFromSurface (canvas_surface, updateTexture, updateRegion);
-		}
-
-		if (canvas_texture is null)
-			throw new InvalidOperationException ("Canvas was never invalidated!");
-
-		// Scale to fit the view size (when zooming in or out).
-		Gsk.ScalingFilter scalingFilter = (document.Workspace.Scale >= 1.0) ?
-			Gsk.ScalingFilter.Nearest :
-			Gsk.ScalingFilter.Linear;
-		snapshot.AppendScaledTexture (canvas_texture, scalingFilter, canvasViewBounds);
+		if (canvas_image.NeedsUpdate (document.Workspace.ViewSize, area))
+			QueueUpdate ();
 	}
 
 	private void DrawSelection (Gtk.Snapshot snapshot, Graphene.Rect canvasViewBounds)
@@ -304,21 +285,6 @@ public sealed class PintaCanvas : Gtk.Picture
 
 		snapshot.Pop ();
 		snapshot.Restore ();
-	}
-
-	private void DrawHandles (Gtk.Snapshot snapshot, Graphene.Rect canvasViewBounds)
-	{
-		BaseTool? tool = tools.CurrentTool;
-		if (tool is null)
-			return;
-
-		snapshot.PushClip (canvasViewBounds);
-
-		foreach (IToolHandle control in tool.Handles.Where (c => c.Active)) {
-			control.Draw (snapshot);
-		}
-
-		snapshot.Pop ();
 	}
 
 	private void DrawCanvasGrid (Gtk.Snapshot snapshot, Graphene.Rect canvasViewBounds)

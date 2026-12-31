@@ -68,10 +68,11 @@ public sealed class EraserTool : BaseBrushTool
 	}
 
 	protected override bool ShowTipOptions => true;
+	protected override bool ShowFillPatternButton => true;
 
 	protected override void OnBeginStroke (Document document)
 	{
-		BeginStroke (document, blendMode: null);
+		BeginStroke (document, blendMode: null, FillPattern);
 	}
 
 	protected override void OnMouseMove (Document document, ToolMouseEventArgs e)
@@ -82,8 +83,11 @@ public sealed class EraserTool : BaseBrushTool
 		Color color =
 			mouse_button == MouseButton.Right
 			? Palette.SecondaryColor
-			: new Color (0, 0, 0, 0);
+			: Color.Transparent;
 
-		ContinueStroke (document, e, _ => g => g.SetSourceColor (color));
+		// The pixels between the lines or the dots of the pattern stay unchanged.
+		ToolFill fill = new (color, Color.Transparent, FillPattern);
+
+		ContinueStroke (document, e, _ => fill.SetAsSource);
 	}
 }

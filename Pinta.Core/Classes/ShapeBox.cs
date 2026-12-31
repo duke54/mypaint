@@ -1,10 +1,9 @@
 using System;
-using Pinta.Core;
 
-namespace Pinta.Tools;
+namespace Pinta.Core;
 
 /// <summary>
-/// The place, the size, and the rotation of a shape on the canvas.
+/// The place, the size, and the rotation of a shape or a selection on the canvas.
 /// </summary>
 /// <param name="Width">The width before the rotation. A negative width mirrors the shape horizontally.</param>
 /// <param name="Height">The height before the rotation. A negative height mirrors the shape vertically.</param>
@@ -22,6 +21,12 @@ public readonly record struct ShapeBox (PointD Center, double Width, double Heig
 		ShapeBox result = start.Resize (1, 1, second, aspectRatio, isCentered);
 		return result with { Width = Math.Abs (result.Width), Height = Math.Abs (result.Height) };
 	}
+
+	/// <summary>
+	/// Creates a box that has the place and the size of a rectangle.
+	/// </summary>
+	public static ShapeBox FromRectangle (RectangleD rectangle)
+		=> new (rectangle.GetCenter (), rectangle.Width, rectangle.Height, 0);
 
 	/// <param name="local">A position relative to the center, before the rotation.</param>
 	public PointD ToCanvas (PointD local)
@@ -93,5 +98,39 @@ public readonly record struct ShapeBox (PointD Center, double Width, double Heig
 			: ToCanvas (new (fixedPoint.X + horizontal * width / 2, fixedPoint.Y + vertical * height / 2));
 
 		return this with { Center = center, Width = width, Height = height };
+	}
+
+	/// <summary>
+	/// Rotates the box clockwise around a point.
+	/// </summary>
+	public ShapeBox Rotate (PointD pivot, double angle)
+	{
+		(double sin, double cos) = Math.SinCos (angle);
+		PointD offset = Center - pivot;
+
+		return this with {
+			Center = new (
+				pivot.X + cos * offset.X - sin * offset.Y,
+				pivot.Y + sin * offset.X + cos * offset.Y),
+			Angle = Math.IEEERemainder (Angle + angle, 2 * Math.PI),
+		};
+	}
+
+	/// <summary>
+	/// Creates the matrix that moves the content of this box to a different box.
+	/// </summary>
+	public Cairo.Matrix GetTransform (ShapeBox target)
+	{
+		// A matrix without a size could not be inverted, which is not supported by Cairo.
+		static double GetScale (double from, double to)
+			=> from == 0 ? 1 : to == 0 ? 1e-3 : to / from;
+
+		Cairo.Matrix result = CairoExtensions.CreateIdentityMatrix ();
+		result.Translate (target.Center.X, target.Center.Y);
+		result.Rotate (target.Angle);
+		result.Scale (GetScale (Width, target.Width), GetScale (Height, target.Height));
+		result.Rotate (-Angle);
+		result.Translate (-Center.X, -Center.Y);
+		return result;
 	}
 }

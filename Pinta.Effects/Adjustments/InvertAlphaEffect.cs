@@ -12,7 +12,7 @@ public sealed class InvertAlphaEffect : BaseEffect
 
 	public sealed override bool IsTileable => true;
 
-	public override string Icon => Resources.Icons.AdjustmentsInvertColors;
+	public override string Icon => Resources.Icons.AdjustmentsInvertAlpha;
 
 	public override string Name => Translations.GetString ("Invert Alpha");
 

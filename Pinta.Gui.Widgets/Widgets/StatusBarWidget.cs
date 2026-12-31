@@ -184,16 +184,29 @@ public sealed class StatusBarWidget : Gtk.Box
 			return;
 		}
 
-		RectangleI bounds = workspace.ActiveDocument.Selection.GetPixelBounds ();
+		DocumentSelection selection = workspace.ActiveDocument.Selection;
+		RectangleI bounds = selection.GetPixelBounds ();
 		string symbol = GetSymbol (Metric);
 
 		// Translators: {0} is a position such as "10, 20", {1} is a size such as "300 × 200", and {2} is a unit such as "px".
-		SetStatusText (Translations.GetString (
+		string text = Translations.GetString (
 			"Selection top left: {0} {2}. Bounding rectangle size: {1} {2}.",
 			Format (", ", bounds.X, bounds.Y),
 			Format (" × ", bounds.Width, bounds.Height),
-			symbol));
+			symbol);
+
+		// The angle is only known while the selection is changed with the move tools.
+		if (selection.TransformBox is ShapeBox box && GetDegrees (box.Angle) is double angle && angle != 0)
+			text += " " + Translations.GetString ("Angle: {0}°.", angle.ToString ("0.00"));
+
+		SetStatusText (text);
 	}
+
+	/// <summary>
+	/// Converts an angle to the number of degrees that is displayed.
+	/// </summary>
+	private static double GetDegrees (double radians)
+		=> Math.Round (radians * 180 / Math.PI, 2);
 
 	private void SetStatusText (string text)
 	{

@@ -7,7 +7,7 @@ namespace Pinta.Effects;
 
 public sealed class HighlightsShadowsEffect : BaseEffect
 {
-	public override string Icon => Resources.Icons.AdjustmentsBrightnessContrast;
+	public override string Icon => Resources.Icons.AdjustmentsHighlightsShadows;
 
 	public sealed override bool IsTileable => false;
 

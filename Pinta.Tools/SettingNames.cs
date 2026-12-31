@@ -68,6 +68,12 @@ internal static class SettingNames
 	internal static string FloodToolFillTolerance (string prefix)
 		=> $"{prefix}-fill-tolerance";
 
+	internal static string FloodToolSampling (FloodTool tool)
+		=> FloodToolSampling (tool.GetType ().Name.ToLowerInvariant ());
+
+	internal static string FloodToolSampling (string prefix)
+		=> $"{prefix}-sampling";
+
 	internal static string BrushWidth (BaseBrushTool tool)
 		=> BrushWidth (tool.GetType ().Name.ToLowerInvariant ());
 

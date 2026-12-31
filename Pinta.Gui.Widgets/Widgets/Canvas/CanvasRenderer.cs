@@ -103,6 +103,7 @@ public sealed class CanvasRenderer
 
 			// A small preview doesn't need an accurate transformation.
 			PointI location = PointI.Zero;
+			Cairo.ImageSurface? reduced = null;
 			using Cairo.ImageSurface? transformed = is_one_to_one ? layer.CreateTransformedSurface (g, surface, out location) : null;
 
 			if (transformed is not null) {
@@ -113,11 +114,20 @@ public sealed class CanvasRenderer
 				// Use nearest-neighbor interpolation when zoomed in so that there isn't any smoothing.
 				ResamplingMode filter = (scale_ratio <= 1) ? ResamplingMode.NearestNeighbor : ResamplingMode.Bilinear;
 
-				g.SetSourceSurface (surface, filter);
+				// The filters are slow for a small preview of a large image.
+				int reduction = (int) (scale_ratio / 2);
+
+				if (reduction > 1) {
+					reduced = surface.CreateReducedSurface (reduction);
+					g.Scale (reduction, reduction);
+				}
+
+				g.SetSourceSurface (reduced ?? surface, filter);
 			}
 
 			g.PaintWithBlendMode (layer.BlendMode, layer.Opacity);
 			g.Restore ();
+			reduced?.Dispose ();
 		}
 
 		dst.MarkDirty ();

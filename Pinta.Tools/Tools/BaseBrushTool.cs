@@ -123,9 +123,10 @@ public abstract class BaseBrushTool : BaseTool
 	/// Starts a stroke on the current layer.
 	/// </summary>
 	/// <param name="blendMode">The blend mode, or null if the stroke replaces the content of the layer.</param>
-	protected void BeginStroke (Document document, BlendMode? blendMode)
+	/// <param name="replacedPattern">If the stroke replaces the content, only these pixels are replaced. Null stands for all pixels.</param>
+	protected void BeginStroke (Document document, BlendMode? blendMode, HatchPattern? replacedPattern = null)
 	{
-		stroke_drawing = new LayerDrawing (document, undo_surface!, blendMode);
+		stroke_drawing = new LayerDrawing (document, undo_surface!, blendMode) { ReplacedPattern = replacedPattern };
 
 		BrushTip tip = new (
 			Diameter: BrushWidth,

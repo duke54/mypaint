@@ -67,6 +67,12 @@ public sealed class DocumentSelection
 	/// </summary>
 	public RectangleD HandleBounds { get; set; }
 
+	/// <summary>
+	/// The box with the handles of the move tools. It is only set after the selection has been changed by one of
+	/// these tools, because its rotation can't be determined from the polygons.
+	/// </summary>
+	public ShapeBox? TransformBox { get; set; }
+
 	private bool visible = true;
 	public bool Visible {
 		get => visible;
@@ -98,6 +104,7 @@ public sealed class DocumentSelection
 	public void MarkDirty ()
 	{
 		selection_path = null;
+		TransformBox = null;
 
 		// Notify any listeners.
 		SelectionModified?.Invoke (this, EventArgs.Empty);
@@ -157,6 +164,7 @@ public sealed class DocumentSelection
 		return new () {
 			SelectionPolygons = [.. SelectionPolygons],
 			HandleBounds = HandleBounds,
+			TransformBox = TransformBox,
 			visible = visible,
 		};
 	}

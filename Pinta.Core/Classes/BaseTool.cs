@@ -126,6 +126,18 @@ public abstract class BaseTool
 		=> false;
 
 	/// <summary>
+	/// Whether the last change can still be edited. In this case, the toolbar shows a button to finish it.
+	/// </summary>
+	public virtual bool HasUnfinishedChanges
+		=> false;
+
+	/// <summary>
+	/// Whether the tool currently needs the spacebar. Otherwise, the canvas can be moved while it is pressed.
+	/// </summary>
+	public virtual bool UsesSpacebar
+		=> false;
+
+	/// <summary>
 	/// A list of handles that should be drawn on the canvas window.
 	/// </summary>
 	public virtual IEnumerable<IToolHandle> Handles

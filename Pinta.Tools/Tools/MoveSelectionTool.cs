@@ -47,11 +47,9 @@ public sealed class MoveSelectionTool : BaseTransformTool
 	public override string Icon => Pinta.Resources.Icons.ToolMoveSelection;
 	// Translators: {0} is 'Ctrl', or a platform-specific key such as 'Command' on macOS.
 	public override string StatusBarText => Translations.GetString (
-		"Left click and drag the selection to move selection outline." +
-		"\nHold {0} to scale instead of move." +
-		"\nRight click and drag the selection to rotate selection outline." +
-		"\nHold Shift to rotate in steps." +
-		"\nUse arrow keys to move selection outline by a single pixel.",
+		"Drag the selection to move its outline, drag the handles to resize it, or drag next to the selection or with the right mouse button to rotate it." +
+		"\nHold Shift to keep the proportions or to rotate in steps, and Alt to resize from the center." +
+		"\nUse the arrow keys to move the outline by a single pixel, or together with {0} by 10 pixels.",
 		system_manager.CtrlLabel ());
 
 	public override Gdk.Cursor DefaultCursor => Gdk.Cursor.NewFromTexture (Resources.GetIcon (Pinta.Resources.Icons.ToolMoveSelection), 0, 0, null);
@@ -62,9 +60,9 @@ public sealed class MoveSelectionTool : BaseTransformTool
 	protected override RectangleD GetSourceRectangle (Document document)
 		=> document.Selection.GetBounds ();
 
-	protected override void OnStartTransform (Document document)
+	protected override void OnStartTransform (Document document, bool copy)
 	{
-		base.OnStartTransform (document);
+		base.OnStartTransform (document, copy);
 
 		original_selection = document.Selection.Clone ();
 

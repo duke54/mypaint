@@ -42,6 +42,7 @@ public sealed class MovePixelsHistoryItem : BaseHistoryItem
 	private int layer_index;
 	private bool lifted;            // Whether this item has lift
 	private bool is_lifted;         // Track state of undo/redo lift
+	private bool changes_layer;     // Whether a copy was left on the layer
 
 	public MovePixelsHistoryItem (string icon, string text, Document document) : base (icon, text)
 	{
@@ -70,7 +71,7 @@ public sealed class MovePixelsHistoryItem : BaseHistoryItem
 		doc.Layers.SelectionLayer.Transform = old_transform;
 		old_transform = swap_transform;
 
-		if (lifted) {
+		if (lifted || changes_layer) {
 			// Grab the original surface
 			ImageSurface surf = doc.Layers[layer_index].Surface;
 
@@ -80,6 +81,9 @@ public sealed class MovePixelsHistoryItem : BaseHistoryItem
 			// Store the original surface for Redo
 			old_surface = surf;
 
+		}
+
+		if (lifted) {
 			is_lifted = !is_lifted;
 			doc.Layers.ShowSelectionLayer = is_lifted;
 		}
@@ -87,14 +91,17 @@ public sealed class MovePixelsHistoryItem : BaseHistoryItem
 		PintaCore.Workspace.Invalidate ();
 	}
 
-	public void TakeSnapshot (bool lift)
+	/// <param name="lift">Whether the selection is moved to the temporary layer.</param>
+	/// <param name="copy">Whether a copy of the selection stays at its place.</param>
+	public void TakeSnapshot (bool lift, bool copy = false)
 	{
 		var doc = PintaCore.Workspace.ActiveDocument;
 
 		lifted = lift;
 		is_lifted = true;
+		changes_layer = copy;
 
-		if (lift) {
+		if (lift || copy) {
 			layer_index = doc.Layers.CurrentUserLayerIndex;
 			old_surface = doc.Layers.CurrentUserLayer.Surface.Clone ();
 		}

@@ -127,6 +127,9 @@ internal sealed class MainWindow
 		key_controller.OnKeyReleased += HandleGlobalKeyRelease;
 		window_shell.Window.AddController (key_controller);
 
+		// Another window receives the release of the key.
+		Gtk.Window.IsActivePropertyDefinition.Notify (window_shell.Window, (_, _) => PintaCore.Tools.ReleaseSpacebar ());
+
 		// TODO: These need to be [re]moved when we redo zoom support
 		PintaCore.Actions.View.ZoomToWindow.Activated += ZoomToWindow_Activated;
 		PintaCore.Actions.View.ZoomToSelection.Activated += ZoomToSelection_Activated;
@@ -292,6 +295,10 @@ internal sealed class MainWindow
 		Gtk.EventControllerKey controller,
 		Gtk.EventControllerKey.KeyReleasedSignalArgs args)
 	{
+		// The key has to be released even if the focus or the mouse pointer has left the canvas.
+		if (args.Keyval == Gdk.Constants.KEY_space)
+			PintaCore.Tools.ReleaseSpacebar ();
+
 		if (SendToFocusWidget (controller) || !PintaCore.Workspace.HasOpenDocuments)
 			return;
 
@@ -442,9 +449,12 @@ internal sealed class MainWindow
 
 	private void CreateMainBars ()
 	{
-		Gtk.Widget? menuBar = PintaCore.System.OperatingSystem == OS.Mac
+		Gtk.PopoverMenuBar? menuBar = PintaCore.System.OperatingSystem == OS.Mac
 			? null
 			: Gtk.PopoverMenuBar.NewFromModel (menu_bar);
+
+		if (menuBar is not null)
+			MenuIcons.Enable (menuBar);
 
 		Gtk.Box toolBar = GtkExtensions.CreateToolBar ();
 		toolBar.Name = "main_toolbar";
@@ -471,6 +481,7 @@ internal sealed class MainWindow
 			CanFocus = false,
 		};
 		helpButton.AddCssClass (AdwaitaStyles.Flat);
+		MenuIcons.Enable (helpButton);
 
 		// The help menu is not a part of the menu bar, but it has the same kind of shortcut key.
 		Gtk.ShortcutController shortcutController = Gtk.ShortcutController.New ();

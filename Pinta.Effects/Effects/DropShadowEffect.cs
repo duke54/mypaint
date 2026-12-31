@@ -7,7 +7,7 @@ namespace Pinta.Effects;
 
 public sealed class DropShadowEffect : BaseEffect
 {
-	public override string Icon => Resources.Icons.EffectsStylizeOutline;
+	public override string Icon => Resources.Icons.EffectsObjectDropShadow;
 
 	public sealed override bool IsTileable => false;
 

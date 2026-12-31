@@ -44,11 +44,12 @@ public sealed class SelectionModeHandler
 			[Translations.GetString ("Replace")] = CombineMode.Replace,
 			// Translators: {0} is 'Ctrl', or a platform-specific key such as 'Command' on macOS.
 			[Translations.GetString ("Union (+) ({0} + Left Click)", system.CtrlLabel ())] = CombineMode.Union,
-			[Translations.GetString ("Exclude (-) (Right Click)")] = CombineMode.Exclude,
+			// Translators: {0} is 'Alt', or a platform-specific key such as 'Option' on macOS.
+			[Translations.GetString ("Exclude (-) ({0} + Left Click)", GtkExtensions.AltLabel ())] = CombineMode.Exclude,
 			// Translators: {0} is 'Ctrl', or a platform-specific key such as 'Command' on macOS.
 			[Translations.GetString ("Xor ({0} + Right Click)", system.CtrlLabel ())] = CombineMode.Xor,
 			// Translators: {0} is 'Alt', or a platform-specific key such as 'Option' on macOS.
-			[Translations.GetString ("Intersect ({0} + Left Click)", GtkExtensions.AltLabel ())] = CombineMode.Intersect,
+			[Translations.GetString ("Intersect ({0} + Right Click)", GtkExtensions.AltLabel ())] = CombineMode.Intersect,
 		};
 	}
 
@@ -119,12 +120,14 @@ public sealed class SelectionModeHandler
 				if (args.IsControlPressed)
 					return CombineMode.Union;
 				else if (args.IsAltPressed)
-					return CombineMode.Intersect;
+					return CombineMode.Exclude;
 				else
 					return selected_mode;
 			case MouseButton.Right:
 				if (args.IsControlPressed)
 					return CombineMode.Xor;
+				else if (args.IsAltPressed)
+					return CombineMode.Intersect;
 				else
 					return CombineMode.Exclude;
 			default:

@@ -53,6 +53,9 @@
     <EmbeddedResource Include="Resources\Cursor.CloneStampSetSource.png">
       <LogicalName>Cursor.CloneStampSetSource.png</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="Resources\Cursor.Rotate.png">
+      <LogicalName>Cursor.Rotate.png</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="Resources\Cursor.Recolor.png">
       <LogicalName>Cursor.Recolor.png</LogicalName>
     </EmbeddedResource>

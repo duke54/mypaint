@@ -128,9 +128,14 @@ internal sealed class MainClass
 
 		app.OnStartup += (_, _) => main_window.Startup ();
 
+		RecoveryManager recovery = new (PintaCore.Workspace, PintaCore.Settings.GetUserSettingsDirectory ());
+		PintaCore.Actions.App.BeforeQuit += (_, _) => recovery.End ();
+
 		app.OnActivate += (_, _) => {
 			main_window.Activate ();
+			recovery.Start ();
 			OpenFilesFromCommandLine (files);
+			_ = RecoveryDialog.Run (recovery, PintaCore.Chrome);
 
 			// For debugging, run the garbage collector much more frequently.
 			// This can be useful to detect certain memory management issues in the GTK bindings.

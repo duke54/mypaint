@@ -350,17 +350,43 @@ public sealed class LayerActions
 
 	private void MoveCurrentLayer (Command command, int newIndex)
 	{
+		MoveLayer (command.IconName!, command.Label, workspace.ActiveDocument.Layers.CurrentUserLayerIndex, newIndex);
+	}
+
+	/// <summary>
+	/// Moves any layer of the active document to a different position, and makes it the current layer.
+	/// </summary>
+	/// <param name="newIndex">The index of the layer after the movement. The bottom layer has the index 0.</param>
+	public void MoveLayer (int oldIndex, int newIndex)
+	{
+		MoveLayer (
+			newIndex > oldIndex ? Resources.Icons.LayerMoveUp : Resources.Icons.LayerMoveDown,
+			Translations.GetString ("Move Layer"),
+			oldIndex,
+			newIndex);
+	}
+
+	private void MoveLayer (string icon, string text, int oldIndex, int newIndex)
+	{
 		Document doc = workspace.ActiveDocument;
 
 		tools.Commit ();
-
-		int oldIndex = doc.Layers.CurrentUserLayerIndex;
 
 		if (oldIndex == newIndex)
 			return;
 
 		doc.Layers.MoveLayer (oldIndex, newIndex);
-		doc.History.PushNewItem (new MoveLayerHistoryItem (command.IconName!, command.Label, oldIndex, newIndex));
+		doc.History.PushNewItem (new MoveLayerHistoryItem (icon, text, oldIndex, newIndex));
+	}
+
+	/// <summary>
+	/// If the user presses the Ctrl key, the buttons move the layer to the top or to the bottom.
+	/// The shortcut keys of the commands also contain the Alt key.
+	/// </summary>
+	private static bool IsControlClick ()
+	{
+		Gdk.ModifierType modifiers = Gdk.Display.GetDefault ()?.GetDefaultSeat ()?.GetKeyboard ()?.GetModifierState () ?? 0;
+		return modifiers.IsControlPressed () && !modifiers.IsAltPressed ();
 	}
 
 	private void HandleToggleVisibilityActivated (object sender, EventArgs e)
@@ -487,6 +513,11 @@ public sealed class LayerActions
 
 	private void HandlePintaCoreActionsLayersMoveLayerUpActivated (object sender, EventArgs e)
 	{
+		if (IsControlClick ()) {
+			MoveLayerToTop.Activate ();
+			return;
+		}
+
 		Document doc = workspace.ActiveDocument;
 
 		tools.Commit ();
@@ -503,6 +534,11 @@ public sealed class LayerActions
 
 	private void HandlePintaCoreActionsLayersMoveLayerDownActivated (object sender, EventArgs e)
 	{
+		if (IsControlClick ()) {
+			MoveLayerToBottom.Activate ();
+			return;
+		}
+
 		Document doc = workspace.ActiveDocument;
 
 		tools.Commit ();
