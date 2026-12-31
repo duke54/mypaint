@@ -14,7 +14,7 @@ public enum ShapeFillStyle
 /// <summary>
 /// Describes everything that determines the appearance of a shape on the canvas.
 /// </summary>
-public sealed record ShapeDrawing
+internal sealed record ShapeDrawing : ILayerObject
 {
 	public required ShapeDefinition Shape { get; init; }
 	public required ShapeBox Box { get; init; }
@@ -41,17 +41,17 @@ public sealed record ShapeDrawing
 	public required int CornerSize { get; init; }
 	public required bool UseAntialiasing { get; init; }
 
-	/// <summary>
-	/// The blend mode, or null if the shape replaces the content of the layer.
-	/// </summary>
 	public required BlendMode? BlendMode { get; init; }
+	public required DocumentSelection? Clip { get; init; }
+
+	public string LayerName => Shape.Name;
 
 	private bool HasOutline => Style != ShapeFillStyle.Fill;
 
 	/// <summary>
 	/// Calculates the outline with the coordinates of the canvas.
 	/// </summary>
-	public ShapePath CreatePath ()
+	private ShapePath CreatePath ()
 	{
 		double width = Math.Abs (Box.Width);
 		double height = Math.Abs (Box.Height);
@@ -68,23 +68,12 @@ public sealed record ShapeDrawing
 			.Transform (p => box.ToCanvas (new (scaleX * (p.X - width / 2), scaleY * (p.Y - height / 2))));
 	}
 
-	/// <summary>
-	/// Draws the shape with its colors.
-	/// </summary>
-	public void Draw (Context g, ShapePath path)
+	public LayerObjectImage CreateImage ()
 	{
+		ShapePath path = CreatePath ();
 		ToolFill outline = new (OutlineColor, FillColor, FillPattern);
 		ToolFill area = new (FillColor, OutlineColor, FillPattern);
-		Draw (g, path, HasOutline ? area : outline, outline);
-	}
-
-	/// <summary>
-	/// Draws the area that is covered by the shape.
-	/// </summary>
-	public void DrawCoverage (Context g, ShapePath path)
-	{
-		Color opaque = new (0, 0, 0, 1);
-		Draw (g, path, opaque, opaque);
+		return new (GetArea (path), g => Draw (g, path, HasOutline ? area : outline, outline));
 	}
 
 	private void Draw (Context g, ShapePath path, ToolFill area, ToolFill outline)
@@ -113,7 +102,7 @@ public sealed record ShapeDrawing
 	/// <summary>
 	/// Calculates which pixels can be changed by the drawing.
 	/// </summary>
-	public RectangleI GetArea (ShapePath path)
+	private RectangleI GetArea (ShapePath path)
 	{
 		if (!HasOutline)
 			return Enlarge (path.Bounds);

@@ -38,7 +38,6 @@ public sealed class UserLayer : Layer
 {
 	//Special layers to be drawn on to keep things editable by drawing them separately from the UserLayers.
 	internal Collection<ReEditableLayer> ReEditableLayers { get; } = [];
-	public ReEditableLayer TextLayer { get; }
 
 	//Call the base class constructor and setup the engines.
 	public UserLayer (ImageSurface surface)
@@ -54,16 +53,7 @@ public sealed class UserLayer : Layer
 	)
 		: base (surface, hidden, opacity, name)
 	{
-		TextEngine = new TextEngine ();
-		TextLayer = new ReEditableLayer (this);
 	}
-
-	//Stores most of the editable text's data, including the text itself.
-	public TextEngine TextEngine { get; internal set; }
-
-	//Rectangular boundary surrounding the editable text.
-	public RectangleI TextBounds { get; set; } = RectangleI.Zero;
-	public RectangleI PreviousTextBounds { get; set; } = RectangleI.Zero;
 
 	public override void ApplyTransform (
 		Matrix xform,

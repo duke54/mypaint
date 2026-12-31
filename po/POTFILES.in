@@ -87,6 +87,7 @@ Pinta.Core/Classes/Point.cs
 Pinta.Core/Classes/RandomSeed.cs
 Pinta.Core/Classes/Re-editable/ReEditableLayer.cs
 Pinta.Core/Classes/Re-editable/Text/TextEngine.cs
+Pinta.Core/Classes/Re-editable/Text/TextFormat.cs
 Pinta.Core/Classes/Re-editable/Text/TextLayout.cs
 Pinta.Core/Classes/Re-editable/Text/TextPosition.cs
 Pinta.Core/Classes/Rectangle.cs
@@ -119,7 +120,6 @@ Pinta.Core/Enumerations/HatchPattern.cs
 Pinta.Core/Enumerations/MouseButton.cs
 Pinta.Core/Enumerations/ResamplingMode.cs
 Pinta.Core/Enumerations/TextAlignment.cs
-Pinta.Core/Enumerations/TextMode.cs
 Pinta.Core/Enumerations/TransformSampling.cs
 Pinta.Core/EventArgs/BrushEventArgs.cs
 Pinta.Core/EventArgs/CanvasInvalidatedEventArgs.cs
@@ -184,7 +184,6 @@ Pinta.Core/HistoryItems/ResolutionHistoryItem.cs
 Pinta.Core/HistoryItems/SelectionHistoryItem.cs
 Pinta.Core/HistoryItems/SimpleHistoryItem.cs
 Pinta.Core/HistoryItems/SwapLayersHistoryItem.cs
-Pinta.Core/HistoryItems/TextHistoryItem.cs
 Pinta.Core/HistoryItems/UpdateLayerPropertiesHistoryItem.cs
 Pinta.Core/ImageFormats/BmpExporter.cs
 Pinta.Core/ImageFormats/ConfigurableExporter.cs
@@ -257,6 +256,7 @@ Pinta.Core/Recovery/RecoveryFile.cs
 Pinta.Core/Recovery/RecoveryManager.cs
 Pinta.Core/SettingNames.cs
 Pinta.Core/Widgets/FillPatternPicker.cs
+Pinta.Core/Widgets/FontPicker.cs
 Pinta.Core/Widgets/ToolBarDropDownButton.cs
 Pinta.Core/Widgets/ToolSelectorButton.cs
 Pinta.Docking/DockNotebook.cs
@@ -420,6 +420,7 @@ Pinta.Tools/Drawing/BrushTip.cs
 Pinta.Tools/Drawing/DrawingHistoryItem.cs
 Pinta.Tools/Drawing/FloodRegion.cs
 Pinta.Tools/Drawing/LayerDrawing.cs
+Pinta.Tools/Drawing/LayerObject.cs
 Pinta.Tools/Drawing/SmoothBrushStroke.cs
 Pinta.Tools/Drawing/StrokePoint.cs
 Pinta.Tools/Editable/EditEngines/ArrowedEditEngine.cs
@@ -458,6 +459,8 @@ Pinta.Tools/Shapes/ShapePath.cs
 Pinta.Tools/Shapes/ShapePathBuilder.cs
 Pinta.Tools/Shapes/ShapePathParser.cs
 Pinta.Tools/Shapes/ShapePicker.cs
+Pinta.Tools/Text/TextDrawing.cs
+Pinta.Tools/Text/TextEditHandle.cs
 Pinta.Tools/ToolDefaults.cs
 Pinta.Tools/Tools/BaseBrushTool.cs
 Pinta.Tools/Tools/BaseTransformTool.cs

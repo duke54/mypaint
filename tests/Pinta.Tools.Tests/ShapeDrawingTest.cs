@@ -93,13 +93,14 @@ internal sealed class ShapeDrawingTest
 		CornerSize = 0,
 		UseAntialiasing = true,
 		BlendMode = BlendMode.Normal,
+		Clip = null,
 	};
 
 	private static ImageSurface Draw (ShapeDrawing drawing)
 	{
 		ImageSurface surface = CairoExtensions.CreateImageSurface (Format.Argb32, 40, 40);
 		using Context g = new (surface);
-		drawing.Draw (g, drawing.CreatePath ());
+		drawing.CreateImage ().Draw (g);
 		return surface;
 	}
 
@@ -152,7 +153,7 @@ internal sealed class ShapeDrawingTest
 			ShapeDrawing drawing = CreateDrawing (shape.Id, ShapeFillStyle.FillAndOutline, lineWidth);
 			drawing = drawing with { Box = drawing.Box with { Angle = angle, Width = -drawing.Box.Width } };
 
-			RectangleI area = drawing.GetArea (drawing.CreatePath ());
+			RectangleI area = drawing.CreateImage ().Area;
 
 			using ImageSurface surface = Draw (drawing);
 			ReadOnlySpan<ColorBgra> pixels = surface.GetReadOnlyPixelData ();

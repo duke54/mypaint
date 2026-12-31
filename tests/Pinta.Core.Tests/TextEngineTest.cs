@@ -261,4 +261,145 @@ internal sealed class TextEngineTest
 		engine.PerformDown (false);
 		Assert.That (engine.CurrentPosition, Is.EqualTo (new TextPosition (1, 2)));
 	}
+
+	private static TextFormat CreateFormat (double size) => TextFormat.Default with { FontSize = size };
+
+	private static TextEngine CreateEngine (string text)
+	{
+		TextEngine engine = new ();
+		engine.SetContent (TextContent.Empty, CreateFormat (10));
+		engine.InsertText (text);
+		return engine;
+	}
+
+	private static void AssertRuns (TextEngine engine, params (string Text, double Size)[] expected)
+		=> Assert.That (engine.Content.Runs.Select (run => (run.Text, run.Format.FontSize)), Is.EqualTo (expected));
+
+	[Test]
+	public void ChangeFormatOfSelection ()
+	{
+		TextEngine engine = CreateEngine ("one two\nthree");
+		engine.SetCursorPosition (new TextPosition (0, 5), true);
+		engine.SelectWord ();
+		Assert.That (engine.SelectedText, Is.EqualTo ("two"));
+
+		engine.ChangeFormat (format => format with { FontSize = 20 });
+		AssertRuns (engine, ("one ", 10), ("two", 20), ("\nthree", 10));
+
+		// The selection remains, so the format can be changed again.
+		engine.ChangeFormat (format => format with { FontSize = 30 });
+		AssertRuns (engine, ("one ", 10), ("two", 30), ("\nthree", 10));
+	}
+
+	[Test]
+	public void ChangeFormatWithoutSelection ()
+	{
+		TextEngine engine = CreateEngine ("one two");
+		engine.SelectWord ();
+		engine.ChangeFormat (format => format with { FontSize = 20 });
+		engine.PerformEnd (false, false);
+
+		// Only the changed property is replaced in the whole text.
+		engine.ChangeFormat (format => format with { IsBold = true });
+
+		AssertRuns (engine, ("one ", 10), ("two", 20));
+		Assert.That (engine.Content.Runs.All (run => run.Format.IsBold), Is.True);
+	}
+
+	[Test]
+	public void TypedTextUsesTheFormatAtTheCursor ()
+	{
+		TextEngine engine = CreateEngine ("one two");
+		engine.SelectWord ();
+		engine.ChangeFormat (format => format with { FontSize = 20 });
+
+		engine.PerformEnd (false, false);
+		engine.InsertText ("X");
+		AssertRuns (engine, ("one ", 10), ("twoX", 20));
+
+		engine.PerformHome (false, false);
+		engine.InsertText ("Y");
+		AssertRuns (engine, ("Yone ", 10), ("twoX", 20));
+
+		// The replacement of a selected text keeps its format.
+		engine.PerformEnd (false, false);
+		engine.SelectWord ();
+		engine.InsertText ("Z");
+		AssertRuns (engine, ("Yone ", 10), ("Z", 20));
+	}
+
+	[Test]
+	public void EmptyTextKeepsTheFormat ()
+	{
+		TextEngine engine = CreateEngine ("one");
+		engine.ChangeFormat (format => format with { FontSize = 20 });
+		engine.SelectAll ();
+		engine.PerformDelete ();
+		Assert.That (engine.IsEmpty, Is.True);
+
+		engine.InsertText ("two");
+		AssertRuns (engine, ("two", 20));
+	}
+
+	[Test]
+	public void InsertSeveralLines ()
+	{
+		TextEngine engine = CreateEngine ("ab");
+		engine.PerformLeft (false, false);
+		engine.InsertText ("1\r\n\r\n2");
+
+		Assert.That (engine.Lines, Is.EqualTo (new[] { "a1", "", "2b" }));
+		Assert.That (engine.CurrentPosition, Is.EqualTo (new TextPosition (2, 1)));
+	}
+
+	[Test]
+	public void ReplacedContentMovesTheCursor ()
+	{
+		TextEngine engine = CreateEngine ("one two three");
+		TextContent before = engine.Content;
+
+		engine.SetCursorPosition (new TextPosition (0, 7), true);
+		engine.PerformBackspace (false);
+		engine.PerformBackspace (false);
+		engine.PerformEnd (false, false);
+
+		engine.SetContent (before, CreateFormat (10));
+
+		Assert.That (engine.ToString (), Is.EqualTo ("one two three"));
+		Assert.That (engine.CurrentPosition, Is.EqualTo (new TextPosition (0, 7)));
+	}
+
+	[Test]
+	public void BytePositions ()
+	{
+		TextEngine engine = CreateEngine ("aé😀\nb");
+
+		foreach ((TextPosition position, int index) in new[] {
+			(new TextPosition (0, 0), 0),
+			(new TextPosition (0, 1), 1),
+			(new TextPosition (0, 2), 3),
+			(new TextPosition (0, 4), 7),
+			(new TextPosition (1, 0), 8),
+			(new TextPosition (1, 1), 9),
+		}) {
+			Assert.That (engine.PositionToUTF8Index (position), Is.EqualTo (index));
+			Assert.That (engine.UTF8IndexToPosition (index), Is.EqualTo (position));
+		}
+	}
+
+	[Test]
+	public void CloneIsIndependent ()
+	{
+		TextEngine engine = CreateEngine ("one two");
+		engine.SelectWord ();
+
+		TextEngine clone = engine.Clone ();
+		Assert.That (clone.SelectedText, Is.EqualTo ("two"));
+
+		clone.InsertText ("X");
+		clone.ChangeFormat (format => format with { FontSize = 20 });
+
+		Assert.That (engine.ToString (), Is.EqualTo ("one two"));
+		AssertRuns (engine, ("one two", 10));
+	}
 }

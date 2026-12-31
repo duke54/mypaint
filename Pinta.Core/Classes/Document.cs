@@ -196,8 +196,6 @@ public sealed class Document
 
 	public DocumentWorkspace Workspace { get; }
 
-	public delegate void LayerCloneEvent ();
-
 	public RectangleI ClampToImageSize (RectangleI r)
 	{
 		int x = Math.Clamp (r.X, 0, ImageSize.Width);
@@ -501,14 +499,6 @@ public sealed class Document
 		return actions.File.RaiseSaveDocument (this, saveAs);
 	}
 
-	/// <summary>
-	/// Signal to the TextTool that an ImageSurface was cloned.
-	/// </summary>
-	public void SignalSurfaceCloned ()
-	{
-		LayerCloned?.Invoke ();
-	}
-
 	private void OnIsDirtyChanged ()
 	{
 		IsDirtyChanged?.Invoke (this, EventArgs.Empty);
@@ -526,6 +516,5 @@ public sealed class Document
 
 	public event EventHandler? IsDirtyChanged;
 	public event EventHandler? Renamed;
-	public event LayerCloneEvent? LayerCloned;
 	public event EventHandler? SelectionChanged;
 }

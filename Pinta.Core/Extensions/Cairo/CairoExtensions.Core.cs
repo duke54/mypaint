@@ -41,9 +41,6 @@ partial class CairoExtensions
 {
 	public static ImageSurface Clone (this ImageSurface surf)
 	{
-		if (PintaCore.Workspace.HasOpenDocuments)
-			PintaCore.Workspace.ActiveDocument.SignalSurfaceCloned ();
-
 		ImageSurface newsurf = CreateImageSurface (
 			surf.Format,
 			surf.Width,

@@ -1,12 +1,28 @@
-/////////////////////////////////////////////////////////////////////////////////
-// Paint.NET                                                                   //
-// Copyright (C) dotPDN LLC, Rick Brewster, Tom Jackson, and contributors.     //
-// Portions Copyright (C) Microsoft Corporation. All Rights Reserved.          //
-// See license-pdn.txt for full licensing and attribution details.             //
-//                                                                             //
-// Ported to Pinta by: Olivier Dufour <olivier.duff@gmail.com>                 //
-//                     Jonathan Pobst <monkey@jpobst.com>                      //
-/////////////////////////////////////////////////////////////////////////////////
+//
+// TextEngine.cs
+//
+// Author:
+//       Olivier Dufour <olivier.duff@gmail.com>
+//
+// Copyright (c) 2010 Olivier Dufour
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
 
 using System;
 using System.Collections.Generic;
@@ -15,50 +31,35 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Cairo;
 
 namespace Pinta.Core;
 
+/// <summary>
+/// A text editor with a cursor and a selection, in which each character has a format.
+/// </summary>
 public sealed partial class TextEngine
 {
-	private List<string> lines;
+	private const char LINE_BREAK = '\n';
 
-	private TextPosition current_pos;
-	private TextPosition selection_start;
+	/// <summary>
+	/// The text, in which the lines are separated by <see cref="LINE_BREAK"/>.
+	/// </summary>
+	private string text;
 
-	public Pango.FontDescription Font { get; private set; } = Pango.FontDescription.New ();
+	/// <summary>
+	/// The format of each character of the text, including the line breaks.
+	/// </summary>
+	private readonly List<TextFormat> formats;
 
-	private Color primary_color = new (0, 0, 0);
+	/// <summary>
+	/// The index of the character after the cursor.
+	/// </summary>
+	private int cursor;
 
-	private Color secondary_color = new (0, 0, 0);
-	public Color PrimaryColor {
-		get => primary_color;
-		set {
-			primary_color = new (value.R, value.G, value.B, value.A);
-			OnModified ();
-		}
-	}
-
-	public Color SecondaryColor {
-		get => secondary_color;
-		set {
-			secondary_color = new (value.R, value.G, value.B, value.A);
-			OnModified ();
-		}
-	}
-
-	public TextAlignment Alignment { get; private set; }
-	public bool Underline { get; private set; }
-	public bool Strikethrough { get; private set; }
-
-	public TextPosition CurrentPosition => current_pos;
-
-	public int LineCount => lines.Count;
-
-	public TextMode State { get; set; }
-	public PointI Origin { get; set; }
-
-	public event EventHandler? Modified;
+	/// <summary>
+	/// The other end of the selection. If nothing is selected, this is the position of the cursor.
+	/// </summary>
+	private int anchor;
 
 	public TextEngine ()
 		: this ([string.Empty])
@@ -66,335 +67,372 @@ public sealed partial class TextEngine
 
 	public TextEngine (IEnumerable<string> lines)
 	{
-		this.lines = new (lines);
-		State = TextMode.Unchanged;
-	}
-
-	public void Clear ()
-	{
-		lines.Clear ();
-		lines.Add (string.Empty);
-		State = TextMode.Unchanged;
-
-		current_pos = new TextPosition (0, 0);
-		ClearSelection ();
-
-		Origin = PointI.Zero;
-
-		OnModified ();
+		text = string.Join (LINE_BREAK, lines);
+		formats = [.. Enumerable.Repeat (TextFormat.Default, text.Length)];
+		TypingFormat = TextFormat.Default;
 	}
 
 	/// <summary>
-	/// Performs a deep clone of the TextEngine instance and returns the clone.
+	/// Creates an independent copy.
 	/// </summary>
-	/// <returns>A clone of this TextEngine instance.</returns>
 	public TextEngine Clone ()
 	{
-		TextEngine clonedTE = new () {
-			lines = [.. lines],
-			State = State,
-			current_pos = current_pos,
-			selection_start = selection_start,
-			Font = Font.Copy ()!, // NRT: pango_font_description_copy only returns null when given nullptr
-			PrimaryColor = primary_color,
-			SecondaryColor = secondary_color,
-			Alignment = Alignment,
-			Underline = Underline,
-			Strikethrough = Strikethrough,
-			Origin = new PointI (Origin.X, Origin.Y)
-		};
-
-		//The rest of the variables are calculated on the spot.
-
-		return clonedTE;
+		TextEngine result = new ();
+		result.SetContent (Content, TypingFormat);
+		result.cursor = cursor;
+		result.anchor = anchor;
+		result.TypingFormat = TypingFormat;
+		return result;
 	}
 
-	public bool IsEmpty ()
-	{
-		return (lines.Count == 0 || (lines.Count == 1 && lines[0] == string.Empty));
-	}
+	/// <summary>
+	/// The format of characters that are inserted. It follows the character before the cursor.
+	/// </summary>
+	public TextFormat TypingFormat { get; private set; }
 
-	public IReadOnlyList<string> Lines
-		=> lines;
+	/// <summary>
+	/// The text with its formats.
+	/// </summary>
+	public TextContent Content => TextContent.Create (text, formats);
+
+	public bool IsEmpty => text.Length == 0;
+
+	public bool HasSelection => anchor != cursor;
+
+	public string SelectedText => text[SelectionStart..SelectionEnd];
+
+	public TextPosition CurrentPosition => ToPosition (cursor);
+
+	public string[] Lines => text.Split (LINE_BREAK);
+
+	public int LineCount => 1 + text.Count (c => c == LINE_BREAK);
+
+	private int SelectionStart => Math.Min (cursor, anchor);
+	private int SelectionEnd => Math.Max (cursor, anchor);
 
 	public override string ToString ()
-		=> string.Join (Environment.NewLine, lines);
+		=> string.Join (Environment.NewLine, Lines);
 
-	public KeyValuePair<TextPosition, TextPosition>[] SelectionRegions {
+	/// <summary>
+	/// The parts of the lines that are selected.
+	/// </summary>
+	public IReadOnlyList<(TextPosition Start, TextPosition End)> SelectionRegions {
 		get {
-			List<KeyValuePair<TextPosition, TextPosition>> regions = [];
+			if (!HasSelection)
+				return [];
 
-			TextPosition start = TextPosition.Min (current_pos, selection_start);
-			TextPosition end = TextPosition.Max (current_pos, selection_start);
+			List<(TextPosition, TextPosition)> regions = [];
+			string[] lines = Lines;
+			TextPosition start = ToPosition (SelectionStart);
+			TextPosition end = ToPosition (SelectionEnd);
 
-			TextPosition p1, p2;
+			for (int line = start.Line; line <= end.Line; line++) {
+				regions.Add ((
+					new TextPosition (line, line == start.Line ? start.Offset : 0),
+					new TextPosition (line, line == end.Line ? end.Offset : lines[line].Length)));
+			}
 
-			p1 = start;
-			ForeachLine (start, end, (currentLinePos, strpos, endpos) => {
-				p2 = new TextPosition (currentLinePos, endpos);
-				regions.Add (new KeyValuePair<TextPosition, TextPosition> (p1, p2));
-				if (currentLinePos + 1 < lines.Count)
-					p1 = new TextPosition (currentLinePos + 1, 0);
-			});
-
-			return [.. regions];
+			return regions;
 		}
+	}
+
+	/// <summary>
+	/// Replaces the text. The cursor is placed at the end of the part that is different.
+	/// </summary>
+	/// <param name="typingFormat">The format of characters that are inserted if the text is empty.</param>
+	public void SetContent (TextContent content, TextFormat typingFormat)
+	{
+		string old = text;
+
+		text = content.Text;
+		formats.Clear ();
+		foreach (TextRun run in content.Runs)
+			formats.AddRange (Enumerable.Repeat (run.Format, run.Text.Length));
+
+		int equalAtEnd = 0;
+		int limit = Math.Min (old.Length, text.Length);
+		while (equalAtEnd < limit && old[^(equalAtEnd + 1)] == text[^(equalAtEnd + 1)])
+			equalAtEnd++;
+
+		cursor = old == text ? Math.Min (cursor, text.Length) : text.Length - equalAtEnd;
+		TypingFormat = typingFormat;
+		ClearSelection ();
 	}
 
 	public void SetCursorPosition (TextPosition position, bool clearSelection)
 	{
-		current_pos = position;
+		cursor = ToIndex (position);
 
 		if (clearSelection)
 			ClearSelection ();
+		else
+			UpdateTypingFormat ();
 	}
 
-	public void SetFont (Pango.FontDescription font, TextAlignment alignment, bool underline, bool strikethrough = false)
+	#region Formats
+
+	/// <summary>
+	/// The format of the selected text, or of the text at the cursor if nothing is selected.
+	/// </summary>
+	public TextFormat CurrentFormat => HasSelection ? formats[SelectionStart] : TypingFormat;
+
+	/// <summary>
+	/// Changes the format of the selected text, or of the whole text if nothing is selected.
+	/// </summary>
+	public void ChangeFormat (Func<TextFormat, TextFormat> change)
 	{
-		Font = font;
-		Alignment = alignment;
-		Underline = underline;
-		Strikethrough = strikethrough;
-		OnModified ();
+		int start = HasSelection ? SelectionStart : 0;
+		int end = HasSelection ? SelectionEnd : text.Length;
+
+		// Successive characters with the same format share one object.
+		TextFormat? last = null;
+		TextFormat? lastChanged = null;
+
+		for (int i = start; i < end; i++) {
+
+			if (lastChanged is null || formats[i] != last) {
+				last = formats[i];
+				lastChanged = change (last);
+			}
+
+			formats[i] = lastChanged;
+		}
+
+		TypingFormat = change (TypingFormat);
 	}
 
+	private void UpdateTypingFormat ()
+	{
+		if (text.Length == 0)
+			return;
+
+		// At the beginning of a line, the first character of this line is more relevant than the line break.
+		bool isLineStart = cursor == 0 || text[cursor - 1] == LINE_BREAK;
+		bool isLineEnd = cursor == text.Length || text[cursor] == LINE_BREAK;
+
+		TypingFormat = formats[isLineStart && !isLineEnd ? cursor : Math.Max (cursor - 1, 0)];
+	}
+
+	#endregion
+
+	#region Changes
+
+	/// <summary>
+	/// Replaces the selected text, or inserts the text at the cursor.
+	/// </summary>
+	/// <param name="str">The text. It can have several lines.</param>
 	public void InsertText (string str)
 	{
-		if (HasSelection ())
-			DeleteSelection ();
+		TextFormat format = CurrentFormat;
 
-		lines[current_pos.Line] = lines[current_pos.Line].Insert (current_pos.Offset, str);
-		State = TextMode.Uncommitted;
-		current_pos = current_pos.WithOffset (current_pos.Offset + str.Length);
-		selection_start = current_pos;
+		DeleteSelection ();
 
-		OnModified ();
+		str = str.ReplaceLineEndings (LINE_BREAK.ToString ());
+		text = text.Insert (cursor, str);
+		formats.InsertRange (cursor, Enumerable.Repeat (format, str.Length));
+		cursor += str.Length;
+		anchor = cursor;
+		TypingFormat = format;
 	}
 
 	public void PerformEnter ()
-	{
-		if (HasSelection ())
-			DeleteSelection ();
-
-		string currentLine = lines[current_pos.Line];
-
-		if (current_pos.Offset == currentLine.Length) {
-			// If we are at the end of a line, insert an empty line at the next line
-			lines.Insert (current_pos.Line + 1, string.Empty);
-		} else {
-			lines.Insert (current_pos.Line + 1, currentLine[current_pos.Offset..]);
-			lines[current_pos.Line] = lines[current_pos.Line][..current_pos.Offset];
-		}
-
-		State = TextMode.Uncommitted;
-
-		current_pos = new (
-			line: current_pos.Line + 1,
-			offset: 0);
-		selection_start = current_pos;
-		OnModified ();
-	}
-
-	private int FindPreviousWordOffset (string currentLine)
-	{
-		return FindWords (currentLine)
-			.Where (i => i < current_pos.Offset)
-			.DefaultIfEmpty (0)
-			.Last ();
-	}
-
-	private int FindNextWordOffset (string currentLine)
-	{
-		return FindWords (currentLine)
-			.Where (i => i > current_pos.Offset)
-			.DefaultIfEmpty (currentLine.Length)
-			.First ();
-	}
+		=> InsertText (LINE_BREAK.ToString ());
 
 	public void PerformBackspace (bool control)
 	{
-		if (HasSelection ()) {
-			DeleteSelection ();
+		if (DeleteSelection ())
 			return;
+
+		TextPosition position = ToPosition (cursor);
+		int start;
+
+		if (position.Offset == 0) {
+			// Join the line with the previous line.
+			start = Math.Max (cursor - 1, 0);
+		} else if (control) {
+			start = ToIndex (position.WithOffset (FindPreviousWordOffset (Lines[position.Line], position.Offset)));
+		} else {
+			start = FindPreviousTextElement (position);
 		}
 
-		if (current_pos.Offset == 0 && current_pos.Line > 0) {
-			// We're at the beginning of a line and there's
-			// a line above us, go to the end of the prior line
-			int prevLength = lines[current_pos.Line - 1].Length;
-			lines[current_pos.Line - 1] += lines[current_pos.Line];
-			lines.RemoveAt (current_pos.Line);
-			current_pos = new (
-				line: current_pos.Line - 1,
-				offset: prevLength);
-		} else if (current_pos.Offset > 0) {
-			// We're in the middle of a line
-			if (control) {
-				// Delete the previous word.
-				string currentLine = lines[current_pos.Line];
-				int newOffset = FindPreviousWordOffset (currentLine);
-				while (current_pos.Offset > newOffset) {
-					RemoveNextTextElement (-1);
-				}
-			} else {
-				// Delete the previous text element.
-				RemoveNextTextElement (-1);
-			}
-		}
-
-		selection_start = current_pos;
-		State = TextMode.Uncommitted;
-		OnModified ();
+		Delete (start, cursor);
 	}
 
 	public void PerformDelete ()
 	{
-		if (HasSelection ()) {
-			DeleteSelection ();
+		if (DeleteSelection ())
 			return;
-		}
 
-		string currentLine = lines[current_pos.Line];
-		if (current_pos.Offset < currentLine.Length) {
-			// In the middle of a line - delete the next text element.
-			RemoveNextTextElement (0);
-		} else if (current_pos.Line < lines.Count - 1) {
-			// End of a line - merge strings.
-			lines[current_pos.Line] += lines[current_pos.Line + 1];
-			lines.RemoveAt (current_pos.Line + 1);
-		}
+		if (cursor < text.Length)
+			Delete (cursor, FindNextTextElement (ToPosition (cursor)));
+	}
 
-		State = TextMode.Uncommitted;
-		OnModified ();
+	/// <returns>Whether text was selected.</returns>
+	public bool DeleteSelection ()
+	{
+		if (!HasSelection)
+			return false;
+
+		Delete (SelectionStart, SelectionEnd);
+		return true;
+	}
+
+	private void Delete (int start, int end)
+	{
+		// If everything is deleted, the format is kept for the next text.
+		TextFormat format = start < end ? formats[start] : TypingFormat;
+
+		text = text.Remove (start, end - start);
+		formats.RemoveRange (start, end - start);
+		cursor = start;
+		TypingFormat = format;
+		ClearSelection ();
+	}
+
+	#endregion
+
+	#region Cursor
+
+	public void SelectAll ()
+	{
+		anchor = 0;
+		cursor = text.Length;
+		UpdateTypingFormat ();
+	}
+
+	/// <summary>
+	/// Selects the word at the cursor, or the characters between two words.
+	/// </summary>
+	public void SelectWord ()
+	{
+		TextPosition position = ToPosition (cursor);
+		string line = Lines[position.Line];
+
+		Match? match = FindWordsAndGapsRegex ()
+			.Matches (line)
+			.LastOrDefault (m => m.Index <= position.Offset && position.Offset <= m.Index + m.Length);
+
+		if (match is null)
+			return;
+
+		anchor = ToIndex (position.WithOffset (match.Index));
+		cursor = anchor + match.Length;
+		UpdateTypingFormat ();
+	}
+
+	public void SelectLine ()
+	{
+		TextPosition position = ToPosition (cursor);
+		anchor = ToIndex (position.WithOffset (0));
+		cursor = anchor + Lines[position.Line].Length;
+		UpdateTypingFormat ();
 	}
 
 	public void PerformLeft (bool control, bool shift)
 	{
-		// Move caret to the left, or to the previous line
-		if (current_pos.Offset > 0) {
-			string currentLine = lines[current_pos.Line];
-			if (control) {
-				// Move to the beginning of the previous word.
-				int newOffset = FindPreviousWordOffset (currentLine);
-				current_pos = current_pos.WithOffset (newOffset);
-			} else {
-				(var elements, var elementIndex) = FindTextElementIndex (currentLine, current_pos.Offset);
-				current_pos = current_pos.WithOffset (elements[elementIndex - 1]);
-			}
-		} else if (current_pos.Offset == 0 && current_pos.Line > 0) {
-			current_pos = new (
-				line: current_pos.Line - 1,
-				offset: lines[current_pos.Line - 1].Length);
-		}
+		TextPosition position = ToPosition (cursor);
 
-		if (!shift)
-			ClearSelection ();
+		// Without the Shift key, a selection is left at its beginning.
+		if (HasSelection && !shift && !control)
+			cursor = SelectionStart;
+		else if (position.Offset == 0)
+			cursor = Math.Max (cursor - 1, 0);
+		else if (control)
+			cursor = ToIndex (position.WithOffset (FindPreviousWordOffset (Lines[position.Line], position.Offset)));
+		else
+			cursor = FindPreviousTextElement (position);
+
+		FinishMovement (shift);
 	}
 
 	public void PerformRight (bool control, bool shift)
 	{
-		string currentLine = lines[current_pos.Line];
-		if (current_pos.Offset < currentLine.Length) {
-			if (control) {
-				// Move to the beginning of the next word.
-				int newOffset = FindNextWordOffset (currentLine);
-				current_pos = current_pos.WithOffset (newOffset);
-			} else {
-				// Move to the next text element.
-				(var elements, var elementIndex) = FindTextElementIndex (currentLine, current_pos.Offset);
-				int newOffset =
-					elementIndex < elements.Length - 1
-					? elements[elementIndex + 1]
-					: currentLine.Length;
-				current_pos = current_pos.WithOffset (newOffset);
-			}
+		TextPosition position = ToPosition (cursor);
+		string line = Lines[position.Line];
 
-		} else if (current_pos.Offset == currentLine.Length && current_pos.Line < lines.Count - 1) {
-			current_pos = new (
-				line: current_pos.Line + 1,
-				offset: 0);
-		}
+		if (HasSelection && !shift && !control)
+			cursor = SelectionEnd;
+		else if (control && position.Offset < line.Length)
+			cursor = ToIndex (position.WithOffset (FindNextWordOffset (line, position.Offset)));
+		else if (cursor < text.Length)
+			cursor = FindNextTextElement (position);
 
-		if (!shift)
-			ClearSelection ();
+		FinishMovement (shift);
 	}
 
 	public void PerformHome (bool control, bool shift)
 	{
-		// For Ctrl-Home, we go to the top line
-		if (control)
-			current_pos = current_pos.WithLine (0);
-
-		// Go to the beginning of the line
-		current_pos = current_pos.WithOffset (0);
-
-		if (!shift)
-			ClearSelection ();
+		cursor = control ? 0 : ToIndex (ToPosition (cursor).WithOffset (0));
+		FinishMovement (shift);
 	}
 
 	public void PerformEnd (bool control, bool shift)
 	{
-		// For Ctrl-End, we go to the last line
-		if (control)
-			current_pos = current_pos.WithLine (lines.Count - 1);
-
-		// Go to the end of the line
-		current_pos = current_pos.WithOffset (lines[current_pos.Line].Length);
-
-		if (!shift)
-			ClearSelection ();
+		TextPosition position = ToPosition (cursor);
+		cursor = control ? text.Length : ToIndex (position.WithOffset (Lines[position.Line].Length));
+		FinishMovement (shift);
 	}
 
 	public void PerformUp (bool shift)
 	{
-		if (current_pos.Line == 0)
-			return;
-
 		MoveToAdjacentLine (-1);
-
-		if (!shift)
-			ClearSelection ();
-
+		FinishMovement (shift);
 	}
 
 	public void PerformDown (bool shift)
 	{
-		if (current_pos.Line >= LineCount - 1)
+		MoveToAdjacentLine (1);
+		FinishMovement (shift);
+	}
+
+	private void FinishMovement (bool shift)
+	{
+		if (!shift)
+			anchor = cursor;
+
+		UpdateTypingFormat ();
+	}
+
+	private void ClearSelection ()
+	{
+		anchor = cursor;
+		UpdateTypingFormat ();
+	}
+
+	private void MoveToAdjacentLine (int lineOffset)
+	{
+		TextPosition position = ToPosition (cursor);
+		string[] lines = Lines;
+		int newLine = position.Line + lineOffset;
+
+		if (newLine < 0 || newLine >= lines.Length)
 			return;
 
-		MoveToAdjacentLine (1);
+		// Remain at the same text element index (if possible) when changing lines.
+		int elementIndex = FindTextElementIndex (lines[position.Line], position.Offset);
+		int[] elements = StringInfo.ParseCombiningCharacters (lines[newLine]);
 
-		if (!shift)
-			ClearSelection ();
+		cursor = ToIndex (new TextPosition (
+			line: newLine,
+			offset: elementIndex < elements.Length ? elements[elementIndex] : lines[newLine].Length));
 	}
+
+	#endregion
+
+	#region Clipboard
 
 	public void PerformCopy (Gdk.Clipboard clipboard)
 	{
 		// Note we could set the clipboard text to empty if nothing is selected,
 		// but this seems to crash on Windows (bug 2070035)
-		if (!HasSelection ())
-			return;
-
-		StringBuilder strbld = new ();
-
-		TextPosition start = TextPosition.Min (current_pos, selection_start);
-		TextPosition end = TextPosition.Max (current_pos, selection_start);
-		ForeachLine (start, end, (currentLinePos, strpos, endpos) => {
-			if (endpos - strpos > 0)
-				strbld.AppendLine (lines[currentLinePos][strpos..endpos]);
-			else if (endpos == strpos)
-				strbld.AppendLine ();
-		});
-		strbld.Remove (strbld.Length - Environment.NewLine.Length, Environment.NewLine.Length);
-
-		clipboard.SetText (strbld.ToString ());
+		if (HasSelection)
+			clipboard.SetText (SelectedText.ReplaceLineEndings ());
 	}
 
 	public void PerformCut (Gdk.Clipboard clipboard)
 	{
 		PerformCopy (clipboard);
-		if (HasSelection ())
-			DeleteSelection ();
+		DeleteSelection ();
 	}
 
 	/// <summary>
@@ -402,223 +440,97 @@ public sealed partial class TextEngine
 	/// </summary>
 	public async Task<bool> PerformPaste (Gdk.Clipboard clipboard)
 	{
-		string? txt;
+		string? pasted;
 		try {
-			txt = await clipboard.ReadTextAsync ();
+			pasted = await clipboard.ReadTextAsync ();
 		} catch (GLib.GException) {
 			// The clipboard probably contained an image.
 			return false;
 		}
 
-		if (string.IsNullOrEmpty (txt))
+		if (string.IsNullOrEmpty (pasted))
 			return false;
 
-		if (HasSelection ())
-			DeleteSelection ();
-
-		IReadOnlyList<string> ins_lines = txt.Split (
-			Environment.NewLine.ToCharArray (),
-			StringSplitOptions.RemoveEmptyEntries);
-		string endline = lines[current_pos.Line][current_pos.Offset..];
-		lines[current_pos.Line] = lines[current_pos.Line][..current_pos.Offset];
-		bool first = true;
-		foreach (string ins_txt in ins_lines) {
-			if (!first) {
-				int newLine = current_pos.Line + 1;
-				int newOffset = ins_txt.Length;
-				current_pos = new (
-					line: newLine,
-					offset: newOffset);
-				lines.Insert (newLine, ins_txt);
-			} else {
-				first = false;
-				lines[current_pos.Line] += ins_txt;
-				current_pos = current_pos.WithOffset (current_pos.Offset + ins_txt.Length);
-			}
-		}
-		lines[current_pos.Line] += endline;
-
-		selection_start = current_pos;
-		State = TextMode.Uncommitted;
-
-		OnModified ();
+		InsertText (pasted);
 
 		return true;
 	}
 
-	delegate void Action (int currentLine, int strartPosition, int endPosition);
+	#endregion
 
-	private void ForeachLine (TextPosition start, TextPosition end, Action action)
+	#region Positions
+
+	private TextPosition ToPosition (int index)
 	{
-		if (start.CompareTo (end) > 0)
-			throw new ArgumentException ("Invalid start position", nameof (start));
-
-		while (start.Line < end.Line) {
-			action (start.Line, start.Offset, lines[start.Line].Length);
-			start = new (
-				line: start.Line + 1,
-				offset: 0);
-		}
-
-		action (start.Line, start.Offset, end.Offset);
-	}
-
-	public TextPosition UTF8IndexToPosition (int index)
-	{
-		int current = 0;
-		int line = 0;
-		foreach (string s in lines) {
-
-			// It's past this line, move along
-			if (current + StringToUTF8Size (s) < index) {
-				current += StringToUTF8Size (s) + 1;
-				line++;
-				continue;
-			}
-
-			// It's in this line
-			int offset = index - current;
-			offset = UTF8OffsetToCharacterOffset (lines[line], offset);
-			return new (line, offset);
-		}
-
-		// It's below all of our lines, return the end of the last line
+		int lineStart = index == 0 ? 0 : text.LastIndexOf (LINE_BREAK, index - 1) + 1;
 		return new (
-			line: lines.Count - 1,
-			offset: lines[^1].Length);
+			line: text.AsSpan (0, lineStart).Count (LINE_BREAK),
+			offset: index - lineStart);
 	}
 
-	public int PositionToUTF8Index (TextPosition p)
+	private int ToIndex (TextPosition position)
 	{
 		int index = 0;
 
-		for (int i = 0; i < p.Line; i++)
-			index += StringToUTF8Size (lines[i]) + 1;
+		for (int i = 0; i < position.Line; i++)
+			index = text.IndexOf (LINE_BREAK, index) + 1;
 
-		index += StringToUTF8Size (lines[p.Line][..p.Offset]);
-
-		return index;
+		return index + position.Offset;
 	}
 
-	private static int StringToUTF8Size (string s)
+	/// <param name="index">The position in bytes that is used by Pango.</param>
+	public TextPosition UTF8IndexToPosition (int index)
 	{
-		UTF8Encoding enc = new ();
-		return (enc.GetBytes (s)).Length;
-	}
+		int current = 0;
+		int bytes = 0;
 
-	private static int UTF8OffsetToCharacterOffset (string s, int offset)
-	{
-		int i;
-		for (i = 0; i < offset; i++) {
-			if (StringToUTF8Size (s[..i]) >= offset) break;
+		while (bytes < index && current < text.Length) {
+			int length = char.IsSurrogatePair (text, current) ? 2 : 1;
+			bytes += Encoding.UTF8.GetByteCount (text.AsSpan (current, length));
+			current += length;
 		}
-		return i;
+
+		return ToPosition (current);
 	}
 
-	private void OnModified ()
-	{
-		Modified?.Invoke (this, EventArgs.Empty);
-	}
-
-	private void DeleteSelection ()
-	{
-		TextPosition start = TextPosition.Min (current_pos, selection_start);
-		TextPosition end = TextPosition.Max (current_pos, selection_start);
-
-		DeleteText (start, end);
-
-		current_pos = start;
-
-		ClearSelection ();
-	}
-
-	private void DeleteText (TextPosition start, TextPosition end)
-	{
-		if (start.CompareTo (end) >= 0)
-			throw new ArgumentException ("Invalid start position", nameof (start));
-
-		lines[start.Line] =
-			lines[start.Line][..start.Offset]
-			+ lines[end.Line][end.Offset..];
-
-		// If this was a multi-line delete, remove all lines in between,
-		// including the end line.
-		lines.RemoveRange (
-			start.Line + 1,
-			end.Line - start.Line);
-
-		State = TextMode.Uncommitted;
-
-		OnModified ();
-	}
-
-	private bool HasSelection ()
-	{
-		return selection_start != current_pos;
-	}
-
-	private void ClearSelection ()
-	{
-		selection_start = current_pos;
-	}
+	/// <returns>The position in bytes that is used by Pango.</returns>
+	public int PositionToUTF8Index (TextPosition p)
+		=> Encoding.UTF8.GetByteCount (text.AsSpan (0, ToIndex (p)));
 
 	/// <summary>
-	/// Returns a list of the char indices where each text element begins, along with
-	/// the element index corresponding to the specified character.
+	/// Returns the index of the text element that begins at the specified character.
 	/// </summary>
-	private static (int[], int) FindTextElementIndex (string s, int charIndex)
+	private static int FindTextElementIndex (string line, int offset)
 	{
-		var elements = StringInfo.ParseCombiningCharacters (s);
+		int[] elements = StringInfo.ParseCombiningCharacters (line);
 
 		// It's valid to position the caret after the last character in the line.
-		int elementIndex;
-		if (charIndex == s.Length)
-			elementIndex = elements.Length;
-		else {
-			elementIndex = Array.FindIndex (elements, i => i == charIndex);
-			if (elementIndex < 0)
-				throw new InvalidOperationException ("Text position is not at the beginning of a text element");
-		}
-
-		return (elements, elementIndex);
+		int index = Array.FindIndex (elements, i => i >= offset);
+		return index < 0 ? elements.Length : index;
 	}
 
-	/// <summary>
-	/// Remove the text element after the current position (plus the specified element offset, e.g. -1 for backspace).
-	/// </summary>
-	/// <param name="elementOffset"></param>
-	private void RemoveNextTextElement (int elementOffset)
+	private int FindPreviousTextElement (TextPosition position)
 	{
-		string line = lines[current_pos.Line];
-		StringInfo lineInfo = new (line);
-
-		(var elements, var elementIndex) = FindTextElementIndex (line, current_pos.Offset);
-		elementIndex += elementOffset;
-		string before = lineInfo.SubstringByTextElements (0, elementIndex);
-		string after = (elementIndex < elements.Length - 1) ? lineInfo.SubstringByTextElements (elementIndex + 1) : string.Empty;
-
-		lines[current_pos.Line] = before + after;
-		current_pos = current_pos.WithOffset (before.Length);
+		string line = Lines[position.Line];
+		int element = StringInfo.ParseCombiningCharacters (line).Last (i => i < position.Offset);
+		return ToIndex (position.WithOffset (element));
 	}
 
-	private void MoveToAdjacentLine (int lineOffset)
+	private int FindNextTextElement (TextPosition position)
 	{
-		string currentLine = lines[current_pos.Line];
-		string nextLine = lines[current_pos.Line + lineOffset];
+		string line = Lines[position.Line];
 
-		// Remain at the same text element index (if possible) when changing lines.
-		(_, var elementIndex) = FindTextElementIndex (currentLine, current_pos.Offset);
-		var nextLineElements = StringInfo.ParseCombiningCharacters (nextLine);
-
-		int newOffset =
-			elementIndex < nextLineElements.Length
-			? nextLineElements[elementIndex]
-			: nextLine.Length;
-
-		current_pos = new (
-			line: current_pos.Line + lineOffset,
-			offset: newOffset);
+		// The line break is the only element after the end of the line.
+		return position.Offset == line.Length
+			? cursor + 1
+			: cursor + StringInfo.GetNextTextElementLength (line, position.Offset);
 	}
+
+	private static int FindPreviousWordOffset (string line, int offset)
+		=> FindWords (line).LastOrDefault (i => i < offset, 0);
+
+	private static int FindNextWordOffset (string line, int offset)
+		=> FindWords (line).FirstOrDefault (i => i > offset, line.Length);
 
 	/// <summary>
 	/// Returns the index of the first character of each word in the line.
@@ -627,4 +539,8 @@ public sealed partial class TextEngine
 		=> FindWordsRegex ().Matches (s).Select (m => m.Index);
 
 	[GeneratedRegex (@"\b\w")] private static partial Regex FindWordsRegex ();
+
+	[GeneratedRegex (@"\w+|\W+")] private static partial Regex FindWordsAndGapsRegex ();
+
+	#endregion
 }

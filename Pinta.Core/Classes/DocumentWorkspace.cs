@@ -111,6 +111,17 @@ public sealed class DocumentWorkspace
 		}
 	}
 
+	/// <summary>
+	/// The part of the window in which the canvas is shown, in view coordinates. It can be larger than the image.
+	/// </summary>
+	public RectangleD VisibleViewArea {
+		get {
+			Gtk.Widget view = Canvas.Parent!;
+			view.TranslateCoordinates (Canvas, PointD.Zero, out PointD start);
+			return new (start.X, start.Y, view.GetWidth (), view.GetHeight ());
+		}
+	}
+
 	public DocumentHistory History { get; }
 
 	/// <summary>

@@ -437,26 +437,41 @@ internal sealed class SettingsDialog
 
 	private Adw.ActionRow CreateToolFontRow (ToolOption option)
 	{
-		Pango.FontDescription GetFont ()
-			=> Pango.FontDescription.FromString (ToolDefaults.GetDefault<string> (settings, option));
+		TextFormat GetFont ()
+			=> TextFormat.FromFontDescription (ToolDefaults.GetDefault<string> (settings, option));
 
-		Gtk.FontDialog dialog = Gtk.FontDialog.New ();
-		dialog.Modal = true;
+		TextFormat font = GetFont ();
 
-		Gtk.FontDialogButton button = Gtk.FontDialogButton.New (dialog);
-		button.Valign = Gtk.Align.Center;
-		button.UseFont = true;
-		button.FontDesc = GetFont ();
+		FontPicker picker = new (font.FontName) { Valign = Gtk.Align.Center };
 
-		Gtk.FontDialogButton.FontDescPropertyDefinition.Notify (button, (_, _) => {
-			if (button.FontDesc?.ToString () is string font)
-				SetToolOption (option, font);
-		});
-		tool_option_updates.Add (() => button.FontDesc = GetFont ());
+		Gtk.SpinButton size = Gtk.SpinButton.NewWithRange (1, 2000, 1);
+		size.Valign = Gtk.Align.Center;
+		size.TooltipText = Translations.GetString ("Font size");
+		size.Value = font.FontSize;
+
+		void Update ()
+		{
+			TextFormat changed = GetFont ();
+			picker.SelectedFont = changed.FontName;
+			size.Value = changed.FontSize;
+		}
+
+		void Save ()
+		{
+			TextFormat changed = new () { FontName = picker.SelectedFont, FontSize = size.Value };
+
+			if (changed.CreateFontDescription ().ToString () is string description)
+				SetToolOption (option, description);
+		}
+
+		picker.SelectedFontChanged += (_, _) => Save ();
+		size.OnValueChanged += (_, _) => Save ();
+		tool_option_updates.Add (Update);
 
 		Adw.ActionRow row = Adw.ActionRow.New ();
 		row.Title = option.Label;
-		row.AddSuffix (button);
+		row.AddSuffix (picker);
+		row.AddSuffix (size);
 		return row;
 	}
 

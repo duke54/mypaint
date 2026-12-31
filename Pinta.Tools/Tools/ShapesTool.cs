@@ -11,7 +11,7 @@ namespace Pinta.Tools;
 /// <summary>
 /// Draws a shape from a catalog. The shape can be moved, resized, rotated, and changed until it is finished.
 /// </summary>
-public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
+public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 {
 	internal const int DEFAULT_CORNER_SIZE = 10;
 
@@ -28,29 +28,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	/// <summary>
 	/// The shape that is being edited.
 	/// </summary>
-	private sealed class Editor
-	{
-		public required Document Document { get; init; }
-
-		/// <summary>
-		/// The content of the layer without the shape.
-		/// </summary>
-		public required ImageSurface Original { get; init; }
-		public required ShapeDrawing Drawing { get; set; }
-
-		/// <summary>
-		/// The area in which the shape has been drawn to the layer.
-		/// </summary>
-		public RectangleI DrawnArea { get; set; } = RectangleI.Zero;
-
-		/// <summary>
-		/// The part of the original content that was needed for the last history item.
-		/// </summary>
-		public LayerBackground? Background { get; set; }
-	}
-
-	private Editor? editor;
-	private DrawingHistoryItem<ShapeDrawing>? last_history_item;
+	private LayerObjectEditor<ShapeDrawing>? editor;
 
 	// The state of the current mouse operation.
 	private ShapeHandlePart drag_part;
@@ -81,7 +59,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	public override string Icon => Pinta.Resources.Icons.ToolShapes;
 	public override string WideIcon => Pinta.Resources.Icons.ToolShapesWide;
 	public override string StatusBarText => Translations.GetString (
-		"Click and drag to draw a shape. Hold Shift for regular proportions, and Ctrl or Alt to draw from the center." +
+		"Click and drag to draw a shape. It gets its own layer. Hold Shift for regular proportions, and Ctrl or Alt to draw from the center." +
 		"\nDrag the handles to resize the shape, drag inside of the shape to move it, or drag next to the shape to rotate it. Press Enter to finish.");
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_O);
 	public override Gdk.Cursor DefaultCursor => GdkExtensions.CursorFromName (Pinta.Resources.StandardCursors.Crosshair);
@@ -108,10 +86,10 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 		drag_part = part;
 		drag_button = e.MouseButton;
 		drag_start = e.PointDouble;
-		drawing_before_drag = editor?.Drawing;
+		drawing_before_drag = editor?.Object;
 
-		if (editor is not null)
-			box_drag = new BoxDrag (part, editor.Drawing.Box, e.PointDouble, handle.Pivot);
+		if (drawing_before_drag is not null)
+			box_drag = new BoxDrag (part, drawing_before_drag.Box, e.PointDouble, handle.Pivot);
 
 		UpdateCursor (part);
 	}
@@ -135,13 +113,9 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 			if (editor is null && box is { Width: 0, Height: 0 })
 				return;
 
-			editor ??= new Editor {
-				Document = document,
-				Original = document.Layers.CurrentUserLayer.Surface.Clone (),
-				Drawing = CreateDrawing (box),
-			};
+			editor ??= new LayerObjectEditor<ShapeDrawing> (this, Icon, document);
 
-			UpdateDrawing (editor, editor.Drawing with { Box = box });
+			ShowDrawing (editor.Object is null ? CreateDrawing (document, box) : editor.Object with { Box = box });
 			return;
 		}
 
@@ -155,7 +129,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 			return;
 		}
 
-		UpdateDrawing (editor, drawing_before_drag with { Box = box_drag.MoveTo (e.PointDouble, e.IsShiftPressed, IsCentered (e)) });
+		ShowDrawing (drawing_before_drag with { Box = box_drag.MoveTo (e.PointDouble, e.IsShiftPressed, IsCentered (e)) });
 	}
 
 	protected override void OnMouseUp (Document document, ToolMouseEventArgs e)
@@ -165,18 +139,18 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 
 		is_dragging = false;
 
-		if (editor is not null) {
+		if (editor?.Object is not null) {
 
-			ShowHandle (document, editor.Drawing.Box);
+			ShowHandle (document, editor.Object.Box);
 
 			string text = drag_part.Action switch {
 				ShapeHandleAction.Move => Translations.GetString ("Move Shape"),
 				ShapeHandleAction.Resize => Translations.GetString ("Resize Shape"),
 				ShapeHandleAction.Rotate => Translations.GetString ("Rotate Shape"),
-				_ => drawing_before_drag is null ? editor.Drawing.Shape.Name : Name,
+				_ => drawing_before_drag is null ? editor.Object.Shape.Name : Name,
 			};
 
-			AddHistoryItem (editor, text, drawing_before_drag, mergeKey: null);
+			editor.Record (text, mergeKey: null);
 		}
 
 		drawing_before_drag = null;
@@ -202,7 +176,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 			case Gdk.Constants.KEY_BackSpace:
 				if (editor is null)
 					return false;
-				RemoveShape (editor);
+				RemoveShape ();
 				return true;
 
 			case Gdk.Constants.KEY_Left:
@@ -268,12 +242,11 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 			return false;
 
 		double distance = e.IsControlPressed ? 10 : 1;
-		ShapeBox box = editor.Drawing.Box;
 
 		ChangeDrawing (
 			Translations.GetString ("Move Shape"),
 			"move",
-			drawing => drawing with { Box = box with { Center = box.Center + new PointD (x, y).Scaled (distance) } });
+			drawing => drawing with { Box = drawing.Box with { Center = drawing.Box.Center + new PointD (x, y).Scaled (distance) } });
 
 		return true;
 	}
@@ -285,7 +258,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	/// <summary>
 	/// Creates a drawing from the values in the toolbar.
 	/// </summary>
-	private ShapeDrawing CreateDrawing (ShapeBox box)
+	private ShapeDrawing CreateDrawing (Document document, ShapeBox box)
 	{
 		(Color outlineColor, Color fillColor) = GetColors (drag_button == MouseButton.Right);
 
@@ -302,6 +275,7 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 			CornerSize = CornerSizeSpin.GetValueAsInt (),
 			UseAntialiasing = UseAntialiasing,
 			BlendMode = BlendMode,
+			Clip = document.Selection.Visible ? document.Selection.Clone () : null,
 		};
 	}
 
@@ -310,46 +284,13 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 		? (palette.SecondaryColor, palette.PrimaryColor)
 		: (palette.PrimaryColor, palette.SecondaryColor);
 
-	/// <summary>
-	/// Replaces the drawing on the layer.
-	/// </summary>
-	private void UpdateDrawing (Editor editor, ShapeDrawing drawing)
+	private void ShowDrawing (ShapeDrawing drawing)
 	{
-		Document document = editor.Document;
+		if (editor is null)
+			return;
 
-		editor.Drawing = drawing;
-
-		ShapePath path = drawing.CreatePath ();
-		RectangleI area = GetVisibleArea (document, drawing.GetArea (path));
-		RectangleI changedArea = UnionAreas (editor.DrawnArea, area);
-
-		if (!changedArea.IsEmpty) {
-
-			LayerDrawing layerDrawing = new (document, editor.Original, drawing.BlendMode);
-
-			using ImageSurface coverage = layerDrawing.Coverage;
-
-			if (drawing.BlendMode is null) {
-				using Context g = new (coverage);
-				drawing.DrawCoverage (g, path);
-			}
-
-			using ImageSurface pixels = CairoExtensions.CreateImageSurface (Format.Argb32, changedArea.Width, changedArea.Height);
-
-			using (Context g = new (pixels)) {
-				g.Translate (-changedArea.X, -changedArea.Y);
-				drawing.Draw (g, path);
-			}
-
-			layerDrawing.PaintLayer (changedArea, g => {
-				g.SetSourceSurface (pixels, changedArea.X, changedArea.Y);
-				g.Paint ();
-			});
-		}
-
-		editor.DrawnArea = area;
-
-		ShowHandle (document, drawing.Box);
+		editor.Update (drawing);
+		ShowHandle (editor.Document, drawing.Box);
 	}
 
 	private void ShowHandle (Document document, ShapeBox box)
@@ -367,91 +308,21 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	/// </summary>
 	private void ChangeDrawing (string historyText, string mergeKey, Func<ShapeDrawing, ShapeDrawing> change)
 	{
-		if (editor is null || is_updating_toolbar || is_dragging)
+		if (editor?.Object is null || is_updating_toolbar || is_dragging)
 			return;
 
-		ShapeDrawing before = editor.Drawing;
-		ShapeDrawing after = change (before);
-
-		if (before == after)
-			return;
-
-		UpdateDrawing (editor, after);
-		AddHistoryItem (editor, historyText, before, mergeKey);
+		ShowDrawing (change (editor.Object));
+		editor.Record (historyText, mergeKey);
 	}
 
-	private void AddHistoryItem (Editor editor, string text, ShapeDrawing? before, string? mergeKey)
+	private void RemoveShape ()
 	{
-		if (editor.Drawing == before)
+		if (editor is null)
 			return;
 
-		DocumentHistory history = editor.Document.History;
-
-		RectangleI area = editor.DrawnArea;
-
-		if (before is not null)
-			area = UnionAreas (area, GetVisibleArea (editor.Document, before.GetArea (before.CreatePath ())));
-
-		if (mergeKey is not null && history.Current is DrawingHistoryItem<ShapeDrawing> last && last == last_history_item && last.MergeKey == mergeKey) {
-			last.After = editor.Drawing;
-			last.Background = GetBackground (editor, UnionAreas (area, last.Background?.Area ?? RectangleI.Zero));
-			return;
-		}
-
-		last_history_item = new DrawingHistoryItem<ShapeDrawing> (
-			Icon,
-			text,
-			this,
-			editor.Document.Layers.CurrentUserLayerIndex,
-			before,
-			editor.Drawing,
-			GetBackground (editor, area),
-			mergeKey);
-
-		history.PushNewItem (last_history_item);
-	}
-
-	/// <summary>
-	/// Gets the original content of an area. History items share their copies as far as possible.
-	/// </summary>
-	private static LayerBackground? GetBackground (Editor editor, RectangleI area)
-	{
-		if (area.IsEmpty)
-			return null;
-
-		if (editor.Background is LayerBackground current) {
-
-			area = area.Union (current.Area);
-
-			if (area == current.Area)
-				return current;
-		}
-
-		return editor.Background = new LayerBackground (editor.Original, area);
-	}
-
-	private void RemoveShape (Editor editor)
-	{
-		Document document = editor.Document;
-		ShapeDrawing before = editor.Drawing;
-		LayerBackground? background = GetBackground (editor, editor.DrawnArea);
-
+		editor.Update (null);
+		editor.Record (Translations.GetString ("Delete Shape"), mergeKey: null);
 		FinishEditing ();
-
-		if (background is not null) {
-			background.CopyTo (document.Layers.CurrentUserLayer.Surface);
-			document.Workspace.Invalidate (background.Area);
-		}
-
-		document.History.PushNewItem (new DrawingHistoryItem<ShapeDrawing> (
-			Icon,
-			Translations.GetString ("Delete Shape"),
-			this,
-			document.Layers.CurrentUserLayerIndex,
-			before,
-			after: null,
-			background,
-			mergeKey: null));
 	}
 
 	/// <summary>
@@ -461,10 +332,12 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 	{
 		is_dragging = false;
 		drawing_before_drag = null;
-		last_history_item = null;
 
 		if (editor is null)
 			return;
+
+		// The mouse button could still be pressed.
+		editor.Record (Name, mergeKey: null);
 
 		Document document = editor.Document;
 		editor = null;
@@ -477,55 +350,35 @@ public sealed class ShapesTool : BaseTool, IDrawingEditor<ShapeDrawing>
 			document.Workspace.InvalidateWindowRect (windowArea);
 	}
 
-	void IDrawingEditor<ShapeDrawing>.Restore (int layerIndex, LayerBackground? background, ShapeDrawing? drawing)
+	void ILayerObjectTool<ShapeDrawing>.FinishEditing ()
+		=> FinishEditing ();
+
+	void ILayerObjectTool<ShapeDrawing>.Edit (LayerObjectEditor<ShapeDrawing> editor)
 	{
-		Document document = workspace.ActiveDocument;
+		tools.SetCurrentTool (this);
 
-		FinishEditing ();
+		this.editor = editor;
 
-		if (drawing is not null) {
-			tools.SetCurrentTool (this);
-
-			if (document.Layers.CurrentUserLayerIndex != layerIndex)
-				document.Layers.SetCurrentUserLayer (layerIndex);
-		}
-
-		ImageSurface layer = document.Layers[layerIndex].Surface;
-
-		if (background is not null) {
-			background.CopyTo (layer);
-			document.Workspace.Invalidate (background.Area);
-		}
-
-		if (drawing is null)
-			return;
-
-		editor = new Editor {
-			Document = document,
-			Original = layer.Clone (),
-			Drawing = drawing,
-			Background = background,
-		};
-
-		UpdateDrawing (editor, drawing);
-		ShowInToolBar (drawing);
-	}
-
-	private static RectangleI GetVisibleArea (Document document, RectangleI area)
-		=> area.Intersect (new RectangleI (0, 0, document.ImageSize.Width, document.ImageSize.Height));
-
-	private static RectangleI UnionAreas (RectangleI a, RectangleI b)
-	{
-		if (a.IsEmpty)
-			return b;
-
-		return b.IsEmpty ? a : a.Union (b);
+		ShapeDrawing restored = editor.Object!;
+		ShowHandle (editor.Document, restored.Box);
+		ShowInToolBar (restored);
 	}
 
 	public override bool HasUnfinishedChanges => editor is not null;
 
+	protected override bool OnHandleUndo (Document document)
+	{
+		if (is_dragging)
+			FinishEditing ();
+
+		return false;
+	}
+
 	protected override void OnCommit (Document? document)
-		=> FinishEditing ();
+	{
+		if (editor is not { IsChangingLayers: true })
+			FinishEditing ();
+	}
 
 	protected override void OnDeactivated (Document? document, BaseTool? newTool)
 		=> FinishEditing ();
