@@ -86,6 +86,15 @@ internal static class SettingNames
 	internal static string BrushSpacing (string prefix)
 		=> $"{prefix}-brush-spacing";
 
+	internal static string BrushStrength (string prefix)
+		=> $"{prefix}-brush-strength";
+
+	internal static string BrushMode (string prefix)
+		=> $"{prefix}-brush-mode";
+
+	internal static string ToneRange (string prefix)
+		=> $"{prefix}-tone-range";
+
 	internal static string PathSmoothing (string prefix)
 		=> $"{prefix}-path-smoothing";
 

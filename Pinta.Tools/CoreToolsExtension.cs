@@ -25,6 +25,7 @@
 // THE SOFTWARE.
 
 using System;
+using System.Collections.Generic;
 using Pinta.Core;
 
 [assembly: Mono.Addins.Addin ("DefaultTools", PintaCore.ApplicationVersion, Category = "Core")]
@@ -72,7 +73,27 @@ public sealed class CoreToolsExtension : IExtension
 		PintaCore.Tools.AddTool (new FreeformShapeTool (services));
 		PintaCore.Tools.AddTool (new CloneStampTool (services));
 		PintaCore.Tools.AddTool (new RecolorTool (services));
+		AddToolWithMenuItem (new RetouchTool (services));
+		AddToolWithMenuItem (new LiquifyTool (services));
 	}
+
+	/// <summary>
+	/// Adds a tool that is not shown in the Tools window. It is found in the Effects menu instead,
+	/// because paint.net shows plugins with the same functions there.
+	/// </summary>
+	private void AddToolWithMenuItem (BaseTool tool)
+	{
+		PintaCore.Tools.AddTool (tool);
+
+		Command command = new (tool.GetType ().Name, tool.Name, null, tool.Icon);
+		command.Activated += (_, _) => PintaCore.Tools.SetCurrentTool (tool);
+		PintaCore.Chrome.Application.AddCommand (command);
+		PintaCore.Actions.Effects.AddEffect (menu_category, command);
+		menu_items.Add (command);
+	}
+
+	private readonly string menu_category = Translations.GetString ("Tools");
+	private readonly List<Command> menu_items = [];
 
 	public void Uninitialize ()
 	{
@@ -105,6 +126,12 @@ public sealed class CoreToolsExtension : IExtension
 		PintaCore.Tools.RemoveInstanceOfTool<FreeformShapeTool> ();
 		PintaCore.Tools.RemoveInstanceOfTool<CloneStampTool> ();
 		PintaCore.Tools.RemoveInstanceOfTool<RecolorTool> ();
+		PintaCore.Tools.RemoveInstanceOfTool<RetouchTool> ();
+		PintaCore.Tools.RemoveInstanceOfTool<LiquifyTool> ();
+
+		foreach (Command command in menu_items)
+			PintaCore.Actions.Effects.RemoveEffect (menu_category, command);
+		menu_items.Clear ();
 	}
 	#endregion
 }

@@ -99,6 +99,17 @@ internal sealed class LayerDrawing
 			}
 		}
 
+		ShowResult (document, Original, result, area, area.Location);
+	}
+
+	/// <summary>
+	/// Replaces the selected part of the current layer by the result of a tool, and redraws the canvas.
+	/// </summary>
+	/// <param name="original">The content of the layer before the tool was used.</param>
+	/// <param name="area">The part of the image that is updated. It must be inside of the image.</param>
+	/// <param name="resultPosition">The position of the result in the image.</param>
+	public static void ShowResult (Document document, ImageSurface original, ImageSurface result, RectangleI area, PointI resultPosition)
+	{
 		using (Context g = new (document.Layers.CurrentUserLayer.Surface)) {
 
 			g.Rectangle (area.ToDouble ());
@@ -106,11 +117,11 @@ internal sealed class LayerDrawing
 			g.Operator = Operator.Source;
 
 			// Pixels at the edge of the selection can be partially selected, so they have to be restored first.
-			g.SetSourceSurface (Original, 0, 0);
+			g.SetSourceSurface (original, 0, 0);
 			g.Paint ();
 
 			document.Selection.Clip (g);
-			g.SetSourceSurface (result, area.X, area.Y);
+			g.SetSourceSurface (result, resultPosition.X, resultPosition.Y);
 			g.Paint ();
 		}
 

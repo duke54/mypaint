@@ -75,6 +75,11 @@ public abstract class BaseBrushTool : BaseTool
 	/// </summary>
 	protected virtual bool ShowTipOptions => false;
 
+	/// <summary>
+	/// The brush width that is used until the user chooses another one.
+	/// </summary>
+	protected virtual int InitialBrushWidth => DEFAULT_BRUSH_WIDTH;
+
 	protected int BrushWidth {
 		get => brush_width?.GetValueAsInt () ?? DEFAULT_BRUSH_WIDTH;
 		set {
@@ -267,9 +272,9 @@ public abstract class BaseBrushTool : BaseTool
 	private SpinButton? brush_width;
 	private Label? brush_width_label;
 
-	protected SpinButton BrushWidthSpinButton => brush_width ??= GtkExtensions.CreateToolBarSpinButton (1, 1e5, 1, Settings.GetSetting (SettingNames.BrushWidth (this), DEFAULT_BRUSH_WIDTH));
+	protected SpinButton BrushWidthSpinButton => brush_width ??= GtkExtensions.CreateToolBarSpinButton (1, 1e5, 1, Settings.GetSetting (SettingNames.BrushWidth (this), InitialBrushWidth));
 
-	private string SettingsPrefix => GetType ().Name.ToLowerInvariant ();
+	protected string SettingsPrefix => GetType ().Name.ToLowerInvariant ();
 
 	private SpinButton? hardness;
 	private Label? hardness_label;
@@ -330,7 +335,7 @@ public abstract class BaseBrushTool : BaseTool
 		}
 	}
 
-	private SpinButton CreateTipSpinButton (int minimum, int maximum, string setting, int defaultValue, string tooltip)
+	protected SpinButton CreateTipSpinButton (int minimum, int maximum, string setting, int defaultValue, string tooltip)
 	{
 		SpinButton result = GtkExtensions.CreateToolBarSpinButton (minimum, maximum, 1, Settings.GetSetting (setting, defaultValue));
 		result.TooltipText = tooltip;

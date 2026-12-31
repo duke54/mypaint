@@ -8,6 +8,9 @@
     <EmbeddedResource Include="Resources\Cursor.Paintbrush.png">
       <LogicalName>Cursor.Paintbrush.png</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="Resources\Cursor.Crosshair.png">
+      <LogicalName>Cursor.Crosshair.png</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="Resources\Cursor.ColorPicker.png">
       <LogicalName>Cursor.ColorPicker.png</LogicalName>
     </EmbeddedResource>

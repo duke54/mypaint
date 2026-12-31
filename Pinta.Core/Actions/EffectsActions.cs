@@ -91,7 +91,7 @@ public sealed class EffectsActions
 	}
 
 	// TODO: Remove menu category if empty
-	internal void RemoveEffect (string category, Command action)
+	public void RemoveEffect (string category, Command action)
 	{
 		if (!Menus.ContainsKey (category))
 			return;

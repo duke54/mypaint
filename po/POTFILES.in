@@ -524,6 +524,13 @@ Pinta.Tools/Handles/RectangleConstraint.cs
 Pinta.Tools/Handles/RectangleHandle.cs
 Pinta.Tools/HistoryItems/ShapesHistoryItem.cs
 Pinta.Tools/HistoryItems/ShapesModifyHistoryItem.cs
+Pinta.Tools/Retouch/DabPath.cs
+Pinta.Tools/Retouch/LiquifyMode.cs
+Pinta.Tools/Retouch/LiquifyState.cs
+Pinta.Tools/Retouch/RetouchFilter.cs
+Pinta.Tools/Retouch/RetouchMode.cs
+Pinta.Tools/Retouch/SmudgeStroke.cs
+Pinta.Tools/Retouch/TiledArray.cs
 Pinta.Tools/Selection/SelectionConstraintBox.cs
 Pinta.Tools/SettingNames.cs
 Pinta.Tools/Shapes/BoxDrag.cs
@@ -552,6 +559,7 @@ Pinta.Tools/Tools/FreeformShapeTool.cs
 Pinta.Tools/Tools/GradientTool.cs
 Pinta.Tools/Tools/LassoSelectTool.cs
 Pinta.Tools/Tools/LineCurveTool.cs
+Pinta.Tools/Tools/LiquifyTool.cs
 Pinta.Tools/Tools/MagicWandTool.cs
 Pinta.Tools/Tools/MoveSelectedTool.cs
 Pinta.Tools/Tools/MoveSelectionTool.cs
@@ -562,6 +570,7 @@ Pinta.Tools/Tools/PencilTool.cs
 Pinta.Tools/Tools/RecolorTool.cs
 Pinta.Tools/Tools/RectangleSelectTool.cs
 Pinta.Tools/Tools/RectangleTool.cs
+Pinta.Tools/Tools/RetouchTool.cs
 Pinta.Tools/Tools/RoundedRectangleTool.cs
 Pinta.Tools/Tools/SelectTool.cs
 Pinta.Tools/Tools/ShapeTool.cs
