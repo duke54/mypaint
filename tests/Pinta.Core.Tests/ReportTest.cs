@@ -161,7 +161,8 @@ internal sealed class ReportTest
 					? new HttpResponseMessage (HttpStatusCode.NotFound)
 					: new HttpResponseMessage (HttpStatusCode.OK) { Content = new StringContent ($$"""{"sha": "{{ReportUploader.GetHash (current)}}"}""") };
 
-			using JsonDocument content = JsonDocument.Parse (await request.Content!.ReadAsStringAsync (cancellationToken));
+			Assert.That (request.Content!.Headers.ContentLength, Is.GreaterThan (0));
+			using JsonDocument content = JsonDocument.Parse (await request.Content.ReadAsStringAsync (cancellationToken));
 
 			// GitHub refuses changes without the hash of the previous file.
 			string? previous = content.RootElement.TryGetProperty ("sha", out JsonElement sha) ? sha.GetString () : null;

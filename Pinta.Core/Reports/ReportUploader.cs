@@ -6,7 +6,6 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -65,7 +64,11 @@ public sealed class ReportUploader
 					content["sha"] = previous;
 
 				using HttpRequestMessage request = CreateRequest (HttpMethod.Put, url);
-				request.Content = JsonContent.Create (content);
+
+				// Unlike with JsonContent, the length is known before the content is sent. Not all servers and proxies accept a request without it.
+				request.Content = new ByteArrayContent (JsonSerializer.SerializeToUtf8Bytes (content));
+				request.Content.Headers.ContentType = new MediaTypeHeaderValue ("application/json");
+
 				using HttpResponseMessage response = await client.SendAsync (request);
 				await CheckAsync (response);
 				count++;

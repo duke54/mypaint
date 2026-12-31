@@ -22,6 +22,20 @@
     <binary>peters-paint</binary>
   </provides>
   <releases>
+    <release version="0.5.0" date="2026-12-31">
+      <description>
+        <p>Texts and shapes with their own layers, functions of popular plugins, and a list for feature requests and bugs</p>
+        <ul>
+          <li>Texts and shapes get their own layers, and can be changed again at any time, also after saving as .pdn or .ora</li>
+          <li>Texts can be moved with an icon and the arrow keys, and font changes are shown immediately</li>
+          <li>The selected areas can be flipped, all together or each one on its own</li>
+          <li>48 new effects and adjustments, and the Retouch and Liquify tools</li>
+          <li>Dev menu: feature requests and bug reports can be recorded, exported and sent</li>
+          <li>Many effects are much faster, for example Gaussian Blur</li>
+          <li>Undoing changes of texts no longer results in an error</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-31">
       <description>
         <p>Adjustable tools, recovery of unsaved images, and touch input</p>
