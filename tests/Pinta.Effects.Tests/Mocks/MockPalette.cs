@@ -10,8 +10,7 @@ internal sealed class MockPalette : IPaletteService
 	public Color PrimaryColor { get; set; } = Color.Black;
 	public Color SecondaryColor { get; set; } = Color.White;
 
-	public Palette CurrentPalette
-		=> throw new NotImplementedException ();
+	public Palette CurrentPalette { get; } = new ([Color.Black, Color.White, Color.Red]);
 
 	public int MaxRecentlyUsedColor
 		=> throw new NotImplementedException ();

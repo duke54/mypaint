@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using Cairo;
 
 namespace Pinta.Core;
@@ -428,73 +429,37 @@ public static class Utility
 	}
 
 	/// <summary>
-	/// Checks if all of the pixels in the row match the specified color.
-	/// </summary>
-	private static bool IsConstantRow (ImageSurface surface, ColorBgra color, RectangleI rectangle, int y)
-	{
-		for (int x = rectangle.Left; x <= rectangle.Right; ++x)
-			if (surface.GetColorBgra (new (x, y)) != color)
-				return false;
-
-		return true;
-	}
-
-	/// <summary>
-	/// Checks if all of the pixels in the column (within the bounds of the rectangle) match the specified color.
-	/// </summary>
-	private static bool IsConstantColumn (ImageSurface surface, ColorBgra color, RectangleI rectangle, int x)
-	{
-		for (int y = rectangle.Top; y <= rectangle.Bottom; ++y)
-			if (surface.GetColorBgra (new (x, y)) != color)
-				return false;
-
-		return true;
-	}
-
-	/// <summary>
 	/// Finds the smallest rectangle that contains all pixels which differ from the top left pixel.
 	/// The result contains at least one pixel, also if all pixels are equal.
 	/// </summary>
 	public static RectangleI GetObjectBounds (ImageSurface image, RectangleI? searchArea = null)
 	{
 		// Use the entire image bounds by default, or restrict to the provided search area.
-		RectangleI result = searchArea ?? image.GetBounds ();
+		RectangleI area = searchArea ?? image.GetBounds ();
+		int width = image.Width;
 
-		// Get the background color from the top-left pixel of the rectangle
-		ColorBgra borderColor = image.GetColorBgra (new PointI (result.Left, result.Top));
+		// Whole rows are compared as numbers, which is much faster than one comparison for each pixel.
+		ReadOnlySpan<int> pixels = MemoryMarshal.Cast<ColorBgra, int> (image.GetReadOnlyPixelData ());
+		int background = pixels[area.Top * width + area.Left];
 
-		// Top down.
-		for (int y = result.Top; y < result.Bottom; ++y) {
-			if (!IsConstantRow (image, borderColor, result, y))
-				break;
+		int left = area.Right;
+		int right = area.Left;
+		int top = area.Bottom;
+		int bottom = area.Top;
 
-			result = result with { Y = result.Y + 1, Height = result.Height - 1 };
+		for (int y = area.Top; y <= area.Bottom; y++) {
+
+			ReadOnlySpan<int> row = pixels.Slice (y * width + area.Left, area.Width);
+			int first = row.IndexOfAnyExcept (background);
+			if (first < 0)
+				continue;
+
+			left = Math.Min (left, area.Left + first);
+			right = Math.Max (right, area.Left + row.LastIndexOfAnyExcept (background));
+			top = Math.Min (top, y);
+			bottom = y;
 		}
 
-		// Bottom up.
-		for (int y = result.Bottom; y > result.Top; --y) {
-			if (!IsConstantRow (image, borderColor, result, y))
-				break;
-
-			result = result with { Height = result.Height - 1 };
-		}
-
-		// Left side.
-		for (int x = result.Left; x < result.Right; ++x) {
-			if (!IsConstantColumn (image, borderColor, result, x))
-				break;
-
-			result = result with { X = result.X + 1, Width = result.Width - 1 };
-		}
-
-		// Right side.
-		for (int x = result.Right; x > result.Left; --x) {
-			if (!IsConstantColumn (image, borderColor, result, x))
-				break;
-
-			result = result with { Width = result.Width - 1 };
-		}
-
-		return result;
+		return RectangleI.FromLTRB (left, top, Math.Max (left, right), Math.Max (top, bottom));
 	}
 }

@@ -8,7 +8,7 @@ namespace Pinta.Effects;
 /// <summary>
 /// Lets the object look raised, by lighting the edges that face the light and darkening the other ones.
 /// </summary>
-public sealed class BevelObjectEffect : BaseEffect
+public class BevelObjectEffect : BaseEffect
 {
 	public override string Icon => Resources.Icons.EffectsObjectBevel;
 
@@ -36,6 +36,11 @@ public sealed class BevelObjectEffect : BaseEffect
 	public override Task<bool> LaunchConfiguration ()
 		=> chrome.LaunchSimpleEffectDialog (this, workspace);
 
+	/// <summary>
+	/// Returns the image whose opaque part has the edge that is changed by this effect.
+	/// </summary>
+	private protected virtual ImageSurface GetShapeImage (ImageSurface source) => source;
+
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI roi)
 	{
 		int width = source.Width;
@@ -45,7 +50,7 @@ public sealed class BevelObjectEffect : BaseEffect
 		// The blurred shape is used as the height of the surface. Its slope is largest at the edge
 		// of the object, and there is no slope if the edge is further away than the bevel width.
 		RectangleI area = ObjectShape.AddBorder (roi, bevelWidth + 2);
-		float[] heights = ObjectShape.GetOpacity (source, area, Data.CanvasEdge, threads);
+		float[] heights = ObjectShape.GetOpacity (GetShapeImage (source), area, Data.CanvasEdge, threads);
 		BoxBlur.ApplySmooth (heights, area.Width, area.Height, bevelWidth, threads);
 
 		// The slope at a straight edge should be 1 for every width.

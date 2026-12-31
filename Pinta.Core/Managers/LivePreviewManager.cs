@@ -68,6 +68,8 @@ public sealed class LivePreviewManager : ILivePreview
 	public RectangleI RenderBounds { get; private set; }
 	public bool IsEnabled { get; private set; }
 
+	private bool is_preparing;
+
 	public async void Start (BaseEffect effect)
 		=> await RunAsync (effect, configure: true);
 
@@ -83,8 +85,29 @@ public sealed class LivePreviewManager : ILivePreview
 		if (IsEnabled)
 			throw new InvalidOperationException ("LivePreviewManager.Start() called while live preview is already enabled.");
 
+		// Reading the clipboard can take a moment, in which another effect could be chosen.
+		if (is_preparing)
+			return false;
+
 		tools.Commit ();
 
+		is_preparing = true;
+		try {
+			if (!await effect.Prepare (configure))
+				return false;
+		} finally {
+			is_preparing = false;
+		}
+
+		try {
+			return await RunPreparedAsync (effect, configure);
+		} finally {
+			effect.Release ();
+		}
+	}
+
+	private async Task<bool> RunPreparedAsync (BaseEffect effect, bool configure)
+	{
 		Document doc = workspace.ActiveDocument;
 		DocumentSelection selection = doc.Selection;
 

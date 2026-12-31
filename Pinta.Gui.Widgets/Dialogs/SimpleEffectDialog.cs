@@ -87,6 +87,13 @@ public sealed class SimpleEffectDialog : Gtk.Dialog
 		scrolledSettings.MaxContentHeight = GetScreenHeight (parent) - RESERVED_HEIGHT;
 		scrolledSettings.Child = settingsBox;
 
+		// The scroll bar needs additional space. The window only takes it into account if it is always visible.
+		settingsBox.Measure (Gtk.Orientation.Vertical, -1, out _, out int settingsHeight, out _, out _);
+		if (settingsHeight > scrolledSettings.MaxContentHeight) {
+			scrolledSettings.VscrollbarPolicy = Gtk.PolicyType.Always;
+			settingsBox.MarginEnd = 6;
+		}
+
 		Gtk.Box contentAreaBox = this.GetContentAreaBox ();
 		contentAreaBox.SetAllMargins (6);
 		contentAreaBox.Append (scrolledSettings);
@@ -268,6 +275,12 @@ public sealed class SimpleEffectDialog : Gtk.Dialog
 			return CreateDoubleSlider;
 		else if (memberType == typeof (string) && settings.reflector.Attributes.OfType<StaticListAttribute> ().Any ())
 			return CreateComboBox;
+		else if (memberType == typeof (string) && settings.reflector.Attributes.OfType<FontNameAttribute> ().Any ())
+			return CreateFontPicker;
+		else if (memberType == typeof (string))
+			return settings.reflector.Attributes.OfType<MultiLineAttribute> ().Any () ? CreateTextView : CreateTextEntry;
+		else if (memberType == typeof (Quadrilateral))
+			return CreateQuadrilateralPicker;
 		else if (memberType == typeof (bool))
 			return CreateCheckBox;
 		else if (memberType == typeof (PointI))
@@ -404,6 +417,99 @@ public sealed class SimpleEffectDialog : Gtk.Dialog
 		widget.Changed += (_, _) => SetAndNotify (settings.reflector, effectData, widget.ActiveText);
 
 		return widget;
+	}
+
+	private Gtk.Widget CreateFontPicker (
+		string caption,
+		EffectData effectData,
+		MemberSettings settings,
+		IWorkspaceService workspace)
+	{
+		FontPicker picker = new (settings.reflector.GetValue (effectData) as string ?? TextFormat.Default.FontName);
+		picker.Halign = Gtk.Align.Start;
+		picker.SelectedFontChanged += (_, _) => SetAndNotify (settings.reflector, effectData, picker.SelectedFont);
+		return AddTitle (caption, picker);
+	}
+
+	private Gtk.Widget CreateTextEntry (
+		string caption,
+		EffectData effectData,
+		MemberSettings settings,
+		IWorkspaceService workspace)
+	{
+		Gtk.Entry entry = Gtk.Entry.New ();
+		entry.SetText (settings.reflector.GetValue (effectData) as string ?? string.Empty);
+		entry.ActivatesDefault = true;
+		entry.OnNotify += (_, args) => {
+			if (args.Pspec.GetName () == "text")
+				UpdateText (settings, effectData, entry.GetText);
+		};
+
+		return AddTitle (caption, entry);
+	}
+
+	private Gtk.Widget CreateTextView (
+		string caption,
+		EffectData effectData,
+		MemberSettings settings,
+		IWorkspaceService workspace)
+	{
+		const int HEIGHT = 84;
+
+		Gtk.TextBuffer buffer = Gtk.TextBuffer.New (null);
+		buffer.Text = settings.reflector.GetValue (effectData) as string ?? string.Empty;
+		buffer.OnChanged += (_, _) => UpdateText (settings, effectData, () => buffer.Text ?? string.Empty);
+
+		Gtk.TextView view = Gtk.TextView.NewWithBuffer (buffer);
+		view.WrapMode = Gtk.WrapMode.WordChar;
+		view.AcceptsTab = false;
+		view.TopMargin = view.BottomMargin = view.LeftMargin = view.RightMargin = 6;
+
+		Gtk.ScrolledWindow scroll = Gtk.ScrolledWindow.New ();
+		scroll.HscrollbarPolicy = Gtk.PolicyType.Never;
+		scroll.SetSizeRequest (-1, HEIGHT);
+		scroll.HasFrame = true;
+		scroll.SetChild (view);
+
+		return AddTitle (caption, scroll);
+	}
+
+	private void UpdateText (MemberSettings settings, EffectData effectData, Func<string> getText)
+	{
+		// The setting is changed immediately, because the dialog can be closed before the preview is updated.
+		settings.reflector.SetValue (effectData, getText ());
+
+		DelayedUpdate (() => {
+			SetAndNotify (settings.reflector, effectData, getText ());
+			return false;
+		});
+	}
+
+	private Gtk.Widget CreateQuadrilateralPicker (
+		string caption,
+		EffectData effectData,
+		MemberSettings settings,
+		IWorkspaceService workspace)
+	{
+		QuadrilateralPicker picker = new (workspace, (Quadrilateral) settings.reflector.GetValue (effectData)!);
+		picker.ValueChanged += (_, _) => DelayedUpdate (() => {
+			SetAndNotify (settings.reflector, effectData, picker.Value);
+			return false;
+		});
+
+		return AddTitle (caption, picker);
+	}
+
+	private static Gtk.Box AddTitle (string caption, Gtk.Widget widget)
+	{
+		Gtk.Label label = Gtk.Label.New (caption);
+		label.Halign = Gtk.Align.Start;
+		label.AddCssClass (AdwaitaStyles.Title4);
+
+		Gtk.Box result = Gtk.Box.New (Gtk.Orientation.Vertical, 6);
+		result.Append (label);
+		result.Append (widget);
+		return result;
 	}
 
 	private HScaleSpinButtonWidget CreateDoubleSlider (

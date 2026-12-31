@@ -81,6 +81,21 @@ public abstract class BaseEffect
 	public EffectData? EffectData { get; protected set; }
 
 	/// <summary>
+	/// Collects what the effect needs in addition to the layer, for example the selection or an image
+	/// from the clipboard. This is called before anything is rendered.
+	/// </summary>
+	/// <param name="configure">
+	/// Whether the settings of the effect are shown afterwards. This is false if the last effect is repeated.
+	/// </param>
+	/// <returns>Whether the effect can be applied. If this is false, the reason was already shown.</returns>
+	public virtual Task<bool> Prepare (bool configure) => Task.FromResult (true);
+
+	/// <summary>
+	/// Releases what <see cref="Prepare"/> has collected. This is called after the effect was applied or cancelled.
+	/// </summary>
+	public virtual void Release () { }
+
+	/// <summary>
 	/// Launches the configuration dialog for this effect/adjustment.
 	/// If IsConfigurable is true, the ConfigDialogResponse event will be invoked when the user accepts or cancels the dialog.
 	/// </summary>

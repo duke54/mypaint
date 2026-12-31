@@ -75,3 +75,15 @@ public sealed class StaticListAttribute : Attribute
 
 	public string DictionaryName { get; set; }
 }
+
+/// <summary>
+/// Shows a field with several lines for a string.
+/// </summary>
+[AttributeUsage (AttributeTargets.Field | AttributeTargets.Property, Inherited = false)]
+public sealed class MultiLineAttribute : Attribute;
+
+/// <summary>
+/// Shows the list of fonts for a string. See <see cref="TextFormat.FontName"/>.
+/// </summary>
+[AttributeUsage (AttributeTargets.Field | AttributeTargets.Property, Inherited = false)]
+public sealed class FontNameAttribute : Attribute;

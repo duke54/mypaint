@@ -71,7 +71,9 @@ public sealed class GridEffect : BaseEffect
 			for (int x = roi.Left; x <= roi.Right; x++) {
 				int index = y * canvasWidth + x;
 				ColorBgra below = keepImage ? sourceData[index] : background;
-				destinationData[index] = IsDrawn (x, y) ? DrawOver (below, color) : below;
+				destinationData[index] = pattern == GridPattern.Hexagons
+					? color.WithOpacity (GetHexagonCoverage (x, y)).DrawnOn (below)
+					: IsDrawn (x, y) ? color.DrawnOn (below) : below;
 			}
 		}
 
@@ -83,17 +85,25 @@ public sealed class GridEffect : BaseEffect
 			GridPattern.VerticalLines => x % cellWidth < lineWidth,
 			_ => x % cellWidth < lineWidth || y % cellHeight < lineWidth,
 		};
-	}
 
-	// Both colors are premultiplied.
-	private static ColorBgra DrawOver (ColorBgra below, ColorBgra above)
-	{
-		int remaining = 255 - above.A;
-		return ColorBgra.FromBgra (
-			(byte) (above.B + (below.B * remaining + 127) / 255),
-			(byte) (above.G + (below.G * remaining + 127) / 255),
-			(byte) (above.R + (below.R * remaining + 127) / 255),
-			(byte) (above.A + (below.A * remaining + 127) / 255));
+		// Returns which part of the pixel is covered by the edge of a hexagon with two vertical sides.
+		float GetHexagonCoverage (int x, int y)
+		{
+			// The centers of the hexagons are the corners and the centers of rectangles with this height.
+			double rowDistance = cellWidth * Math.Sqrt (3);
+			double first = GetDistanceFromCenter (x + 0.5, y + 0.5);
+			double second = GetDistanceFromCenter (x + 0.5 + cellWidth / 2d, y + 0.5 + rowDistance / 2);
+			double distanceFromEdge = cellWidth / 2d - Math.Min (first, second);
+			return (float) Math.Clamp (lineWidth / 2d - distanceFromEdge + 0.5, 0, 1);
+
+			// This is half of the width of a hexagon whose edge contains the position.
+			double GetDistanceFromCenter (double x, double y)
+			{
+				double offsetX = Math.Abs (x - Math.Round (x / cellWidth) * cellWidth);
+				double offsetY = Math.Abs (y - Math.Round (y / rowDistance) * rowDistance);
+				return Math.Max (offsetX, offsetX / 2 + offsetY * Math.Sqrt (3) / 2);
+			}
+		}
 	}
 
 	public sealed class GridData : EffectData
@@ -134,5 +144,6 @@ public sealed class GridEffect : BaseEffect
 		[Caption ("Checkerboard")] Checkerboard,
 		[Caption ("Horizontal Lines")] HorizontalLines,
 		[Caption ("Vertical Lines")] VerticalLines,
+		[Caption ("Hexagons")] Hexagons,
 	}
 }

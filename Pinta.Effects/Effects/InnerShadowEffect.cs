@@ -8,7 +8,7 @@ namespace Pinta.Effects;
 /// <summary>
 /// Draws the shadow that the edge of the object throws on the object, as if it was cut out of the layer.
 /// </summary>
-public sealed class InnerShadowEffect : BaseEffect
+public class InnerShadowEffect : BaseEffect
 {
 	public override string Icon => Resources.Icons.EffectsObjectInnerShadow;
 
@@ -36,6 +36,11 @@ public sealed class InnerShadowEffect : BaseEffect
 	public override Task<bool> LaunchConfiguration ()
 		=> chrome.LaunchSimpleEffectDialog (this, workspace);
 
+	/// <summary>
+	/// Returns the image whose opaque part has the edge that is changed by this effect.
+	/// </summary>
+	private protected virtual ImageSurface GetShapeImage (ImageSurface source) => source;
+
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI roi)
 	{
 		int width = source.Width;
@@ -46,7 +51,7 @@ public sealed class InnerShadowEffect : BaseEffect
 		float offsetY = (float) (-Data.Distance * Math.Sin (direction.Radians));
 
 		RectangleI area = ObjectShape.AddBorder (roi, Data.Radius + Data.Distance + 2);
-		float[] shape = ObjectShape.GetOpacity (source, area, Data.CanvasEdge, threads);
+		float[] shape = ObjectShape.GetOpacity (GetShapeImage (source), area, Data.CanvasEdge, threads);
 		BoxBlur.ApplySmooth (shape, area.Width, area.Height, Data.Radius, threads);
 
 		float opacity = (float) (Data.Opacity / 100d * Data.Color.A);
