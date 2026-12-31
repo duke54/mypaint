@@ -26,6 +26,7 @@ public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 	private readonly IWorkspaceService workspace;
 	private readonly IPaletteService palette;
 	private readonly IChromeService chrome;
+	private readonly PreferencesManager preferences;
 
 	private readonly ShapeCatalog catalog;
 	private readonly ShapeEditHandle handle;
@@ -52,6 +53,7 @@ public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 		workspace = services.GetService<IWorkspaceService> ();
 		palette = services.GetService<IPaletteService> ();
 		chrome = services.GetService<IChromeService> ();
+		preferences = services.GetService<PreferencesManager> ();
 
 		catalog = new ShapeCatalog (System.IO.Path.Combine (Settings.GetUserSettingsDirectory (), SHAPES_DIRECTORY));
 		handle = new ShapeEditHandle (workspace, Resources);
@@ -64,7 +66,7 @@ public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 	public override string Icon => Pinta.Resources.Icons.ToolShapes;
 	public override string WideIcon => Pinta.Resources.Icons.ToolShapesWide;
 	public override string StatusBarText => Translations.GetString (
-		"Click and drag to draw a shape. It gets its own layer. Hold Shift for regular proportions, and Ctrl or Alt to draw from the center." +
+		"Click and drag to draw a shape. Hold Shift for regular proportions, and Ctrl or Alt to draw from the center." +
 		"\nDrag the handles to resize the shape, drag inside of the shape to move it, or drag next to the shape to rotate it. Press Enter to finish." +
 		"\nClick an existing shape to change it again.");
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_O);
@@ -119,7 +121,7 @@ public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 			if (editor is null && box is { Width: 0, Height: 0 })
 				return;
 
-			editor ??= new LayerObjectEditor<ShapeDrawing> (this, Icon, document);
+			editor ??= new LayerObjectEditor<ShapeDrawing> (this, Icon, document, preferences.SeparateObjectLayers);
 
 			ShowDrawing (editor.Object is null ? CreateDrawing (document, box) : editor.Object with { Box = box });
 			return;

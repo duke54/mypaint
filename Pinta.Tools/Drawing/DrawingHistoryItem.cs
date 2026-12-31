@@ -1,3 +1,4 @@
+using System;
 using Cairo;
 using Pinta.Core;
 
@@ -6,7 +7,7 @@ namespace Pinta.Tools;
 /// <summary>
 /// A copy of the part of a layer that is covered by a drawing.
 /// </summary>
-internal sealed class LayerBackground
+internal sealed class LayerBackground : IDisposable
 {
 	private readonly ImageSurface pixels;
 
@@ -32,6 +33,9 @@ internal sealed class LayerBackground
 		g.SetSourceSurface (pixels, Area.X, Area.Y);
 		g.Paint ();
 	}
+
+	public void Dispose ()
+		=> pixels.Dispose ();
 }
 
 /// <summary>

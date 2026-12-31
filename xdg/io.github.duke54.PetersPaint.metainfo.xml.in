@@ -22,6 +22,14 @@
     <binary>peters-paint</binary>
   </provides>
   <releases>
+    <release version="0.5.1" date="2026-12-31">
+      <description>
+        <p>Setting for the layers of texts and shapes</p>
+        <ul>
+          <li>The new layer for each text and shape can be switched off on the page Tools of the Settings window</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-12-31">
       <description>
         <p>Texts and shapes with their own layers, functions of popular plugins, and a list for feature requests and bugs</p>

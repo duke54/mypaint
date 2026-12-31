@@ -503,6 +503,7 @@ Pinta.Tools/Drawing/LayerDrawing.cs
 Pinta.Tools/Drawing/LayerObject.cs
 Pinta.Tools/Drawing/LayerObjectFinder.cs
 Pinta.Tools/Drawing/LayerObjectFormat.cs
+Pinta.Tools/Drawing/SharedLayer.cs
 Pinta.Tools/Drawing/SmoothBrushStroke.cs
 Pinta.Tools/Drawing/StrokePoint.cs
 Pinta.Tools/Editable/EditEngines/ArrowedEditEngine.cs

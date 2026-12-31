@@ -44,12 +44,13 @@ public sealed class TextTool : BaseTool, ILayerObjectTool<TextDrawing>
 	private readonly IToolService tools;
 	private readonly IPaletteService palette;
 	private readonly IWorkspaceService workspace;
+	private readonly PreferencesManager preferences;
 
 	private readonly Gtk.IMMulticontext im_context;
 	private readonly TextEditHandle handle;
 
 	/// <summary>
-	/// The text that is being edited. The layer doesn't exist as long as the text is empty.
+	/// The text that is being edited. Its own layer doesn't exist as long as the text is empty.
 	/// </summary>
 	private LayerObjectEditor<TextDrawing>? editor;
 	private TextDrawing? drawing;
@@ -86,6 +87,7 @@ public sealed class TextTool : BaseTool, ILayerObjectTool<TextDrawing>
 		tools = services.GetService<IToolService> ();
 		palette = services.GetService<IPaletteService> ();
 		workspace = services.GetService<IWorkspaceService> ();
+		preferences = services.GetService<PreferencesManager> ();
 
 		handle = new TextEditHandle (workspace);
 
@@ -104,7 +106,7 @@ public sealed class TextTool : BaseTool, ILayerObjectTool<TextDrawing>
 	public override string Name => Translations.GetString ("Text");
 	public override string Icon => Pinta.Resources.Icons.ToolText;
 	public override string StatusBarText => Translations.GetString (
-		"Click to place the text cursor, then type the text. It gets its own layer." +
+		"Click to place the text cursor, then type the text." +
 		"\nClick an existing text to change it again. Hold Ctrl to add a new text at the same place." +
 		"\nTo move the text, drag the icon next to it, or click the icon and use the arrow keys. Alt + arrow keys also move the text. Press Escape to finish.");
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_T);
@@ -521,7 +523,7 @@ public sealed class TextTool : BaseTool, ILayerObjectTool<TextDrawing>
 
 	private void StartEditing (Document document, PointI point)
 	{
-		editor = new LayerObjectEditor<TextDrawing> (this, Icon, document);
+		editor = new LayerObjectEditor<TextDrawing> (this, Icon, document, preferences.SeparateObjectLayers);
 
 		engine = new TextEngine ();
 		engine.SetContent (TextContent.Empty, CreateFormat ());

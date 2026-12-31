@@ -79,6 +79,12 @@ internal sealed record TextDrawing : ILayerObject<TextDrawing>
 			BlendMode = (BlendMode ?? Core.BlendMode.Normal) == blendMode ? BlendMode : blendMode,
 		};
 
+	public TextDrawing MakeOpaque ()
+		=> this with {
+			Content = TextContent.Create (Content.Runs.Select (run => run with { Format = run.Format with { Color = run.Format.Color with { A = 1 } } })),
+			SecondaryColor = SecondaryColor with { A = 1 },
+		};
+
 	/// <summary>
 	/// Whether a point is within the lines of the text. The spaces between and around the characters are included.
 	/// </summary>

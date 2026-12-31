@@ -133,6 +133,14 @@ public sealed class PreferencesManager
 	}
 
 	/// <summary>
+	/// Whether each new text and shape gets its own layer. Otherwise, they are drawn on the current layer.
+	/// </summary>
+	public bool SeparateObjectLayers {
+		get => settings.GetSetting (SettingNames.SEPARATE_OBJECT_LAYERS, true);
+		set => Update (SettingNames.SEPARATE_OBJECT_LAYERS, SeparateObjectLayers, value);
+	}
+
+	/// <summary>
 	/// Writes the preferences to disk, so that they are kept even if the application does not exit normally.
 	/// </summary>
 	public void Save ()

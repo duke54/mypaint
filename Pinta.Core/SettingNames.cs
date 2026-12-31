@@ -29,6 +29,8 @@ internal static class SettingNames
 	internal const string CANVAS_BORDER_COLOR = "canvas-border-color";
 	internal const string CHECKERBOARD_BRIGHTNESS = "canvas-checkerboard-brightness";
 
+	internal const string SEPARATE_OBJECT_LAYERS = "tools-separate-object-layers";
+
 	internal const string PRIMARY_COLOR = "primary-color";
 	internal const string SECONDARY_COLOR = "secondary-color";
 	internal const string RECENT_COLORS = "recently-used-colors";

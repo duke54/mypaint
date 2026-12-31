@@ -73,6 +73,12 @@ internal sealed record ShapeDrawing : ILayerObject<ShapeDrawing>
 			BlendMode = (BlendMode ?? Core.BlendMode.Normal) == blendMode ? BlendMode : blendMode,
 		};
 
+	public ShapeDrawing MakeOpaque ()
+		=> this with {
+			OutlineColor = OutlineColor with { A = 1 },
+			FillColor = FillColor with { A = 1 },
+		};
+
 	/// <summary>
 	/// Whether a point is within the shape, also if the shape isn't filled.
 	/// </summary>

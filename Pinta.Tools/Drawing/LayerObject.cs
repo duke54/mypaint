@@ -47,6 +47,11 @@ internal interface ILayerObject<TSelf> : ILayerObject where TSelf : class, ILaye
 	/// </summary>
 	/// <param name="offset">How far the layer has been moved since the object was created.</param>
 	TSelf Place (PointI offset, BlendMode blendMode);
+
+	/// <summary>
+	/// Creates a copy that covers the same pixels, but without transparent colors.
+	/// </summary>
+	TSelf MakeOpaque ();
 }
 
 /// <param name="Area">The area that contains all visible pixels.</param>
@@ -70,7 +75,7 @@ internal interface ILayerObjectTool<TObject> where TObject : class, ILayerObject
 }
 
 /// <summary>
-/// Shows a text or a shape in its own layer while it is edited. The layer only exists while there is an object.
+/// Shows a text or a shape while it is edited. If the object has its own layer, the layer only exists while there is an object.
 /// </summary>
 internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerObject<TObject>
 {
@@ -83,6 +88,16 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 	/// Whether the layer belongs to the image.
 	/// </summary>
 	private bool has_layer;
+
+	/// <summary>
+	/// Draws the object if it doesn't have its own layer. This is null if the layer only belongs to the object.
+	/// </summary>
+	private SharedLayer? shared_layer;
+
+	/// <summary>
+	/// Whether the layer was created for the object, so that it is removed together with the object.
+	/// </summary>
+	private bool is_layer_created = true;
 
 	/// <summary>
 	/// The area of the layer that contains the object.
@@ -136,25 +151,42 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 			});
 	}
 
-	/// <summary>
-	/// Prepares an object that will get a new layer above the current one.
-	/// </summary>
-	public LayerObjectEditor (ILayerObjectTool<TObject> tool, string icon, Document document)
+	private LayerObjectEditor (ILayerObjectTool<TObject> tool, string icon, Document document, int layerIndex)
 	{
 		this.tool = tool;
 		this.icon = icon;
 		Document = document;
-		layer_index = document.Layers.CurrentUserLayerIndex + 1;
+		layer_index = layerIndex;
+	}
+
+	/// <summary>
+	/// Prepares a new object.
+	/// </summary>
+	/// <param name="createLayer">
+	/// Whether the object gets a new layer above the current one. Otherwise, it is drawn on the current layer.
+	/// </param>
+	public LayerObjectEditor (ILayerObjectTool<TObject> tool, string icon, Document document, bool createLayer)
+		: this (tool, icon, document, document.Layers.CurrentUserLayerIndex + (createLayer ? 1 : 0))
+	{
+		if (createLayer)
+			return;
+
+		has_layer = true;
+		is_layer_created = false;
+		shared_layer = new SharedLayer (document.Layers.CurrentUserLayer.Surface);
 	}
 
 	/// <summary>
 	/// Edits an object that already has a layer.
 	/// </summary>
 	public LayerObjectEditor (ILayerObjectTool<TObject> tool, string icon, Document document, PlacedLayerObject<TObject> placed)
-		: this (tool, icon, document)
+		: this (tool, icon, document, placed.LayerIndex)
 	{
-		layer_index = placed.LayerIndex;
 		has_layer = true;
+
+		// If the object was drawn on an empty layer of the user, it is not the reason for this layer.
+		is_layer_created = placed.Layer.Name == placed.Object.LayerName;
+
 		Object = placed.Object;
 		recorded = placed.Object;
 		drawn_area = placed.VisibleArea;
@@ -176,7 +208,7 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 	/// <summary>
 	/// Shows a changed object in the layer.
 	/// </summary>
-	/// <param name="layerObject">The object, or null to remove the layer.</param>
+	/// <param name="layerObject">The object, or null to remove it.</param>
 	public void Update (TObject? layerObject)
 	{
 		IsChangingLayers = true;
@@ -187,7 +219,7 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 					AddLayer ();
 				Draw (layerObject);
 			} else if (has_layer) {
-				RemoveLayer ();
+				RemoveObject ();
 			}
 		} finally {
 			IsChangingLayers = false;
@@ -226,7 +258,8 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 	/// </summary>
 	private void StoreContent ()
 	{
-		if (Object is not null && has_layer)
+		// If the layer has other content, the object can't be separated from it anymore after the editing has ended.
+		if (Object is not null && has_layer && shared_layer is null or { IsEmpty: true })
 			Document.Layers[layer_index].SetContent (TObject.Kind, LayerObjectFormat.Serialize (Object));
 	}
 
@@ -247,11 +280,12 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 	{
 		tool.FinishEditing ();
 
-		LayerObjectEditor<TObject> editor = new (tool, icon, Document) {
+		LayerObjectEditor<TObject> editor = new (tool, icon, Document, layer_index) {
 			Object = from,
 			recorded = to,
-			layer_index = layer_index,
 			has_layer = removedLayer is null,
+			shared_layer = shared_layer,
+			is_layer_created = is_layer_created,
 			removed_layer = removedLayer,
 			original = original,
 		};
@@ -287,13 +321,20 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 		layers.SetCurrentUserLayer (layer_index);
 	}
 
-	private void RemoveLayer ()
+	private void RemoveObject ()
 	{
 		DocumentLayers layers = Document.Layers;
 		UserLayer layer = layers[layer_index];
 
+		if (shared_layer is not null) {
+			shared_layer.Restore (layer.Surface);
+			Invalidate (drawn_area);
+			drawn_area = RectangleI.Zero;
+			return;
+		}
+
 		// An image always has a layer.
-		if (layers.Count () == 1) {
+		if (!is_layer_created || layers.Count () == 1) {
 			layer.Clear ();
 			drawn_area = RectangleI.Zero;
 			Document.Workspace.Invalidate ();
@@ -315,6 +356,13 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 	{
 		UserLayer layer = Document.Layers[layer_index];
 
+		if (shared_layer is not null) {
+			RectangleI previous = drawn_area;
+			drawn_area = shared_layer.Draw (layer.Surface, layerObject);
+			Invalidate (Combine (previous, drawn_area));
+			return;
+		}
+
 		if (layer.Name.Length == 0 || layer.Name == Object?.LayerName)
 			layer.Name = layerObject.LayerName;
 
@@ -324,7 +372,7 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 		bool isOriginal = original is not null && original.IsFor (layerObject);
 		LayerObjectImage image = isOriginal ? original!.CreateImage () : layerObject.CreateImage ();
 		RectangleI area = Document.ClampToImageSize (image.Area);
-		RectangleI changed = drawn_area.IsEmpty ? area : area.IsEmpty ? drawn_area : drawn_area.Union (area);
+		RectangleI changed = Combine (drawn_area, area);
 
 		drawn_area = area;
 
@@ -346,7 +394,16 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 			image.Draw (g);
 		}
 
-		Document.Workspace.Invalidate (changed);
+		Invalidate (changed);
+	}
+
+	private static RectangleI Combine (RectangleI first, RectangleI second)
+		=> first.IsEmpty ? second : second.IsEmpty ? first : first.Union (second);
+
+	private void Invalidate (RectangleI area)
+	{
+		if (!area.IsEmpty)
+			Document.Workspace.Invalidate (area);
 	}
 }
 

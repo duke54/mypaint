@@ -75,31 +75,47 @@ internal sealed class LayerDrawing
 			g.SetSourceSurface (Original, 0, 0);
 			g.Paint ();
 
-			switch (blend_mode) {
-				case BlendMode.Normal:
-					paint (g);
-					break;
-
-				case null:
-					// Remove the covered part of the original content, and add the drawing instead.
-					g.Operator = Operator.DestOut;
-					new ToolFill (Color.Black, Color.Transparent, ReplacedPattern).SetAsSource (g);
-					g.MaskSurface (Coverage, 0, 0);
-					g.Operator = Operator.Add;
-					paint (g);
-					break;
-
-				case BlendMode mode:
-					using (ImageSurface drawing = CreateSurface (area)) {
-						using (Context drawingContext = CreateContext (drawing, area))
-							paint (drawingContext);
-						g.BlendSurface (drawing, new PointD (area.X, area.Y), mode);
-					}
-					break;
-			}
+			Blend (g, area, blend_mode, paint, paintCoverage: g => {
+				new ToolFill (Color.Black, Color.Transparent, ReplacedPattern).SetAsSource (g);
+				g.MaskSurface (Coverage, 0, 0);
+			});
 		}
 
 		ShowResult (document, Original, result, area, area.Location);
+	}
+
+	/// <summary>
+	/// Combines a drawing with the content of a surface.
+	/// </summary>
+	/// <param name="g">The context of the surface, which uses the coordinates of the image.</param>
+	/// <param name="blendMode">The blend mode, or null if the drawing replaces the content.</param>
+	/// <param name="paint">Paints the drawing with a single operation, and without a change of the operator.</param>
+	/// <param name="paintCoverage">
+	/// Paints the pixels that belong to the drawing with full opacity. This is only used if the drawing replaces the content.
+	/// </param>
+	public static void Blend (Context g, RectangleI area, BlendMode? blendMode, Action<Context> paint, Action<Context> paintCoverage)
+	{
+		switch (blendMode) {
+			case BlendMode.Normal:
+				paint (g);
+				break;
+
+			case null:
+				// Remove the covered part of the original content, and add the drawing instead.
+				g.Operator = Operator.DestOut;
+				paintCoverage (g);
+				g.Operator = Operator.Add;
+				paint (g);
+				break;
+
+			case BlendMode mode:
+				using (ImageSurface drawing = CreateSurface (area)) {
+					using (Context drawingContext = CreateContext (drawing, area))
+						paint (drawingContext);
+					g.BlendSurface (drawing, new PointD (area.X, area.Y), mode);
+				}
+				break;
+		}
 	}
 
 	/// <summary>
@@ -128,11 +144,14 @@ internal sealed class LayerDrawing
 		document.Workspace.Invalidate (area);
 	}
 
-	private static ImageSurface CreateSurface (RectangleI area)
+	/// <summary>
+	/// Creates a transparent surface for a part of the image.
+	/// </summary>
+	public static ImageSurface CreateSurface (RectangleI area)
 		=> CairoExtensions.CreateImageSurface (Format.Argb32, area.Width, area.Height);
 
 	/// <returns>A context that uses the coordinates of the image.</returns>
-	private static Context CreateContext (ImageSurface surface, RectangleI area)
+	public static Context CreateContext (ImageSurface surface, RectangleI area)
 	{
 		Context result = new (surface);
 		result.Translate (-area.X, -area.Y);

@@ -299,6 +299,7 @@ internal sealed class SettingsDialog
 
 		Adw.PreferencesPage page = Adw.PreferencesPage.New ();
 		page.Add (general);
+		page.Add (CreateObjectLayersGroup ());
 
 		var sections =
 			ToolDefaults.Options
@@ -318,6 +319,22 @@ internal sealed class SettingsDialog
 		}
 
 		return page;
+	}
+
+	private Adw.PreferencesGroup CreateObjectLayersGroup ()
+	{
+		Adw.SwitchRow row = CreateSwitchRow (
+			Translations.GetString ("Create a new layer for each text and shape"),
+			preferences.SeparateObjectLayers,
+			value => preferences.SeparateObjectLayers = value);
+
+		row.Subtitle = Translations.GetString (
+			"If this is off, they are drawn on the current layer. After the editing has ended, only a text or shape that is alone on its layer can be changed again.");
+
+		Adw.PreferencesGroup group = Adw.PreferencesGroup.New ();
+		group.Title = Translations.GetString ("Text and Shapes");
+		group.Add (row);
+		return group;
 	}
 
 	private static string GetSectionTitle (ToolOptionSection section) => section switch {
