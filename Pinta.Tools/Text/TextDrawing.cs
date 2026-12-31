@@ -16,8 +16,13 @@ public enum TextStyle
 /// <summary>
 /// Describes everything that determines the appearance of a text on the canvas.
 /// </summary>
-internal sealed record TextDrawing : ILayerObject
+internal sealed record TextDrawing : ILayerObject<TextDrawing>
 {
+	public const double MAXIMUM_FONT_SIZE = 2000;
+	public const int MAXIMUM_OUTLINE_WIDTH = 2000;
+
+	public static string Kind => "text";
+
 	private const int MAXIMUM_NAME_LENGTH = 24;
 
 	public required TextContent Content { get; init; }
@@ -60,6 +65,27 @@ internal sealed record TextDrawing : ILayerObject
 			int length = char.IsHighSurrogate (text[MAXIMUM_NAME_LENGTH - 1]) ? MAXIMUM_NAME_LENGTH - 1 : MAXIMUM_NAME_LENGTH;
 			return text[..length].TrimEnd () + "…";
 		}
+	}
+
+	public bool IsValid ()
+		=> !Content.IsEmpty
+		&& Content.Runs.All (run => run.Format.FontSize is > 0 and <= MAXIMUM_FONT_SIZE)
+		&& OutlineWidth is >= 1 and <= MAXIMUM_OUTLINE_WIDTH;
+
+	public TextDrawing Place (PointI offset, BlendMode blendMode)
+		=> this with {
+			Position = new (Position.X + offset.X, Position.Y + offset.Y),
+			Clip = Clip?.Move (offset),
+			BlendMode = (BlendMode ?? Core.BlendMode.Normal) == blendMode ? BlendMode : blendMode,
+		};
+
+	/// <summary>
+	/// Whether a point is within the lines of the text. The spaces between and around the characters are included.
+	/// </summary>
+	public bool Contains (PointI point)
+	{
+		RectangleI area = CreateLayout ().Bounds;
+		return area.Inflated (2, 2).Contains (new PointI (point.X - Position.X, point.Y - Position.Y));
 	}
 
 	/// <param name="emptyFormat">The format for the height of the last line if it is empty.</param>

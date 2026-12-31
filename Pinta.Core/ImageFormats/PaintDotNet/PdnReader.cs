@@ -126,7 +126,9 @@ internal static class PdnReader
 			properties.GetBoolean ("isBackground"),
 			properties.GetByte ("opacity"),
 			GetBlendMode (layer, properties),
-			pixels);
+			pixels) {
+			Metadata = GetMetadata (properties),
+		};
 	}
 
 	private static BlendMode GetBlendMode (ClassRecord layer, ClassRecord properties)
@@ -205,10 +207,10 @@ internal static class PdnReader
 		return BinaryPrimitives.ReadUInt32BigEndian (bytes);
 	}
 
-	private static ImmutableArray<KeyValuePair<string, string>> GetMetadata (ClassRecord document)
+	private static ImmutableArray<KeyValuePair<string, string>> GetMetadata (ClassRecord parent)
 	{
-		if (!document.HasMember ("userMetadataItems")
-			|| document.GetArrayRecord ("userMetadataItems") is not SZArrayRecord<SerializationRecord> items)
+		if (!parent.HasMember ("userMetadataItems")
+			|| parent.GetArrayRecord ("userMetadataItems") is not SZArrayRecord<SerializationRecord> items)
 			return [];
 
 		var result = ImmutableArray.CreateBuilder<KeyValuePair<string, string>> ();

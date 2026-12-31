@@ -438,17 +438,28 @@ public static class Utility
 		RectangleI area = searchArea ?? image.GetBounds ();
 		int width = image.Width;
 
-		// Whole rows are compared as numbers, which is much faster than one comparison for each pixel.
 		ReadOnlySpan<int> pixels = MemoryMarshal.Cast<ColorBgra, int> (image.GetReadOnlyPixelData ());
 		int background = pixels[area.Top * width + area.Left];
 
+		return FindBounds (pixels, width, area, background) ?? new RectangleI (area.Right, area.Bottom, 1, 1);
+	}
+
+	/// <summary>
+	/// Finds the smallest rectangle that contains all pixels which differ from a color.
+	/// </summary>
+	/// <param name="width">The width of the image</param>
+	/// <param name="area">The part of the image that is searched</param>
+	/// <returns>The rectangle, or null if there are no different pixels.</returns>
+	internal static RectangleI? FindBounds (ReadOnlySpan<int> pixels, int width, RectangleI area, int background)
+	{
 		int left = area.Right;
 		int right = area.Left;
-		int top = area.Bottom;
-		int bottom = area.Top;
+		int top = -1;
+		int bottom = -1;
 
 		for (int y = area.Top; y <= area.Bottom; y++) {
 
+			// Whole rows are compared as numbers, which is much faster than one comparison for each pixel.
 			ReadOnlySpan<int> row = pixels.Slice (y * width + area.Left, area.Width);
 			int first = row.IndexOfAnyExcept (background);
 			if (first < 0)
@@ -456,10 +467,12 @@ public static class Utility
 
 			left = Math.Min (left, area.Left + first);
 			right = Math.Max (right, area.Left + row.LastIndexOfAnyExcept (background));
-			top = Math.Min (top, y);
 			bottom = y;
+
+			if (top < 0)
+				top = y;
 		}
 
-		return RectangleI.FromLTRB (left, top, Math.Max (left, right), Math.Max (top, bottom));
+		return bottom < 0 ? null : RectangleI.FromLTRB (left, top, right, bottom);
 	}
 }

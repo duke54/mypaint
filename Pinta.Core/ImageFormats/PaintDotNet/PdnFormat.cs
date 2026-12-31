@@ -15,6 +15,11 @@ public sealed class PdnFormat : IImageImporter, IImageExporter
 {
 	private const string EXTENSION = "pdn";
 
+	/// <summary>
+	/// The name of the metadata item with the text or the shape of a layer. Paint.net ignores it.
+	/// </summary>
+	private const string CONTENT_KEY = "$user.PetersPaintContent";
+
 	public Document Import (Gio.File file)
 	{
 		using GioStream fileStream = new (file.Read (cancellable: null));
@@ -40,6 +45,9 @@ public sealed class PdnFormat : IImageImporter, IImageExporter
 			layer.Opacity = source.Opacity / 255.0;
 			layer.BlendMode = source.BlendMode;
 			CopyPixels (source.Pixels, layer.Surface);
+
+			if (LayerContent.Parse (source.Metadata.FirstOrDefault (item => item.Key == CONTENT_KEY).Value) is LayerContent content)
+				layer.AddContent (content);
 
 			document.Layers.Insert (layer, document.Layers.Count ());
 		}
@@ -86,7 +94,9 @@ public sealed class PdnFormat : IImageImporter, IImageExporter
 			isBackground,
 			(byte) Math.Round (layer.Opacity * 255),
 			PdnNames.Contains (layer.BlendMode) ? layer.BlendMode : BlendMode.Normal,
-			PixelConversion.ToStraightAlpha (layer.Surface));
+			PixelConversion.ToStraightAlpha (layer.Surface)) {
+			Metadata = layer.FindContent () is LayerContentMatch match ? [new (CONTENT_KEY, match.Content.Serialize ())] : [],
+		};
 
 	public string? DescribeLoss (Document document)
 	{

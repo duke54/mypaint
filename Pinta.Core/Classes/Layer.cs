@@ -294,7 +294,7 @@ public class Layer : ObservableObject
 			X: Surface.Width - newSize.Width,
 			Y: Surface.Height - newSize.Height);
 
-		PointD anchorPoint = GetAnchorPoint (delta, anchor);
+		PointI anchorPoint = GetAnchorPoint (delta, anchor);
 
 		using Context g = new (dest);
 
@@ -304,7 +304,9 @@ public class Layer : ObservableObject
 		Surface = dest;
 	}
 
-	private static PointD GetAnchorPoint (PointI delta, Anchor anchor)
+	/// <param name="delta">How much smaller the new canvas is</param>
+	/// <returns>The position of the previous content on the new canvas</returns>
+	protected static PointI GetAnchorPoint (PointI delta, Anchor anchor)
 		=> anchor switch {
 			Anchor.NW => new (0, 0),
 			Anchor.N => new (-delta.X / 2, 0),

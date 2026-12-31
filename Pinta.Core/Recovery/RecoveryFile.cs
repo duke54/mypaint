@@ -36,7 +36,8 @@ public sealed record RecoveryInfo
 	public required ImmutableArray<RecoveryLayerInfo> Layers { get; init; }
 }
 
-public sealed record RecoveryLayerInfo (string Name, double Opacity, bool Hidden, BlendMode BlendMode);
+/// <param name="Content">The text or the shape of the layer, or null if there is none.</param>
+public sealed record RecoveryLayerInfo (string Name, double Opacity, bool Hidden, BlendMode BlendMode, LayerContent? Content = null);
 
 /// <summary>
 /// The format of the recovery copies: a description, and the compressed pixels of all layers. The format is only

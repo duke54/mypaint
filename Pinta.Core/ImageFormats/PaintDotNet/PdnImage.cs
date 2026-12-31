@@ -21,7 +21,13 @@ internal sealed record PdnLayer (
 	bool IsBackground,
 	byte Opacity,
 	BlendMode BlendMode,
-	ColorBgra[] Pixels);
+	ColorBgra[] Pixels)
+{
+	/// <summary>
+	/// Additional information, for example the properties of a text
+	/// </summary>
+	public ImmutableArray<KeyValuePair<string, string>> Metadata { get; init; } = [];
+}
 
 /// <summary>
 /// The names in the serialized part of a .pdn file.

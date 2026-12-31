@@ -29,6 +29,7 @@ public sealed class ShapeDefinition
 		Id = id;
 		Name = name;
 		Category = category;
+		Path = path;
 		create_path = (width, height, _) => path.FitTo (new RectangleD (0, 0, width, height));
 		aspect_ratio = new (() => path.Bounds is { Width: > 0, Height: > 0 } b ? b.Width / b.Height : 1);
 	}
@@ -48,7 +49,7 @@ public sealed class ShapeDefinition
 	}
 
 	/// <summary>
-	/// Identifies the shape in the settings file.
+	/// Identifies the shape in the settings file and in image files.
 	/// </summary>
 	public string Id { get; }
 
@@ -60,6 +61,11 @@ public sealed class ShapeDefinition
 	public ShapeCategory Category { get; }
 
 	public bool UsesCornerSize { get; }
+
+	/// <summary>
+	/// The outline in any size, or null if it depends on the corner size.
+	/// </summary>
+	public ShapePath? Path { get; }
 
 	/// <summary>
 	/// The relation of the width to the height when the shape is not distorted.

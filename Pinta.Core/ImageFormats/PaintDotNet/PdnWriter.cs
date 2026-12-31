@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -62,7 +63,10 @@ internal static class PdnWriter
 	private static NrbfObject CreateDocument (PdnImage image)
 	{
 		NrbfArray emptyMetadata = new (METADATA_TYPE, []);
-		NrbfObject[] layers = [.. image.Layers.Select (layer => CreateLayer (layer, image.Size, emptyMetadata))];
+		NrbfObject[] layers = [.. image.Layers.Select (layer => CreateLayer (
+			layer,
+			image.Size,
+			layer.Metadata.IsEmpty ? emptyMetadata : CreateMetadata (layer.Metadata)))];
 
 		NrbfObject document = new (PdnNames.DOCUMENT, data_library);
 
@@ -88,19 +92,20 @@ internal static class PdnWriter
 			},
 		};
 
-		NrbfArray metadata = new (METADATA_TYPE, image.Metadata.Select (CreateMetadataItem));
-
 		document.Members.AddRange ([
 			("isDisposed", false),
 			("layers", layerList),
 			("width", image.Size.Width),
 			("height", image.Size.Height),
 			("savedWith", savedWith),
-			("userMetadataItems", metadata),
+			("userMetadataItems", CreateMetadata (image.Metadata)),
 		]);
 
 		return document;
 	}
+
+	private static NrbfArray CreateMetadata (ImmutableArray<KeyValuePair<string, string>> metadata)
+		=> new (METADATA_TYPE, metadata.Select (CreateMetadataItem));
 
 	private static NrbfObject CreateMetadataItem (KeyValuePair<string, string> item)
 		=> new (METADATA_TYPE, null, isValueType: true) {

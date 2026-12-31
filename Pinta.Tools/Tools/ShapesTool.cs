@@ -15,6 +15,11 @@ public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 {
 	internal const int DEFAULT_CORNER_SIZE = 10;
 
+	/// <summary>
+	/// How far the mouse pointer can be away from the line of a shape, in pixels of the window.
+	/// </summary>
+	private const double CLICK_DISTANCE = 3;
+
 	private const string SHAPES_DIRECTORY = "Shapes";
 
 	private readonly IToolService tools;
@@ -60,7 +65,8 @@ public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 	public override string WideIcon => Pinta.Resources.Icons.ToolShapesWide;
 	public override string StatusBarText => Translations.GetString (
 		"Click and drag to draw a shape. It gets its own layer. Hold Shift for regular proportions, and Ctrl or Alt to draw from the center." +
-		"\nDrag the handles to resize the shape, drag inside of the shape to move it, or drag next to the shape to rotate it. Press Enter to finish.");
+		"\nDrag the handles to resize the shape, drag inside of the shape to move it, or drag next to the shape to rotate it. Press Enter to finish." +
+		"\nClick an existing shape to change it again.");
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_O);
 	public override Gdk.Cursor DefaultCursor => GdkExtensions.CursorFromName (Pinta.Resources.StandardCursors.Crosshair);
 	public override int Priority => 41;
@@ -138,6 +144,12 @@ public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 			return;
 
 		is_dragging = false;
+
+		if (is_creating && editor is null && e.MouseButton == MouseButton.Left) {
+			EditShapeAt (document, e.Point);
+			UpdateCursor (GetPartAt (e));
+			return;
+		}
 
 		if (editor?.Object is not null) {
 
@@ -315,6 +327,42 @@ public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 		editor.Record (historyText, mergeKey);
 	}
 
+	/// <summary>
+	/// Edits an existing shape again, if there is one at the given point.
+	/// </summary>
+	private void EditShapeAt (Document document, PointI point)
+	{
+		int distance = (int) Math.Ceiling (CLICK_DISTANCE / document.Workspace.Scale);
+		List<PlacedLayerObject<ShapeDrawing>> shapes = [.. LayerObjectFinder.Find<ShapeDrawing> (document.Layers.UserLayers, point)];
+
+		// A shape without a filling could contain smaller ones, so a visible part is more important than the area.
+		PlacedLayerObject<ShapeDrawing>? found =
+			shapes.Find (shape => LayerObjectFinder.HasPixelsNear (shape.Layer.Surface, point, distance))
+			?? shapes.Find (shape => shape.Object.Contains (new PointD (point.X + 0.5, point.Y + 0.5)));
+
+		if (found is null)
+			return;
+
+		document.Layers.SetCurrentUserLayer (found.LayerIndex);
+		Edit (new LayerObjectEditor<ShapeDrawing> (this, Icon, document, found));
+		ShowColors (found.Object);
+	}
+
+	/// <summary>
+	/// Selects the colors of a shape in the palette, so that one of them can be changed without the other one.
+	/// </summary>
+	private void ShowColors (ShapeDrawing drawing)
+	{
+		is_updating_toolbar = true;
+
+		try {
+			palette.SetColor (setPrimary: !drawing.HasSwappedColors, drawing.OutlineColor, addToRecent: false);
+			palette.SetColor (setPrimary: drawing.HasSwappedColors, drawing.FillColor, addToRecent: false);
+		} finally {
+			is_updating_toolbar = false;
+		}
+	}
+
 	private void RemoveShape ()
 	{
 		if (editor is null)
@@ -354,6 +402,9 @@ public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 		=> FinishEditing ();
 
 	void ILayerObjectTool<ShapeDrawing>.Edit (LayerObjectEditor<ShapeDrawing> editor)
+		=> Edit (editor);
+
+	private void Edit (LayerObjectEditor<ShapeDrawing> editor)
 	{
 		tools.SetCurrentTool (this);
 
@@ -482,7 +533,7 @@ public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 	{
 		Gtk.SpinButton result = GtkExtensions.CreateToolBarSpinButton (
 			1,
-			2000,
+			ShapeDrawing.MAXIMUM_LINE_WIDTH,
 			1,
 			Settings.GetSetting (SettingNames.BrushWidth (SettingPrefix), DEFAULT_BRUSH_WIDTH));
 
@@ -498,7 +549,7 @@ public sealed class ShapesTool : BaseTool, ILayerObjectTool<ShapeDrawing>
 	{
 		Gtk.SpinButton result = GtkExtensions.CreateToolBarSpinButton (
 			0,
-			2000,
+			ShapeDrawing.MAXIMUM_CORNER_SIZE,
 			1,
 			Settings.GetSetting (SettingNames.Radius (SettingPrefix), DEFAULT_CORNER_SIZE));
 

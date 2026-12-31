@@ -239,7 +239,7 @@ public sealed class RecoveryManager
 			ResolutionUnit = document.Resolution.Unit,
 			CurrentLayer = document.Layers.CurrentUserLayerIndex,
 			Time = DateTime.UtcNow,
-			Layers = [.. layers.Select (l => new RecoveryLayerInfo (l.Name, l.Opacity, l.Hidden, l.BlendMode))],
+			Layers = [.. layers.Select (l => new RecoveryLayerInfo (l.Name, l.Opacity, l.Hidden, l.BlendMode, l.FindContent ()?.Content))],
 		};
 
 	/// <summary>
@@ -357,6 +357,10 @@ public sealed class RecoveryManager
 			layer.Opacity = layerInfo.Opacity;
 			layer.Hidden = layerInfo.Hidden;
 			layer.BlendMode = layerInfo.BlendMode;
+
+			if (layerInfo.Content is not null)
+				layer.AddContent (layerInfo.Content);
+
 			document.Layers.Insert (layer, i);
 		}
 

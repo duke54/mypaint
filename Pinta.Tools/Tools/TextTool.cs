@@ -21,13 +21,16 @@ public sealed class TextTool : BaseTool, ILayerObjectTool<TextDrawing>
 		8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72, 84, 96, 108, 144, 192, 216, 288,
 	];
 
-	private const double MAXIMUM_FONT_SIZE = 2000;
-
 	/// <summary>
 	/// The time and the distance within which clicks are combined to a double click.
 	/// </summary>
 	private const int DOUBLE_CLICK_MILLISECONDS = 400;
 	private const double DOUBLE_CLICK_DISTANCE = 5;
+
+	/// <summary>
+	/// If only a part of a text is visible because of a selection, a click has to be near to this part.
+	/// </summary>
+	private const int CLIPPED_TEXT_DISTANCE = 10;
 
 	private const uint CURSOR_BLINK_MILLISECONDS = 600;
 
@@ -102,6 +105,7 @@ public sealed class TextTool : BaseTool, ILayerObjectTool<TextDrawing>
 	public override string Icon => Pinta.Resources.Icons.ToolText;
 	public override string StatusBarText => Translations.GetString (
 		"Click to place the text cursor, then type the text. It gets its own layer." +
+		"\nClick an existing text to change it again. Hold Ctrl to add a new text at the same place." +
 		"\nTo move the text, drag the icon next to it, or click the icon and use the arrow keys. Alt + arrow keys also move the text. Press Escape to finish.");
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_T);
 	public override Gdk.Cursor DefaultCursor => GdkExtensions.CursorFromName (Pinta.Resources.StandardCursors.Text);
@@ -144,7 +148,14 @@ public sealed class TextTool : BaseTool, ILayerObjectTool<TextDrawing>
 			PlaceCursor (e);
 		} else {
 			FinishEditing ();
-			StartEditing (document, e.Point);
+
+			if (!e.IsControlPressed && FindTextAt (document, e.Point) is PlacedLayerObject<TextDrawing> found) {
+				EditAgain (document, found);
+				PlaceCursor (e);
+				ShowColors ();
+			} else {
+				StartEditing (document, e.Point);
+			}
 		}
 
 		drag_mode = DragMode.SelectText;
@@ -535,7 +546,44 @@ public sealed class TextTool : BaseTool, ILayerObjectTool<TextDrawing>
 		ShowDrawing (newDrawing with { Position = point with { Y = point.Y - height / 2 } });
 	}
 
+	/// <summary>
+	/// Finds the uppermost text at a point that can be edited again.
+	/// </summary>
+	private static PlacedLayerObject<TextDrawing>? FindTextAt (Document document, PointI point)
+		=> LayerObjectFinder
+		.Find<TextDrawing> (document.Layers.UserLayers, point)
+		.FirstOrDefault (text =>
+			text.Object.Contains (point)
+			&& (text.Object.Clip is null || LayerObjectFinder.HasPixelsNear (text.Layer.Surface, point, CLIPPED_TEXT_DISTANCE)));
+
+	private void EditAgain (Document document, PlacedLayerObject<TextDrawing> text)
+	{
+		document.Layers.SetCurrentUserLayer (text.LayerIndex);
+		Edit (new LayerObjectEditor<TextDrawing> (this, Icon, document, text));
+	}
+
+	/// <summary>
+	/// Selects the colors of the text at the cursor in the palette.
+	/// </summary>
+	private void ShowColors ()
+	{
+		if (drawing is null)
+			return;
+
+		is_updating_toolbar = true;
+
+		try {
+			palette.SetColor (setPrimary: true, engine.CurrentFormat.Color, addToRecent: false);
+			palette.SetColor (setPrimary: false, drawing.SecondaryColor, addToRecent: false);
+		} finally {
+			is_updating_toolbar = false;
+		}
+	}
+
 	void ILayerObjectTool<TextDrawing>.Edit (LayerObjectEditor<TextDrawing> editor)
+		=> Edit (editor);
+
+	private void Edit (LayerObjectEditor<TextDrawing> editor)
 	{
 		tools.SetCurrentTool (this);
 
@@ -868,7 +916,7 @@ public sealed class TextTool : BaseTool, ILayerObjectTool<TextDrawing>
 			if (!double.TryParse (result.ComboBox.GetActiveText (), NumberStyles.Float, CultureInfo.CurrentCulture, out double size))
 				return;
 
-			if (size <= 0 || size > MAXIMUM_FONT_SIZE)
+			if (size <= 0 || size > TextDrawing.MAXIMUM_FONT_SIZE)
 				return;
 
 			font_size = size;
@@ -951,7 +999,7 @@ public sealed class TextTool : BaseTool, ILayerObjectTool<TextDrawing>
 	{
 		Gtk.SpinButton result = GtkExtensions.CreateToolBarSpinButton (
 			1,
-			2000,
+			TextDrawing.MAXIMUM_OUTLINE_WIDTH,
 			1,
 			Settings.GetSetting (SettingNames.TEXT_OUTLINE_WIDTH, 2));
 

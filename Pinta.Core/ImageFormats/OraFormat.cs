@@ -37,6 +37,13 @@ namespace Pinta.Core;
 
 public sealed class OraFormat : IImageImporter, IImageExporter
 {
+	/// <summary>
+	/// The attribute of a layer with its text or shape. Attributes of other namespaces are ignored by other programs.
+	/// </summary>
+	private const string CONTENT_ATTRIBUTE = "content";
+	private const string CONTENT_NAMESPACE = "https://github.com/duke54/mypaint";
+	private const string CONTENT_PREFIX = "peters-paint";
+
 	public Document Import (Gio.File file)
 	{
 		using GioStream stream = new (file.Read (cancellable: null));
@@ -117,6 +124,9 @@ public sealed class OraFormat : IImageImporter, IImageExporter
 				using Context g = new (layer.Surface);
 				g.DrawPixbuf (pb, (PointD) position);
 
+				if (LayerContent.Parse (layerElement.GetAttribute (CONTENT_ATTRIBUTE, CONTENT_NAMESPACE)) is LayerContent content)
+					layer.AddContent (content);
+
 				try {
 					File.Delete (tmp_file);
 				} catch { }
@@ -175,6 +185,9 @@ public sealed class OraFormat : IImageImporter, IImageExporter
 
 			if (layer.Hidden)
 				writer.WriteAttributeString ("visibility", "hidden");
+
+			if (layer.FindContent () is LayerContentMatch match)
+				writer.WriteAttributeString (CONTENT_PREFIX, CONTENT_ATTRIBUTE, CONTENT_NAMESPACE, match.Content.Serialize ());
 
 			writer.WriteEndElement ();
 		}

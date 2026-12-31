@@ -250,6 +250,8 @@ public sealed class DocumentLayers
 
 		layer.Hidden = source.Hidden;
 		layer.Opacity = source.Opacity;
+		layer.BlendMode = source.BlendMode;
+		layer.CopyContents (source);
 
 		user_layers.Insert (++CurrentUserLayerIndex, layer);
 

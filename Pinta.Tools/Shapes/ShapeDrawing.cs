@@ -14,8 +14,13 @@ public enum ShapeFillStyle
 /// <summary>
 /// Describes everything that determines the appearance of a shape on the canvas.
 /// </summary>
-internal sealed record ShapeDrawing : ILayerObject
+internal sealed record ShapeDrawing : ILayerObject<ShapeDrawing>
 {
+	public const int MAXIMUM_LINE_WIDTH = 2000;
+	public const int MAXIMUM_CORNER_SIZE = 2000;
+
+	public static string Kind => "shape";
+
 	public required ShapeDefinition Shape { get; init; }
 	public required ShapeBox Box { get; init; }
 	public required ShapeFillStyle Style { get; init; }
@@ -47,6 +52,39 @@ internal sealed record ShapeDrawing : ILayerObject
 	public string LayerName => Shape.Name;
 
 	private bool HasOutline => Style != ShapeFillStyle.Fill;
+
+	public bool IsValid ()
+	{
+		const double MAXIMUM_COORDINATE = 1_000_000;
+
+		return
+			LineWidth is >= 1 and <= MAXIMUM_LINE_WIDTH
+			&& CornerSize is >= 0 and <= MAXIMUM_CORNER_SIZE
+			&& Math.Abs (Box.Center.X) < MAXIMUM_COORDINATE
+			&& Math.Abs (Box.Center.Y) < MAXIMUM_COORDINATE
+			&& Math.Abs (Box.Width) < MAXIMUM_COORDINATE
+			&& Math.Abs (Box.Height) < MAXIMUM_COORDINATE;
+	}
+
+	public ShapeDrawing Place (PointI offset, BlendMode blendMode)
+		=> this with {
+			Box = Box with { Center = Box.Center + (PointD) offset },
+			Clip = Clip?.Move (offset),
+			BlendMode = (BlendMode ?? Core.BlendMode.Normal) == blendMode ? BlendMode : blendMode,
+		};
+
+	/// <summary>
+	/// Whether a point is within the shape, also if the shape isn't filled.
+	/// </summary>
+	public bool Contains (PointD point)
+	{
+		ShapePath path = CreatePath ();
+
+		using Context g = CairoExtensions.CreatePathContext ();
+		g.FillRule = path.FillRule;
+		path.AppendTo (g, filledPartsOnly: true);
+		return g.InFill (point.X, point.Y);
+	}
 
 	/// <summary>
 	/// Calculates the outline with the coordinates of the canvas.

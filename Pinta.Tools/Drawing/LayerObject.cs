@@ -27,6 +27,28 @@ internal interface ILayerObject
 	LayerObjectImage CreateImage ();
 }
 
+/// <summary>
+/// An object that can also be edited after the image has been saved.
+/// </summary>
+internal interface ILayerObject<TSelf> : ILayerObject where TSelf : class, ILayerObject<TSelf>
+{
+	/// <summary>
+	/// Identifies the type in image files. See <see cref="LayerContent.Kind"/>.
+	/// </summary>
+	static abstract string Kind { get; }
+
+	/// <summary>
+	/// Whether an object from an image file has the same limits as an object that is created with the tool.
+	/// </summary>
+	bool IsValid ();
+
+	/// <summary>
+	/// Creates a copy with the current position and blend mode of the layer.
+	/// </summary>
+	/// <param name="offset">How far the layer has been moved since the object was created.</param>
+	TSelf Place (PointI offset, BlendMode blendMode);
+}
+
 /// <param name="Area">The area that contains all visible pixels.</param>
 /// <param name="Draw">Draws the object. The context has to use the coordinates of the image.</param>
 internal readonly record struct LayerObjectImage (RectangleI Area, Action<Context> Draw);
@@ -34,7 +56,7 @@ internal readonly record struct LayerObjectImage (RectangleI Area, Action<Contex
 /// <summary>
 /// A tool with an object that can be changed until it is finished.
 /// </summary>
-internal interface ILayerObjectTool<TObject> where TObject : class, ILayerObject
+internal interface ILayerObjectTool<TObject> where TObject : class, ILayerObject<TObject>
 {
 	/// <summary>
 	/// Begins to edit an object that already has a layer.
@@ -50,7 +72,7 @@ internal interface ILayerObjectTool<TObject> where TObject : class, ILayerObject
 /// <summary>
 /// Shows a text or a shape in its own layer while it is edited. The layer only exists while there is an object.
 /// </summary>
-internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerObject
+internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerObject<TObject>
 {
 	private readonly ILayerObjectTool<TObject> tool;
 	private readonly string icon;
@@ -79,6 +101,42 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 	private UserLayer? removed_layer;
 
 	/// <summary>
+	/// The appearance before the first change, if the object was not created with this editor.
+	/// </summary>
+	private OriginalPixels? original;
+
+	/// <summary>
+	/// The object could look different if it is drawn again, for example if a font is missing on this computer, or if a part
+	/// of it has been cut off. As long as the object isn't changed, its pixels must stay the same, also after an undo.
+	/// </summary>
+	private sealed class OriginalPixels
+	{
+		private readonly TObject layer_object;
+		private readonly RectangleI area;
+		private readonly ImageSurface pixels;
+
+		public OriginalPixels (PlacedLayerObject<TObject> placed)
+		{
+			layer_object = placed.Object;
+			area = placed.VisibleArea;
+			pixels = CairoExtensions.CreateImageSurface (Format.Argb32, area.Width, area.Height);
+
+			using Context g = new (pixels);
+			g.SetSourceSurface (placed.Layer.Surface, -area.X, -area.Y);
+			g.Paint ();
+		}
+
+		public bool IsFor (TObject other)
+			=> layer_object.Equals (other);
+
+		public LayerObjectImage CreateImage ()
+			=> new (area, g => {
+				g.SetSourceSurface (pixels, area.X, area.Y);
+				g.Paint ();
+			});
+	}
+
+	/// <summary>
 	/// Prepares an object that will get a new layer above the current one.
 	/// </summary>
 	public LayerObjectEditor (ILayerObjectTool<TObject> tool, string icon, Document document)
@@ -90,16 +148,17 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 	}
 
 	/// <summary>
-	/// Edits the object of a layer.
+	/// Edits an object that already has a layer.
 	/// </summary>
-	public LayerObjectEditor (ILayerObjectTool<TObject> tool, string icon, Document document, int layerIndex, TObject layerObject)
+	public LayerObjectEditor (ILayerObjectTool<TObject> tool, string icon, Document document, PlacedLayerObject<TObject> placed)
 		: this (tool, icon, document)
 	{
-		layer_index = layerIndex;
+		layer_index = placed.LayerIndex;
 		has_layer = true;
-		Object = layerObject;
-		recorded = layerObject;
-		drawn_area = document.Layers[layerIndex].Surface.GetBounds ();
+		Object = placed.Object;
+		recorded = placed.Object;
+		drawn_area = placed.VisibleArea;
+		original = new OriginalPixels (placed);
 	}
 
 	public Document Document { get; }
@@ -143,7 +202,7 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 	/// <param name="mergeKey">Successive changes with the same key are combined to one history item.</param>
 	public void Record (string text, string? mergeKey)
 	{
-		if (Object == recorded)
+		if (Equals (Object, recorded))
 			return;
 
 		DocumentHistory history = Document.History;
@@ -158,6 +217,17 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 
 		recorded = Object;
 		removed_layer = null;
+
+		StoreContent ();
+	}
+
+	/// <summary>
+	/// Stores the object in the layer, so that it can be edited again at any later time.
+	/// </summary>
+	private void StoreContent ()
+	{
+		if (Object is not null && has_layer)
+			Document.Layers[layer_index].SetContent (TObject.Kind, LayerObjectFormat.Serialize (Object));
 	}
 
 	/// <summary>
@@ -183,6 +253,7 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 			layer_index = layer_index,
 			has_layer = removedLayer is null,
 			removed_layer = removedLayer,
+			original = original,
 		};
 
 		if (editor.has_layer) {
@@ -194,6 +265,7 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 		}
 
 		editor.Update (to);
+		editor.StoreContent ();
 
 		removedLayer = editor.removed_layer;
 		editor.removed_layer = null;
@@ -249,7 +321,8 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 		if (layerObject.BlendMode != Object?.BlendMode)
 			layer.BlendMode = layerObject.BlendMode ?? BlendMode.Normal;
 
-		LayerObjectImage image = layerObject.CreateImage ();
+		bool isOriginal = original is not null && original.IsFor (layerObject);
+		LayerObjectImage image = isOriginal ? original!.CreateImage () : layerObject.CreateImage ();
 		RectangleI area = Document.ClampToImageSize (image.Area);
 		RectangleI changed = drawn_area.IsEmpty ? area : area.IsEmpty ? drawn_area : drawn_area.Union (area);
 
@@ -267,7 +340,9 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 			g.Paint ();
 			g.Operator = Operator.Over;
 
-			layerObject.Clip?.Clip (g);
+			if (!isOriginal)
+				layerObject.Clip?.Clip (g);
+
 			image.Draw (g);
 		}
 
@@ -278,7 +353,7 @@ internal sealed class LayerObjectEditor<TObject> where TObject : class, ILayerOb
 /// <summary>
 /// The creation, the change, or the removal of a text or a shape. The object can be edited again after an undo or a redo.
 /// </summary>
-internal sealed class LayerObjectHistoryItem<TObject> : BaseHistoryItem where TObject : class, ILayerObject
+internal sealed class LayerObjectHistoryItem<TObject> : BaseHistoryItem where TObject : class, ILayerObject<TObject>
 {
 	private readonly LayerObjectEditor<TObject> editor;
 	private readonly TObject? before;

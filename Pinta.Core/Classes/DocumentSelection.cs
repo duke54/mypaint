@@ -170,6 +170,35 @@ public sealed class DocumentSelection
 	public static PointD GetPosition (IntPoint point)
 		=> new ((double) point.X / StepsPerPixel, (double) point.Y / StepsPerPixel);
 
+	public static DocumentSelection FromPolygons (List<List<IntPoint>> polygons)
+		=> new () { SelectionPolygons = polygons };
+
+	/// <summary>
+	/// Creates a copy at a different position.
+	/// </summary>
+	public DocumentSelection Move (PointI distance)
+	{
+		Matrix transform = CairoExtensions.CreateIdentityMatrix ();
+		transform.Translate (distance.X, distance.Y);
+		return Transform (transform);
+	}
+
+	/// <summary>
+	/// Whether exactly the pixels within a rectangle are selected.
+	/// </summary>
+	internal bool IsRectangle (RectangleI area)
+	{
+		if (SelectionPolygons is not [{ Count: 4 or 5 } polygon])
+			return false;
+
+		IntPoint start = CreatePolygonPoint (area.X, area.Y);
+		IntPoint end = CreatePolygonPoint (area.X + area.Width, area.Y + area.Height);
+
+		return
+			polygon.TrueForAll (p => (p.X == start.X || p.X == end.X) && (p.Y == start.Y || p.Y == end.Y))
+			&& new HashSet<IntPoint> (polygon).Count == 4;
+	}
+
 	/// <summary>
 	/// Makes a copy of the Selection.
 	/// </summary>

@@ -123,9 +123,13 @@ partial struct ColorBgra
 	/// https://en.wikipedia.org/wiki/Alpha_compositing
 	/// http://cairographics.org/manual/cairo-Image-Surfaces.html#cairo-format-t
 	/// </summary>
+	/// <remarks>
+	/// The results are rounded, not cut off. Therefore, each color that is converted to straight alpha and back stays the same,
+	/// for example if an image is saved and opened again.
+	/// </remarks>
 	/// <returns>A ColorBgra value in premultiplied alpha form</returns>
 	public readonly ColorBgra ToPremultipliedAlpha ()
-		=> FromBgra ((byte) (B * A / 255), (byte) (G * A / 255), (byte) (R * A / 255), A);
+		=> FromBgra ((byte) ((B * A + 127) / 255), (byte) ((G * A + 127) / 255), (byte) ((R * A + 127) / 255), A);
 
 	/// <summary>
 	/// Brings the color channels from premultiplied alpha in straight alpha form.
@@ -139,10 +143,11 @@ partial struct ColorBgra
 	/// <returns>A ColorBgra value in straight alpha form</returns>
 	public readonly ColorBgra ToStraightAlpha ()
 	{
-		if (A > 0)
-			return FromBgra ((byte) (B * 255 / A), (byte) (G * 255 / A), (byte) (R * 255 / A), A);
-		else
+		if (A == 0)
 			return Zero;
+
+		int half = A / 2;
+		return FromBgra ((byte) ((B * 255 + half) / A), (byte) ((G * 255 + half) / A), (byte) ((R * 255 + half) / A), A);
 	}
 
 	public readonly struct Aggregate

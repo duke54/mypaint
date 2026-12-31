@@ -41,7 +41,7 @@ internal sealed class RecoveryFileTest
 		Time = new DateTime (2026, 12, 31, 1, 2, 3, DateTimeKind.Utc),
 		Layers = [
 			new ("Background", 1, false, BlendMode.Normal),
-			new ("Layer 2", 0.25, true, BlendMode.Multiply),
+			new ("Layer 2", 0.25, true, BlendMode.Multiply, new LayerContent ("text", "{ \"a\": 1 }", 3, -4, "0123")),
 		],
 	};
 
