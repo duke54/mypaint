@@ -95,6 +95,9 @@ public sealed class ActionHandlers
 			new SaveAllDocumentsAction (actions.Window, workspace),
 			new SwitchImageAction (actions.Window, chrome, workspace),
 
+			// Dev
+			new ReportsAction (actions.Dev, chrome, PintaCore.Effects, settings, system, tools, workspace),
+
 			// Help
 			new AboutDialogAction (actions.App, chrome, applicationVersion),
 		];

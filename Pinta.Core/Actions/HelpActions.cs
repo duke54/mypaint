@@ -32,7 +32,6 @@ public sealed class HelpActions
 {
 	public Command Contents { get; }
 	public Command Website { get; }
-	public Command Bugs { get; }
 	public Command Translate { get; }
 
 	private readonly SystemManager system;
@@ -54,12 +53,6 @@ public sealed class HelpActions
 			null,
 			Resources.Icons.HelpWebsite);
 
-		Bugs = new Command (
-			"bugs",
-			Translations.GetString ("File a Bug"),
-			null,
-			Resources.Icons.HelpBug);
-
 		Translate = new Command (
 			"translate",
 			Translations.GetString ("Translate This Application"),
@@ -73,12 +66,10 @@ public sealed class HelpActions
 	{
 		menu.AppendItem (Contents.CreateMenuItem ());
 		menu.AppendItem (Website.CreateMenuItem ());
-		menu.AppendItem (Bugs.CreateMenuItem ());
 
 		application.AddCommands ([
 			Contents,
 			Website,
-			Bugs,
 			Translate]);
 
 		// This is part of the application menu on macOS.
@@ -97,13 +88,7 @@ public sealed class HelpActions
 	{
 		Contents.Activated += DisplayHelp;
 		Website.Activated += Website_Activated;
-		Bugs.Activated += Bugs_Activated;
 		Translate.Activated += Translate_Activated;
-	}
-
-	private async void Bugs_Activated (object sender, EventArgs e)
-	{
-		await system.LaunchUri ("https://github.com/duke54/mypaint/issues");
 	}
 
 	private async void DisplayHelp (object sender, EventArgs e)

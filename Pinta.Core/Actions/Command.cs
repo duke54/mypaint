@@ -69,7 +69,10 @@ public class Command
 			? Gio.SimpleAction.New (name, null)
 			: Gio.SimpleAction.NewStateful (name, null, state);
 
-		Action.OnActivate += (o, args) => Activated?.Invoke (o, args);
+		Action.OnActivate += (o, args) => {
+			ActivityLog.Add (label);
+			Activated?.Invoke (o, args);
+		};
 
 		Label = label;
 		Tooltip = tooltip;

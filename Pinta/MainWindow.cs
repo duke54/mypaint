@@ -398,6 +398,7 @@ internal sealed class MainWindow
 		Gio.Menu layersMenu = Gio.Menu.New ();
 		Gio.Menu adjustmentsMenu = Gio.Menu.New ();
 		Gio.Menu effectsMenu = Gio.Menu.New ();
+		Gio.Menu devMenu = Gio.Menu.New ();
 		Gio.Menu addinsMenu = Gio.Menu.New ();
 		Gio.Menu imageListMenu = Gio.Menu.New ();
 		Gio.Menu helpMenu = Gio.Menu.New ();
@@ -411,6 +412,7 @@ internal sealed class MainWindow
 		menuBar.AppendSubmenu (Translations.GetString ("_Layers"), layersMenu);
 		menuBar.AppendSubmenu (Translations.GetString ("_Adjustments"), adjustmentsMenu);
 		menuBar.AppendSubmenu (Translations.GetString ("Effe_cts"), effectsMenu);
+		menuBar.AppendSubmenu (Translations.GetString ("_Dev"), devMenu);
 
 		// --- Global initializations
 
@@ -430,6 +432,7 @@ internal sealed class MainWindow
 		PintaCore.Actions.Layers.RegisterActions (app, layersMenu);
 		PintaCore.Actions.Addins.RegisterActions (app, addinsMenu);
 		PintaCore.Actions.Window.RegisterActions (app, imageListMenu);
+		PintaCore.Actions.Dev.RegisterActions (app, devMenu);
 		PintaCore.Actions.Help.RegisterActions (app, helpMenu);
 
 		Gio.Menu addinsSection = Gio.Menu.New ();

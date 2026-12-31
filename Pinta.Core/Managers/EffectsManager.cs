@@ -26,6 +26,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Pinta.Core;
 
@@ -136,6 +137,22 @@ public sealed class EffectsManager
 
 		effects.Add (effectType, action);
 		effects_categories.Add (effectType, effect.EffectMenuCategory);
+	}
+
+	/// <summary>
+	/// The names of all adjustments and effects in the way in which they are found in the menus
+	/// </summary>
+	public IEnumerable<string> GetMenuPaths ()
+	{
+		string end = Translations.GetString ("...");
+
+		IEnumerable<string> adjustmentPaths = adjustments.Values.Select (command => $"{Translations.GetString ("Adjustments")} > {GetName (command)}");
+		IEnumerable<string> effectPaths = effects.Select (pair => $"{Translations.GetString ("Effects")} > {effects_categories[pair.Key]} > {GetName (pair.Value)}");
+
+		return adjustmentPaths.Order ().Concat (effectPaths.Order ());
+
+		string GetName (Command command)
+			=> command.Label.EndsWith (end) ? command.Label[..^end.Length] : command.Label;
 	}
 
 	private async void ApplyEffect (BaseEffect effect, Type effectType)

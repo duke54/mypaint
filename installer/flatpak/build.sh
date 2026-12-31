@@ -77,6 +77,7 @@ appstreamcli compose --prefix=/ --origin=$APP_ID --components=$APP_ID --result-r
 flatpak build-finish "$work_dir/app" \
 	--command=peters-paint \
 	--share=ipc \
+	--share=network \
 	--socket=wayland \
 	--socket=fallback-x11 \
 	--device=dri \

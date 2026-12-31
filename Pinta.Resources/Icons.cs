@@ -221,7 +221,8 @@ public static class Icons
 	public const string LassoPolygon = "tool-select-lasso-polygon-symbolic";
 
 	public const string Help = "ui-help";
-	public const string HelpBug = "help-bug";
+	public const string DevFeatureRequest = "dev-feature-request";
+	public const string DevReportBug = "dev-report-bug";
 	public const string HelpTranslate = "help-translate";
 	public const string HelpWebsite = "help-website-symbolic";
 

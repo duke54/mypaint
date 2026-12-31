@@ -4,6 +4,7 @@ Pinta.Core/Actions/AddinActions.cs
 Pinta.Core/Actions/AdjustmentsActions.cs
 Pinta.Core/Actions/AppActions.cs
 Pinta.Core/Actions/Command.cs
+Pinta.Core/Actions/DevActions.cs
 Pinta.Core/Actions/EditActions.cs
 Pinta.Core/Actions/EffectsActions.cs
 Pinta.Core/Actions/FileActions.cs
@@ -160,6 +161,7 @@ Pinta.Core/Extensions/Gtk/GtkExtensions.Data.cs
 Pinta.Core/Extensions/Gtk/GtkExtensions.Dialog.cs
 Pinta.Core/Extensions/Gtk/GtkExtensions.External.cs
 Pinta.Core/Extensions/Gtk/GtkExtensions.Interaction.cs
+Pinta.Core/Extensions/Gtk/GtkExtensions.Screenshot.cs
 Pinta.Core/Extensions/Gtk/GtkExtensions.Widget.cs
 Pinta.Core/Extensions/Gtk/GtkExtensions.cs
 Pinta.Core/Extensions/Gtk/MenuIcons.cs
@@ -256,9 +258,15 @@ Pinta.Core/PaletteFormats/PaletteDescriptor.cs
 Pinta.Core/PintaCore.cs
 Pinta.Core/Recovery/RecoveryFile.cs
 Pinta.Core/Recovery/RecoveryManager.cs
+Pinta.Core/Reports/ActivityLog.cs
+Pinta.Core/Reports/Report.cs
+Pinta.Core/Reports/ReportExport.cs
+Pinta.Core/Reports/ReportStore.cs
+Pinta.Core/Reports/ReportUploader.cs
 Pinta.Core/SettingNames.cs
 Pinta.Core/Widgets/FillPatternPicker.cs
 Pinta.Core/Widgets/FontPicker.cs
+Pinta.Core/Widgets/SearchPicker.cs
 Pinta.Core/Widgets/ToolBarDropDownButton.cs
 Pinta.Core/Widgets/ToolSelectorButton.cs
 Pinta.Docking/DockNotebook.cs
@@ -498,6 +506,7 @@ Pinta.Tools/Tools/TextTool.cs
 Pinta.Tools/Tools/ZoomTool.cs
 Pinta/ActionHandlers.cs
 Pinta/Actions/Addins/AddinManagerAction.cs
+Pinta/Actions/Dev/ReportsAction.cs
 Pinta/Actions/Edit/CopySelectionAction.cs
 Pinta/Actions/Edit/OffsetSelectionAction.cs
 Pinta/Actions/Edit/PasteAction.cs
@@ -544,6 +553,8 @@ Pinta/Dialogs/NewImageDialog.cs
 Pinta/Dialogs/OffsetSelectionDialog.cs
 Pinta/Dialogs/PrintSizeControls.cs
 Pinta/Dialogs/ProgressDialog.cs
+Pinta/Dialogs/ReportExportDialog.cs
+Pinta/Dialogs/ReportsWindow.cs
 Pinta/Dialogs/ResizeCanvasDialog.cs
 Pinta/Dialogs/ResizeImageDialog.cs
 Pinta/Dialogs/SaveOptionsDialog.cs

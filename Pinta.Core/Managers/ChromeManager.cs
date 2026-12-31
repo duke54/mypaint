@@ -156,10 +156,12 @@ public sealed class ChromeManager : IChromeService
 		string body,
 		string details)
 	{
+		ActivityLog.AddError (message, details);
+
 		ErrorDialogResponse response = await error_dialog_handler (parent, message, body, details);
 		switch (response) {
 			case ErrorDialogResponse.Bug:
-				PintaCore.Actions.Help.Bugs.Activate ();
+				PintaCore.Actions.Dev.RequestErrorReport (ActivityLog.LastError ?? message);
 				break;
 		}
 	}

@@ -22,4 +22,6 @@ internal static class SettingNames
 	internal const string COLORS_WINDOW_SHOWN = "window-colors-shown";
 	internal const string LAST_DIALOG_DIRECTORY = "last-dialog-directory";
 	internal const string RECENT_FILES = "recent-files";
+
+	internal const string REPORT_REPOSITORY = "report-repository";
 }

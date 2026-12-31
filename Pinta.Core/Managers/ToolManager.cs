@@ -214,6 +214,7 @@ public sealed class ToolManager : IEnumerable<BaseTool>, IToolService
 
 		// Load new tool
 		CurrentTool = tool;
+		ActivityLog.Add ($"Tool: {tool.Name}");
 
 		tool.ToolItem.Active = true;
 		tool.DoActivated (workspace_manager.ActiveDocumentOrDefault);

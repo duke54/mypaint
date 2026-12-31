@@ -76,6 +76,7 @@ public sealed class DocumentHistory
 		}
 
 		history.Add (newItem);
+		ActivityLog.Add ($"Changed: {newItem.Text}");
 		Pointer = history.Count - 1;
 
 		if (newItem.CausesDirty)
@@ -117,6 +118,7 @@ public sealed class DocumentHistory
 			throw new InvalidOperationException ("Undo stack is empty");
 
 		var item = history[Pointer];
+		ActivityLog.Add ($"Undone: {item.Text}");
 		item.Undo ();
 		item.State = HistoryItemState.Redo;
 
@@ -146,6 +148,7 @@ public sealed class DocumentHistory
 		Pointer++;
 
 		var item = history[Pointer];
+		ActivityLog.Add ($"Redone: {item.Text}");
 		item.Redo ();
 		item.State = HistoryItemState.Undo;
 

@@ -37,6 +37,7 @@ public sealed class ActionManager
 	public AdjustmentsActions Adjustments { get; }
 	public EffectsActions Effects { get; }
 	public WindowActions Window { get; }
+	public DevActions Dev { get; }
 	public HelpActions Help { get; }
 	public AddinActions Addins { get; }
 
@@ -56,6 +57,7 @@ public sealed class ActionManager
 		AddinActions addins = new ();
 		AdjustmentsActions adjustments = new ();
 		AppActions app = new ();
+		DevActions dev = new ();
 		EditActions edit = new (chrome, paletteFormats, palette, tools, workspace);
 		EffectsActions effects = new (chrome);
 		WindowActions window = new (workspace);
@@ -79,6 +81,7 @@ public sealed class ActionManager
 		Adjustments = adjustments;
 		Effects = effects;
 		Window = window;
+		Dev = dev;
 		Help = help;
 		Addins = addins;
 	}
