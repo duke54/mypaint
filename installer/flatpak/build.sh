@@ -1,12 +1,16 @@
 #!/bin/sh
 # Creates the Flatpak package release/peters-paint-<version>.flatpak
 #
+# Usage: build.sh [output directory] [repository directory]
+# If a repository directory is given, the application is also added to this Flatpak repository.
+#
 # The package contains the .NET runtime. GTK and libadwaita come from the GNOME
 # runtime, which Flatpak downloads from Flathub during the installation. The runtime
 # and its SDK are not needed for this script.
 #
 # Requirements: the .NET SDK, flatpak, ostree, gettext, intltool, appstreamcli with
-# its "compose" command (package appstream-compose on Debian and Ubuntu)
+# its "compose" command (package appstream-compose on Debian and Ubuntu), and glycin-loaders if
+# it is used by the installed version of gdk-pixbuf. See also .github/workflows/publish.yml
 set -eu
 
 APP_ID=io.github.duke54.PetersPaint
@@ -17,6 +21,7 @@ FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
 
 source_dir=$(cd "$(dirname "$0")/../.." && pwd)
 output_dir=${1:-$source_dir/release}
+repo_dir=${2:-}
 
 version=$(sed -n 's:.*<InformationalVersion>\(.*\)</InformationalVersion>.*:\1:p' "$source_dir/Directory.Build.props")
 
@@ -28,6 +33,7 @@ fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+[ -n "$repo_dir" ] || repo_dir=$work_dir/repo
 
 echo "Building Peters Paint $version for $TargetFramework"
 
@@ -80,10 +86,10 @@ flatpak build-finish "$work_dir/app" \
 	--filesystem=/mnt
 
 # "Not exporting" is reported for the icons that are only used inside of the application
-flatpak build-export --arch=$ARCH --subject="Peters Paint $version" "$work_dir/repo" "$work_dir/app" $BRANCH
+flatpak build-export --arch=$ARCH --subject="Peters Paint $version" "$repo_dir" "$work_dir/app" $BRANCH
 
 mkdir -p "$output_dir"
 flatpak build-bundle --arch=$ARCH --runtime-repo=$FLATHUB \
-	"$work_dir/repo" "$output_dir/peters-paint-$version.flatpak" $APP_ID $BRANCH
+	"$repo_dir" "$output_dir/peters-paint-$version.flatpak" $APP_ID $BRANCH
 
 echo "Created $output_dir/peters-paint-$version.flatpak"

@@ -22,6 +22,20 @@
     <binary>peters-paint</binary>
   </provides>
   <releases>
+    <release version="0.4.0" date="2026-12-31">
+      <description>
+        <p>Adjustable tools, recovery of unsaved images, and touch input</p>
+        <ul>
+          <li>Moved areas can be resized and rotated with handles</li>
+          <li>Fills and selections by color can be changed after the click</li>
+          <li>Unsaved images can be restored after a crash</li>
+          <li>Two fingers move and zoom the canvas</li>
+          <li>Faster drawing on large images</li>
+          <li>Layers can be moved with the mouse, icons in the menus</li>
+          <li>New: Color Balance, Bevel Object, Inner Shadow, Grid / Checkerboard</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-30">
       <description>
         <p>New user interface that is similar to Paint.NET</p>

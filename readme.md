@@ -42,12 +42,23 @@ The Flatpak package also works on other Linux distributions with Flatpak and an 
 
 - Copy `peters-paint-<version>.flatpak` to the Downloads folder.
 - In desktop mode, open Konsole and run:
-  - `flatpak install --user -y ~/Downloads/peters-paint-0.3.0.flatpak`
+  - `flatpak install --user -y ~/Downloads/peters-paint-0.4.0.flatpak`
 - The first installation also downloads the GNOME runtime (about 420 MB) from Flathub.
 - Peters Paint is then in the application menu, in the category Graphics. It can also be started with
   `flatpak run io.github.duke54.PetersPaint`.
-- To update, run the same command with the file of the newer version.
+- To update, run the same command with the file of the newer version, or use automatic updates.
 - To remove it, run `flatpak uninstall --user io.github.duke54.PetersPaint`.
+
+### Automatic updates
+
+If GitHub Pages is activated for this repository (see below), Peters Paint can also be installed from there:
+
+- Remove a version that was installed from a file, the settings are kept:
+  `flatpak uninstall --user io.github.duke54.PetersPaint`
+- `flatpak install --user https://duke54.github.io/mypaint/peters-paint.flatpakref`
+
+New versions are then offered by Discover, or installed with `flatpak update`.
+The source isn't signed, therefore `--user` is required.
 
 Settings and custom shapes are in `~/.var/app/io.github.duke54.PetersPaint/config/PetersPaint`.
 
@@ -55,6 +66,13 @@ Settings and custom shapes are in `~/.var/app/io.github.duke54.PetersPaint/confi
 
 - `installer/flatpak/build.sh` creates `release/peters-paint-<version>.flatpak`.
 - The requirements are listed at the beginning of the script. The GNOME runtime is not needed for building.
+
+## Publishing new versions
+
+The workflow `.github/workflows/publish.yml` creates the Flatpak package and publishes it on GitHub Pages
+when the version number in `Directory.Build.props` is changed, or when it is started manually in the Actions tab.
+GitHub Pages has to be activated once: Settings > Pages > Source: GitHub Actions.
+Everybody can download the published packages.
 
 ## Building on Windows
 

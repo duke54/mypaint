@@ -1,0 +1,72 @@
+# Publishes new versions of Peters Paint on GitHub Pages, from where Flatpak installs updates.
+#
+# It only runs if the version number is changed, or if it is started manually.
+# GitHub Pages has to be activated once: Settings > Pages > Source: GitHub Actions
+name: Publish
+
+on:
+  push:
+    branches: [code/project-thread-650j9f]
+    paths: [Directory.Build.props]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      pages: read
+    outputs:
+      url: ${{ steps.pages.outputs.url }}
+    steps:
+      - id: pages
+        name: Find the address of the GitHub Pages site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url); then
+            echo "url=$url" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Nothing was published. GitHub Pages has to be activated first: Settings > Pages > Source: GitHub Actions"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.url != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create the Flatpak repository
+        env:
+          URL: ${{ needs.check.outputs.url }}
+        # The additional permissions are needed by Flatpak, which checks the icons in a sandbox.
+        run: |
+          docker run --rm --cap-add SYS_ADMIN --cap-add NET_ADMIN --security-opt apparmor=unconfined --security-opt seccomp=unconfined \
+            --env URL --volume "$PWD:/source" --volume "$RUNNER_TEMP:/output" ubuntu:26.04 sh -ec '
+            export DEBIAN_FRONTEND=noninteractive DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+            apt-get update
+            apt-get install -y --no-install-recommends \
+              appstream appstream-compose ca-certificates dotnet-sdk-10.0 file flatpak gettext glycin-loaders intltool librsvg2-common ostree
+            /source/installer/flatpak/create-site.sh /output/site "$URL"'
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

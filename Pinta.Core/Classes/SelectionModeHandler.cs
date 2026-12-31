@@ -114,26 +114,18 @@ public sealed class SelectionModeHandler
 	/// and Ctrl/Shift can override the selected mode from the toolbar.
 	/// </summary>
 	public CombineMode DetermineCombineMode (ToolMouseEventArgs args)
-	{
-		switch (args.MouseButton) {
-			case MouseButton.Left:
-				if (args.IsControlPressed)
-					return CombineMode.Union;
-				else if (args.IsAltPressed)
-					return CombineMode.Exclude;
-				else
-					return selected_mode;
-			case MouseButton.Right:
-				if (args.IsControlPressed)
-					return CombineMode.Xor;
-				else if (args.IsAltPressed)
-					return CombineMode.Intersect;
-				else
-					return CombineMode.Exclude;
-			default:
-				return selected_mode;
-		}
-	}
+		=> GetCombineMode (args.MouseButton, args.IsControlPressed, args.IsAltPressed) ?? selected_mode;
+
+	/// <returns>The mode that belongs to a mouse button and the pressed keys, or null for the mode of the toolbar.</returns>
+	internal static CombineMode? GetCombineMode (MouseButton button, bool isControlPressed, bool isAltPressed)
+		=> (button, isControlPressed, isAltPressed) switch {
+			(MouseButton.Left, true, _) => CombineMode.Union,
+			(MouseButton.Left, _, true) => CombineMode.Exclude,
+			(MouseButton.Right, true, _) => CombineMode.Xor,
+			(MouseButton.Right, _, true) => CombineMode.Intersect,
+			(MouseButton.Right, _, _) => CombineMode.Exclude,
+			_ => null,
+		};
 
 	public static void PerformSelectionMode (Document doc, CombineMode mode, List<List<IntPoint>> polygons)
 	{

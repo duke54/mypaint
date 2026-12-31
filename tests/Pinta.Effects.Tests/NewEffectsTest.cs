@@ -53,6 +53,7 @@ internal sealed class NewEffectsTest
 
 	private static IEnumerable<BaseEffect> CreateAllEffects ()
 	{
+		yield return new ColorBalanceEffect (services);
 		yield return new ExposureEffect (services);
 		yield return new TemperatureTintEffect (services);
 		yield return new HighlightsShadowsEffect (services);
@@ -98,8 +99,11 @@ internal sealed class NewEffectsTest
 		using ImageSurface source = CreateImage (40, 30, (x, y) => ColorBgra.FromBgr ((byte) (x * 6), (byte) (y * 8), 90));
 		RectangleI area = new (10, 5, 12, 9);
 		IEnumerable<BaseEffect> effects = CreateAllEffects ().Where (effect => effect is not CrystalizeEffect).Concat ([
+			new BevelObjectEffect (services),
 			new DropShadowEffect (services),
+			new GridEffect (services),
 			new HalftoneEffect (services),
+			new InnerShadowEffect (services),
 			new InvertAlphaEffect (services),
 			new LinocutEffect (services),
 			new OrderedDitherEffect (services),
@@ -296,6 +300,159 @@ internal sealed class NewEffectsTest
 		Assert.That (alpha, Is.Ordered.Descending);
 		Assert.That (alpha[0], Is.InRange (90, 127));
 		Assert.That (alpha[6], Is.Zero);
+	}
+
+	/// <summary>
+	/// An opaque square with 20 pixels in the middle of a transparent image with 60 pixels
+	/// </summary>
+	private static ImageSurface CreateSquare (ColorBgra color)
+		=> CreateImage (60, 60, (x, y) => x is >= 20 and < 40 && y is >= 20 and < 40 ? color : ColorBgra.Zero);
+
+	[Test]
+	public void InnerShadow ()
+	{
+		InnerShadowEffect effect = new (services);
+		effect.Data.Radius = 0;
+		effect.Data.Distance = 5;
+		effect.Data.Angle = new DegreesAngle (0);
+		effect.Data.Opacity = 50;
+
+		using ImageSurface source = CreateSquare (ColorBgra.White);
+
+		// The shadow of the left edge
+		using ImageSurface result = Render (effect, source);
+		Assert.That (ColorBgra.ColorsWithinTolerance (result.GetColorBgra (new PointI (22, 30)), gray, 1));
+		Assert.That (result.GetColorBgra (new PointI (27, 30)), Is.EqualTo (ColorBgra.White));
+		Assert.That (result.GetColorBgra (new PointI (38, 30)), Is.EqualTo (ColorBgra.White));
+		Assert.That (result.GetColorBgra (new PointI (10, 30)), Is.EqualTo (ColorBgra.Zero));
+
+		effect.Data.ShadowOnly = true;
+		using ImageSurface shadowOnly = Render (effect, source);
+		Assert.That (shadowOnly.GetColorBgra (new PointI (22, 30)), Is.EqualTo (ColorBgra.FromBgra (0, 0, 0, 128)));
+		Assert.That (shadowOnly.GetColorBgra (new PointI (27, 30)), Is.EqualTo (ColorBgra.Zero));
+	}
+
+	[Test]
+	public void BevelObjectLightsTheEdges ()
+	{
+		BevelObjectEffect effect = new (services);
+		effect.Data.Width = 6;
+		effect.Data.Strength = 50;
+
+		using ImageSurface source = CreateSquare (gray);
+
+		// The light comes from the left.
+		effect.Data.Angle = new DegreesAngle (180);
+		using ImageSurface result = Render (effect, source);
+		Assert.That (result.GetColorBgra (new PointI (20, 30)).R, Is.InRange (180, 192));
+		Assert.That (result.GetColorBgra (new PointI (39, 30)).R, Is.InRange (64, 75));
+		Assert.That (result.GetColorBgra (new PointI (30, 30)), Is.EqualTo (gray));
+		Assert.That (result.GetColorBgra (new PointI (30, 20)), Is.EqualTo (gray));
+		Assert.That (result.GetColorBgra (new PointI (19, 30)), Is.EqualTo (ColorBgra.Zero));
+
+		// The light comes from the top.
+		effect.Data.Angle = new DegreesAngle (90);
+		using ImageSurface top = Render (effect, source);
+		Assert.That (top.GetColorBgra (new PointI (30, 20)).R, Is.InRange (180, 192));
+		Assert.That (top.GetColorBgra (new PointI (30, 39)).R, Is.InRange (64, 75));
+	}
+
+	[Test]
+	public void EdgeOfTheCanvasIsOptional ()
+	{
+		BevelObjectEffect bevel = new (services);
+		InnerShadowEffect shadow = new (services);
+
+		Assert.That (RenderCorner (bevel), Is.EqualTo (gray));
+		Assert.That (RenderCorner (shadow), Is.EqualTo (gray));
+
+		bevel.Data.CanvasEdge = true;
+		shadow.Data.CanvasEdge = true;
+
+		Assert.That (RenderCorner (bevel).R, Is.GreaterThan (150));
+		Assert.That (RenderCorner (shadow).R, Is.LessThan (100));
+
+		static ColorBgra RenderCorner (BaseEffect effect)
+		{
+			using ImageSurface source = CreateImage (50, 50, (_, _) => gray);
+			using ImageSurface result = Render (effect, source);
+			return result.GetColorBgra (new PointI (0, 0));
+		}
+	}
+
+	[TestCase (GridEffect.GridPattern.Grid, "XXXXXXXX,X...X...,X...X...,XXXXXXXX,X...X...,X...X...")]
+	[TestCase (GridEffect.GridPattern.Checkerboard, "XXXX....,XXXX....,XXXX....,....XXXX,....XXXX,....XXXX")]
+	[TestCase (GridEffect.GridPattern.HorizontalLines, "XXXXXXXX,........,........,XXXXXXXX,........,........")]
+	[TestCase (GridEffect.GridPattern.VerticalLines, "X...X...,X...X...,X...X...,X...X...,X...X...,X...X...")]
+	public void GridPatterns (GridEffect.GridPattern pattern, string expected)
+	{
+		GridEffect effect = new (services);
+		effect.Data.Pattern = pattern;
+		effect.Data.CellWidth = 4;
+		effect.Data.CellHeight = 3;
+		effect.Data.Linked = false;
+
+		using ImageSurface source = CreateImage (8, 6, (_, _) => half_red);
+		using ImageSurface onImage = Render (effect, source);
+		Assert.That (GetText (onImage, half_red), Is.EqualTo (expected));
+
+		effect.Data.KeepImage = false;
+		using ImageSurface onBackground = Render (effect, source);
+		Assert.That (GetText (onBackground, ColorBgra.White), Is.EqualTo (expected));
+
+		static string GetText (ImageSurface image, ColorBgra background)
+			=> string.Join (',', Enumerable.Range (0, image.Height).Select (y => string.Concat (Enumerable.Range (0, image.Width).Select (x => {
+				ColorBgra color = image.GetColorBgra (new PointI (x, y));
+				return color == ColorBgra.Black ? 'X' : color == background ? '.' : '?';
+			}))));
+	}
+
+	[Test]
+	public void GridCanBeTransparent ()
+	{
+		GridEffect effect = Create<GridEffect> (effect => effect.Data.Color = new Color (0, 0, 1, 0.5));
+		using ImageSurface source = CreateImage (8, 6, (_, _) => ColorBgra.White);
+		using ImageSurface result = Render (effect, source);
+		Assert.That (ColorBgra.ColorsWithinTolerance (result.GetColorBgra (new PointI (0, 0)), ColorBgra.FromBgr (255, 128, 128), 1));
+	}
+
+	[Test]
+	public void ColorBalanceChangesTones ()
+	{
+		ColorBgra dark = ColorBgra.FromBgr (30, 30, 30);
+		ColorBgra bright = ColorBgra.FromBgr (225, 225, 225);
+
+		ColorBalanceEffect shadows = Create<ColorBalanceEffect> (effect => effect.Data.ShadowsRed = 100);
+		Assert.That (GetRedShift (shadows, dark), Is.GreaterThan (30));
+		Assert.That (GetRedShift (shadows, bright), Is.LessThan (5));
+
+		ColorBalanceEffect highlights = Create<ColorBalanceEffect> (effect => effect.Data.HighlightsRed = 100);
+		Assert.That (GetRedShift (highlights, dark), Is.LessThan (5));
+		Assert.That (GetRedShift (highlights, bright), Is.GreaterThan (20));
+
+		ColorBalanceEffect midtones = Create<ColorBalanceEffect> (effect => effect.Data.MidtonesRed = -100);
+		Assert.That (GetRedShift (midtones, gray), Is.LessThan (-60));
+
+		static int GetRedShift (BaseEffect effect, ColorBgra color)
+		{
+			ColorBgra result = RenderColor (effect, color);
+			return result.R - result.G;
+		}
+	}
+
+	[Test]
+	public void ColorBalanceKeepsBrightness ([Values (-100, 40, 100)] int value)
+	{
+		ColorBalanceEffect effect = new (services);
+		effect.Data.ShadowsRed = value;
+		effect.Data.MidtonesGreen = value;
+		effect.Data.HighlightsBlue = value;
+
+		foreach (ColorBgra color in new[] { ColorBgra.Black, ColorBgra.White, gray, ColorBgra.FromBgr (200, 60, 20), ColorBgra.FromBgr (10, 240, 250) })
+			Assert.That (GetBrightness (RenderColor (effect, color)), Is.EqualTo (GetBrightness (color)).Within (1.5));
+
+		static double GetBrightness (ColorBgra color)
+			=> 0.299 * color.R + 0.587 * color.G + 0.114 * color.B;
 	}
 
 	/// <summary>

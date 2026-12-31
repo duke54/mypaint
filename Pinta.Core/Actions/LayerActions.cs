@@ -353,6 +353,19 @@ public sealed class LayerActions
 		MoveLayer (command.IconName!, command.Label, workspace.ActiveDocument.Layers.CurrentUserLayerIndex, newIndex);
 	}
 
+	/// <param name="oldIndex">The index of the layer that is dragged.</param>
+	/// <param name="targetIndex">The index of the layer at the mouse pointer.</param>
+	/// <param name="isAbove">Whether the layer is placed above or below the other one.</param>
+	/// <returns>The index after the movement, which takes into account that the layer leaves its old position.</returns>
+	public static int GetNewIndex (int oldIndex, int targetIndex, bool isAbove)
+	{
+		if (oldIndex == targetIndex)
+			return oldIndex;
+
+		int index = isAbove ? targetIndex + 1 : targetIndex;
+		return oldIndex < index ? index - 1 : index;
+	}
+
 	/// <summary>
 	/// Moves any layer of the active document to a different position, and makes it the current layer.
 	/// </summary>

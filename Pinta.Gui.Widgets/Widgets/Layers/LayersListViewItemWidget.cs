@@ -255,7 +255,7 @@ public sealed class LayersListViewItemWidget : Gtk.Box
 		if (oldIndex < 0 || oldIndex >= layers.Count () || targetIndex < 0)
 			return false;
 
-		int newIndex = GetNewIndex (oldIndex, targetIndex, IsUpperHalf (args.Y));
+		int newIndex = LayerActions.GetNewIndex (oldIndex, targetIndex, IsUpperHalf (args.Y));
 
 		// The list must not be changed before the end of the drag operation, because this deletes its widgets.
 		GLib.Functions.IdleAdd (GLib.Constants.PRIORITY_DEFAULT, () => {
@@ -264,19 +264,6 @@ public sealed class LayersListViewItemWidget : Gtk.Box
 		});
 
 		return true;
-	}
-
-	/// <param name="oldIndex">The index of the layer that is dragged.</param>
-	/// <param name="targetIndex">The index of the layer at the mouse pointer.</param>
-	/// <param name="isAbove">Whether the layer is placed above or below the other one.</param>
-	/// <returns>The index after the movement, which takes into account that the layer leaves its old position.</returns>
-	public static int GetNewIndex (int oldIndex, int targetIndex, bool isAbove)
-	{
-		if (oldIndex == targetIndex)
-			return oldIndex;
-
-		int index = isAbove ? targetIndex + 1 : targetIndex;
-		return oldIndex < index ? index - 1 : index;
 	}
 
 	#endregion
