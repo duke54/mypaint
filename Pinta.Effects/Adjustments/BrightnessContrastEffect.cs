@@ -20,6 +20,7 @@ public sealed class BrightnessContrastEffect : BaseEffect
 	private int divide;
 	private byte[]? rgb_table;
 	private bool table_calculated;
+	private readonly object table_lock = new ();
 
 	public sealed override bool IsTileable => true;
 
@@ -66,8 +67,12 @@ public sealed class BrightnessContrastEffect : BaseEffect
 
 	protected override void Render (ImageSurface source, ImageSurface destination, RectangleI roi)
 	{
-		if (!table_calculated)
-			Calculate ();
+		// Several threads render parts of the image at the same time, and none
+		// of them may use the table before it is complete.
+		lock (table_lock) {
+			if (!table_calculated)
+				Calculate ();
+		}
 
 		BrightnessContrastSettings settings = CreateSettings (destination);
 
