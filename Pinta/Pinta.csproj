@@ -30,9 +30,11 @@
     <ProjectReference Include="..\Pinta.Effects\Pinta.Effects.csproj" />
   </ItemGroup>
 
-  <!-- Run msgfmt on our translation (po) files -->
+  <!-- Run msgfmt on our translation (po) files.
+       The texts in the source code are English, and only the variants of English are included to keep the
+       package small. "../po/*.po" includes all languages again. See also installer/flatpak/build.sh -->
   <ItemGroup>
-    <Translation Include="../po/*.po" />
+    <Translation Include="../po/en_*.po" />
   </ItemGroup>
 
   <Target Name="CompileTranslations" BeforeTargets="Build" Condition="'$(BuildTranslations)' == 'true'" Inputs="@(Translation)" Outputs="$(OutputPath)/locale/%(Translation.Filename)/LC_MESSAGES/pinta.mo">
@@ -44,6 +46,17 @@
   <!-- Include the compiled translation files when publishing. -->
   <Target Name="PublishTranslations" AfterTargets="Publish" Condition="'$(BuildTranslations)' == 'true'">
     <Copy SourceFiles="$(OutputPath)/locale/%(Translation.Filename)/LC_MESSAGES/pinta.mo" DestinationFiles="$(PublishDir)/locale/%(Translation.Filename)/LC_MESSAGES/pinta.mo" />
+  </Target>
+
+  <!-- Leave out the parts of the .NET runtime that are only used by debuggers and tracing tools, and the
+       alternative garbage collectors that have to be selected with a setting. This only affects self-contained
+       builds for Linux. No application code can depend on these files. -->
+  <Target Name="RemoveDiagnosticRuntimeFiles" AfterTargets="ResolveRuntimePackAssets">
+    <ItemGroup>
+      <UnusedRuntimeFile Include="@(RuntimePackAsset)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)%(Extension)', '^lib(mscordaccore|mscordbi|coreclrtraceptprovider|clrgc|clrgcexp)\.so$'))" />
+      <RuntimePackAsset Remove="@(UnusedRuntimeFile)" />
+      <ReferenceCopyLocalPaths Remove="@(UnusedRuntimeFile)" />
+    </ItemGroup>
   </Target>
 
   <!-- For Windows, copy GTK library dependencies to the build folder. -->

@@ -40,8 +40,10 @@ echo "Building Peters Paint $version for $TargetFramework"
 dotnet publish "$source_dir/Pinta/Pinta.csproj" --configuration Release -r linux-x64 --self-contained true \
 	-p:BuildTranslations=true -p:PublishReadyToRun=true -p:PublishDir="$work_dir/publish"
 
-# Translate the files for the desktop
+# Translate the files for the desktop, with the same languages as in Pinta/Pinta.csproj
 mkdir "$work_dir/xdg"
+LINGUAS="en_AU en_CA en_GB"
+export LINGUAS
 cp "$source_dir/xdg/peters-paint.1" "$source_dir/xdg/$APP_ID.xml" "$work_dir/xdg"
 intltool-merge --quiet --desktop-style --utf8 --cache="$work_dir/cache" "$source_dir/po" \
 	"$source_dir/xdg/$APP_ID.desktop.in" "$work_dir/xdg/$APP_ID.desktop"

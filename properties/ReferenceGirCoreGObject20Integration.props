@@ -1,6 +1,11 @@
 <Project>
     <ItemGroup>
         <ProjectReference Condition="'$(GirCoreSource)' != ''" Include="$(GirCoreSource)/src/Extensions/GObject-2.0.Integration/GObject-2.0.Integration.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false"/>
-        <PackageReference Condition="'$(GirCoreSource)' == ''" Include="GirCore.GObject-2.0.Integration" />
+        <PackageReference Condition="'$(GirCoreSource)' == ''" Include="GirCore.GObject-2.0.Integration">
+            <!-- This is a source generator that only runs during the build. Without this, the C# compiler
+                 that it depends on (26 MB) would be included in the application. -->
+            <ExcludeAssets>runtime</ExcludeAssets>
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
     </ItemGroup>
 </Project>
