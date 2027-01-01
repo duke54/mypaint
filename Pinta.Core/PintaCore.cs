@@ -60,7 +60,7 @@ public static class PintaCore
 	/// <summary>
 	/// The current version number of Peters Paint, as shown to the user.
 	/// </summary>
-	public const string ProductVersion = "0.5.1";
+	public const string ProductVersion = "0.5.2";
 
 	/// <summary>
 	/// The version of Pinta that Peters Paint is based on. Add-ins declare

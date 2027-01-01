@@ -68,6 +68,19 @@ public static class Translations
 	}
 
 	/// <summary>
+	/// Returns whether the interface can be shown in the language of this culture. This is always
+	/// the case for English, which is the language of the texts in the source code.
+	/// </summary>
+	/// <param name="availableLanguages">Result of <see cref="GetAvailableLanguages"/></param>
+	public static bool HasTranslation (CultureInfo culture, IReadOnlyList<string> availableLanguages)
+	{
+		string language = culture.TwoLetterISOLanguageName;
+		return language == "en"
+			|| availableLanguages.Contains (language)
+			|| availableLanguages.Contains (culture.Name.Replace ('-', '_'));
+	}
+
+	/// <summary>
 	/// Returns the name of a language in that language, such as "Deutsch" for "de".
 	/// </summary>
 	public static string GetLanguageName (string language)
@@ -83,6 +96,11 @@ public static class Translations
 
 	public static void Init (string domain, string locale_dir)
 	{
+		// Without a translation, the application is in English. Then GTK has to use English as well,
+		// otherwise its dialogs would be in a different language than the rest of the interface.
+		if (!HasTranslation (CultureInfo.CurrentUICulture, GetAvailableLanguages (domain, locale_dir)))
+			SetLanguage ("en");
+
 		CultureInfo cultureInfo = CultureInfo.CurrentUICulture;
 		catalog = new Catalog (domain, locale_dir, cultureInfo);
 
